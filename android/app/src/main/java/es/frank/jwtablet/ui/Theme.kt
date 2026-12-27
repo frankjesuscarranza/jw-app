@@ -1,37 +1,36 @@
 package es.frank.jwtablet.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Papel cálido y tinta, con un acento terracota: pensado para leer mucho rato.
-private val Claro = lightColorScheme(
-    primary = Color(0xFF8C4A2F),
+// «Alba»: lino, tinta y lapislázuli con dorado. Editorial, luminoso, de día.
+private val Alba = lightColorScheme(
+    primary = Color(0xFF3F5E8E),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF3DDD0),
-    onPrimaryContainer = Color(0xFF3A1A0B),
-    secondary = Color(0xFF6B5D4F),
+    primaryContainer = Color(0xFFD9E2F2),
+    onPrimaryContainer = Color(0xFF16263E),
+    secondary = Color(0xFFB98B4C),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFEDE3D3),
-    onSecondaryContainer = Color(0xFF2B231A),
+    secondaryContainer = Color(0xFFF2E3CB),
+    onSecondaryContainer = Color(0xFF3C2B12),
     tertiary = Color(0xFF3F6B5C),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFFAF6EE),
-    onBackground = Color(0xFF231F1A),
-    surface = Color(0xFFFAF6EE),
-    onSurface = Color(0xFF231F1A),
-    surfaceVariant = Color(0xFFEFE8DB),
-    onSurfaceVariant = Color(0xFF5E564B),
+    background = Color(0xFFF7F2E9),
+    onBackground = Color(0xFF2B241D),
+    surface = Color(0xFFF7F2E9),
+    onSurface = Color(0xFF2B241D),
+    surfaceVariant = Color(0xFFEDE7DB),
+    onSurfaceVariant = Color(0xFF6B6258),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF5F0E6),
-    surfaceContainer = Color(0xFFF0EADE),
-    surfaceContainerHigh = Color(0xFFEAE3D5),
-    surfaceContainerHighest = Color(0xFFE4DCCD),
+    surfaceContainerLow = Color(0xFFFCF8F1),
+    surfaceContainer = Color(0xFFF2ECE1),
+    surfaceContainerHigh = Color(0xFFECE5D8),
+    surfaceContainerHighest = Color(0xFFE6DECF),
     outline = Color(0xFF8E8577),
-    outlineVariant = Color(0xFFDDD4C4),
+    outlineVariant = Color(0xFFD8D2C6),
     error = Color(0xFFB3261E),
 )
 
@@ -64,9 +63,14 @@ private val Oscuro = darkColorScheme(
 
 @Composable
 fun JwTheme(content: @Composable () -> Unit) {
+    // De momento toda la app va con Alba; el tema oscuro queda definido para
+    // cuando se ofrezca alternar.
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) Oscuro else Claro,
+        colorScheme = Alba,
         typography = TipografiaJw,
         content = content,
     )
 }
+
+@Suppress("unused")
+private val temaOscuroGuardado get() = Oscuro
