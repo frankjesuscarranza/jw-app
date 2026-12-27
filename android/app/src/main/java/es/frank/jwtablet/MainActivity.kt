@@ -1,8 +1,5 @@
 package es.frank.jwtablet
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import es.frank.jwtablet.biblioteca.BibliotecaScreen
 import es.frank.jwtablet.ui.PorDesarrollar
@@ -11,7 +8,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.IconButton
@@ -60,8 +63,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -146,10 +151,12 @@ private fun App() {
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                     ),
             ) {
-                // El core cambia de sección en seco: las transiciones son cosa de cada fork.
+                // Cambiar de sección es un fundido rápido.
                 AnimatedContent(
                     targetState = seccion,
-                    transitionSpec = { (EnterTransition.None togetherWith ExitTransition.None).using(null) },
+                    // Solo funde la pantalla entrante: la saliente se suelta al instante
+                    // y no se compone ni pinta en paralelo durante el cambio.
+                    transitionSpec = { (fadeIn(tween(170)) togetherWith ExitTransition.None).using(null) },
                     label = "seccion",
                 ) { actual ->
                     when (actual) {
@@ -208,8 +215,8 @@ private fun AvisoVolverAnimado(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = EnterTransition.None,
-        exit = ExitTransition.None,
+        enter = fadeIn(tween(160)) + slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 2 },
+        exit = fadeOut(tween(110)) + slideOutVertically(tween(140)) { it / 2 },
         modifier = modifier,
     ) {
         AvisoVolver(texto = texto, onVolver = onVolver, onCerrar = onCerrar)
