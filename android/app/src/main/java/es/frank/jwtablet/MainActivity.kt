@@ -1,5 +1,6 @@
 package es.frank.jwtablet
 
+import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
@@ -125,6 +126,8 @@ private fun App() {
         }
     }
     BackHandler(enabled = pila.isNotEmpty(), onBack = volver)
+    // Las pruebas de la API viven bajo Ajustes: atrás vuelve allí.
+    BackHandler(enabled = seccion == PRUEBAS) { seccion = PERFIL }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().imePadding()) {
@@ -152,7 +155,8 @@ private fun App() {
                             vm = inicio,
                         )
                         BIBLIA -> BibleScreen(biblia)
-                        PERFIL -> PerfilScreen(inicio)
+                        PERFIL -> PerfilScreen(inicio, onPruebas = { seccion = PRUEBAS })
+                        REUNIONES -> ReunionesScreen()
                         else -> PruebasScreen()
                     }
                 }
@@ -283,12 +287,14 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
 
 private const val INICIO = 0
 private const val BIBLIA = 1
+// Pruebas no está en la barra: se llega desde Ajustes → Servidor personalizado.
 private const val PRUEBAS = 2
 private const val PERFIL = 3
+private const val REUNIONES = 4
 
 private val SECCIONES get() = listOf(
     Triple(INICIO, T.inicio, R.drawable.ic_inicio),
     Triple(BIBLIA, T.biblia, R.drawable.ic_libro),
-    Triple(PRUEBAS, T.pruebas, R.drawable.ic_pruebas),
+    Triple(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
     Triple(PERFIL, T.ajustes, R.drawable.ic_ajustes),
 )

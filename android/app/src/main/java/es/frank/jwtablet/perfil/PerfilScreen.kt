@@ -1,5 +1,10 @@
 package es.frank.jwtablet.perfil
 
+import es.frank.jwtablet.R
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import es.frank.jwtablet.ui.T
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
@@ -49,7 +54,7 @@ import kotlinx.coroutines.withContext
 
 /** Ajustes de la aplicación: idioma, descargas y servidor. */
 @Composable
-fun PerfilScreen(inicio: InicioViewModel) {
+fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
     val contexto = LocalContext.current
     val api = remember(contexto) { Api.get(contexto) }
     val ui by inicio.ui.collectAsStateWithLifecycle()
@@ -213,6 +218,16 @@ fun PerfilScreen(inicio: InicioViewModel) {
                             onClick = { api.baseUrl = url; url = api.baseUrl },
                             enabled = url.isNotBlank() && url.trim().trimEnd('/') != api.baseUrl,
                         ) { Text(T.guardar) }
+                    }
+                    // Herramienta para comprobar el servidor propio, fuera de la vista normal.
+                    TextButton(onClick = onPruebas, modifier = Modifier.padding(top = 2.dp)) {
+                        Icon(
+                            painterResource(R.drawable.ic_pruebas),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(T.pruebasDeLaApi)
                     }
                 }
             }
