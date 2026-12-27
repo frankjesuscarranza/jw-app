@@ -613,6 +613,17 @@ private fun Modifier.solapar(cuanto: Dp) = layout { medible, limites ->
     }
 }
 
+/** Lo que el lector tiene en pantalla: libro, ficha y capítulo van siempre a la par. */
+private class VistaLector(val libro: NumberedBook?, val info: BookInfo?, val capitulo: Chapter)
+
+private fun versiculosConNotas(chapter: Chapter): Set<String> {
+    val notas = chapter.commentaries.filter { !it.content.isNullOrBlank() }
+    return chapter.verses.filter { v ->
+        val n = v.vsID.toLongOrNull()
+        n != null && notas.any { sourceMatches(it.source, n) }
+    }.map { it.vsID }.toSet()
+}
+
 @Composable
 private fun ChapterText(
     ui: BibleUi,
@@ -638,39 +649,71 @@ private fun ChapterText(
         numberWithNotes = scheme.onSurfaceVariant,
         accent = scheme.primary,
     )
-    val withNotes = remember(chapter) {
-        if (chapter == null) return@remember emptySet()
-        val notas = chapter.commentaries.filter { !it.content.isNullOrBlank() }
-        chapter.verses.filter { v ->
-            val n = v.vsID.toLongOrNull()
-            n != null && notas.any { sourceMatches(it.source, n) }
-        }.map { it.vsID }.toSet()
+    // Lo último que el lector llegó a mostrar: al cambiar de libro o de capítulo lo anterior
+    // sigue en pantalla despidiéndose y el relevo ocurre con el alfa a cero, así nunca hay
+    // un fotograma en blanco entre un texto y el siguiente.
+    var vista by remember { mutableStateOf<VistaLector?>(null) }
+    // La portada solo acompaña al fundido cuando cambia el libro; entre capítulos queda fija.
+    val fundirCabecera = remember { mutableStateOf(false) }
+    val capMostrado = vista?.capitulo
+    val withNotes = remember(capMostrado) { capMostrado?.let { versiculosConNotas(it) } ?: emptySet() }
+    val blocks = remember(capMostrado, colors) { capMostrado?.let { bloquesCacheados(it, withNotes, colors) }.orEmpty() }
+    val introId = remember(capMostrado) {
+        capMostrado?.verses?.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000).toString() }
     }
-    val blocks = remember(chapter, colors) { chapter?.let { bloquesCacheados(it, withNotes, colors) }.orEmpty() }
-    val introId = remember(chapter) {
-        chapter?.verses?.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000).toString() }
-    }
-    val hasIntro = remember(chapter, introId) {
+    val hasIntro = remember(capMostrado, introId) {
         val n = introId?.toLongOrNull()
-        chapter != null && (
-            chapter.chapterOutlines.any { !it.content.isNullOrBlank() } ||
-                (n != null && chapter.commentaries.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) })
+        capMostrado != null && (
+            capMostrado.chapterOutlines.any { !it.content.isNullOrBlank() } ||
+                (n != null && capMostrado.commentaries.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) })
             )
     }
 
     // Cada salto (otro capítulo, una cita, volver a un sitio) se atiende una sola vez: al volver
     // a la pestaña la lectura sigue donde estaba. Ir a un versículo o volver se ve deslizarse.
-    // En cuanto empieza la carga, arriba del todo: la portada queda fija y el esqueleto debajo,
-    // así el texto nuevo no pega un salto al llegar.
-    LaunchedEffect(ui.loading) {
-        if (ui.loading) listState.scrollToItem(0)
-    }
+    // El cambio de capítulo es un relevo sin blancos: lo mostrado se despide atenuándose
+    // mientras carga lo nuevo, el intercambio ocurre con el alfa a cero (ahí también se
+    // recoloca el scroll, sin que se vea) y el texto nuevo entra con su fundido.
     LaunchedEffect(chapter, ui.scrollTick) {
-        if (chapter == null || ui.scrollTick == scrollAtendido()) return@LaunchedEffect
-        onScrollAtendido(ui.scrollTick)
-        val volver = ui.restaurar
-        val target = ui.scrollTo
-        val index = if (target != null) blocks.indexOfFirst { b -> b.ranges.any { it.vs == target } } else -1
+        val anterior = vista
+        if (chapter == null) {
+            if (anterior == null) {
+                // Primera carga: solo está la portada y el esqueleto, que entran fundiéndose.
+                aparicion.animateTo(1f, tween(200, easing = LinearOutSlowInEasing))
+            } else {
+                // Mientras llega lo nuevo, lo leído se queda atenuado, nunca en blanco.
+                // (Con las flechas ya se despidió hasta 0: no se le vuelve a subir.)
+                fundirCabecera.value = anterior.libro?.number != ui.book
+                if (aparicion.value > 0.35f) {
+                    aparicion.animateTo(0.35f, tween(240, easing = FastOutLinearInEasing))
+                }
+            }
+            return@LaunchedEffect
+        }
+        val esNuevo = anterior?.capitulo !== chapter
+        if (esNuevo) {
+            if (anterior != null) {
+                fundirCabecera.value = anterior.libro?.number != ui.currentBook?.number
+                aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing))
+            } else {
+                aparicion.snapTo(0f)
+            }
+            vista = VistaLector(ui.currentBook, info, chapter)
+        }
+        val atender = ui.scrollTick != scrollAtendido()
+        if (atender) onScrollAtendido(ui.scrollTick)
+        val volver = ui.restaurar.takeIf { atender }
+        val target = ui.scrollTo.takeIf { atender }
+        val index =
+            if (target != null) {
+                bloquesCacheados(chapter, versiculosConNotas(chapter), colors)
+                    .indexOfFirst { b -> b.ranges.any { it.vs == target } }
+            } else {
+                -1
+            }
+        val relevo = esNuevo && anterior != null
+        if ((relevo || atender) && volver == null && index < 0) listState.scrollToItem(0)
+        if (esNuevo) launch { aparicion.animateTo(1f, tween(260, easing = LinearOutSlowInEasing)) }
         when {
             // Un solo gesto suave hasta el destino; el tope deja el versículo bajo la barra.
             volver != null -> {
@@ -681,18 +724,6 @@ private fun ChapterText(
                 empuje.floatValue = 0f
                 listState.asentarEn(index + 1, margenArriba.roundToInt(), tramoAsentar)
             }
-            else -> listState.scrollToItem(0)
-        }
-    }
-
-    // El texto entra con un fundido corto cuando llega un capítulo, y el esqueleto también,
-    // para que nada aparezca de golpe. Solo cambia el alfa en la fase de dibujo.
-    LaunchedEffect(chapter) {
-        if (chapter == null) {
-            aparicion.animateTo(1f, tween(200, easing = LinearOutSlowInEasing))
-        } else {
-            aparicion.snapTo(0f)
-            aparicion.animateTo(1f, tween(260, easing = LinearOutSlowInEasing))
         }
     }
     // Dónde está la lectura, para volver a ella. Solo apunta números: no recompone nada.
@@ -709,12 +740,13 @@ private fun ChapterText(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item(key = "cabecera") {
-            val libro = ui.currentBook
+            val mostrado = vista
+            val libro = mostrado?.libro ?: ui.currentBook
             if (libro != null) {
                 val tramoTexto = with(LocalDensity.current) { 100.dp.toPx() }
                 PortadaLibro(
                     libro = libro,
-                    info = info,
+                    info = if (mostrado != null) mostrado.info else info,
                     alto = ALTO_PORTADA_LECTURA,
                     margenTexto = 32.dp,
                     anchoTexto = ANCHO_LECTURA,
@@ -726,8 +758,12 @@ private fun ChapterText(
                         else minOf(listState.firstVisibleItemScrollOffset.toFloat(), tramoTexto)
                     },
                     // A todo el ancho, desde arriba del todo (bajo la barra) y con el texto
-                    // montado sobre su final.
-                    modifier = Modifier.fillMaxWidth().sangrado(32.dp).solapar(SOLAPE_LECTURA),
+                    // montado sobre su final. Acompaña al fundido solo al cambiar de libro.
+                    modifier = Modifier
+                        .graphicsLayer { alpha = if (fundirCabecera.value) aparicion.value else 1f }
+                        .fillMaxWidth()
+                        .sangrado(32.dp)
+                        .solapar(SOLAPE_LECTURA),
                 ) {
                     if (hasIntro && introId != null) {
                         TextButton(
@@ -740,10 +776,11 @@ private fun ChapterText(
                 Spacer(Modifier.height(BARRA_LECTURA + 12.dp))
             }
         }
-        if (chapter == null) {
-            // Con un pequeño retardo: si el capítulo llega enseguida (de la caché) no se ve
-            // ningún esqueleto, solo el fundido del texto nuevo. Si tarda, aparece fundiéndose.
-            item(key = "esqueleto") {
+        if (capMostrado == null) {
+            // Solo en la primera carga: después, lo anterior se queda en pantalla hasta el
+            // relevo. Con un pequeño retardo: si el capítulo llega enseguida (de la caché)
+            // no se ve ningún esqueleto. Si tarda, aparece fundiéndose.
+            if (chapter == null) item(key = "esqueleto") {
                 var visible by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { delay(220); visible = true }
                 AnimatedVisibility(visible, enter = fadeIn(tween(200))) { TextoEsqueleto(ui.fontSize) }

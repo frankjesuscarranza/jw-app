@@ -54,14 +54,20 @@ actualiza este documento en el mismo cambio.
   columna con scroll, el actual en círculo azul); nada de volver a la lista
   para cambiar de sitio. Saltar desde un desplegable despide el texto con un
   fundido sin dirección (las flechas y el deslizar sí empujan hacia su lado).
+- Relevo sin blancos (`VistaLector`): el lector guarda lo último mostrado
+  (libro, ficha y capítulo a la par) y nunca queda un fotograma vacío. Lo
+  leído se atenúa mientras carga lo nuevo (a 0,35; a 0 con flechas), el
+  intercambio y la recolocación del scroll ocurren con el alfa a cero, y el
+  texto nuevo entra fundiéndose. La portada solo acompaña al fundido si
+  cambia el libro; entre capítulos queda fija. El esqueleto (con 220 ms de
+  retardo) solo aparece en la primera carga, cuando aún no hay nada detrás.
 - Panel de anotaciones (pantalla ancha, `PanelAnotaciones`): a la derecha,
   plegado al abrir un libro desde el selector; se abre con el botón de la barra
   (ic_lista), al tocar un versículo o al pedir la introducción, con la
   entrada/salida del panel de Inicio. Al cambiar de libro o de capítulo desde
   la barra conserva su estado: si estaba abierto sigue abierto y quieto,
   mostrando el último capítulo hasta que llega el siguiente (nada de
-  desaparecer y volver, que parpadeaba). El esqueleto del lector espera
-  ~220 ms: si el capítulo llega de la caché no parpadea. Lleva la introducción del capítulo
+  desaparecer y volver, que parpadeaba). Lleva la introducción del capítulo
   plegada al principio (se abre a mano o con «Introducción y esquema» de la
   portada) y debajo las anotaciones de todos los versículos de golpe. Bidireccional: tocar un versículo en la lectura desliza
   el panel hasta las suyas (pulso como en Inicio); tocar una cabecera
