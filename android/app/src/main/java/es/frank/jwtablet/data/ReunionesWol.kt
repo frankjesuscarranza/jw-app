@@ -29,9 +29,11 @@ object ReunionesWol {
     private val CANCION = Regex("(?iu)^(canci[oó]n|song|can[çc][oó]) ?\\d+") // (?u): que la Ó mayúscula también cuente
     private val ETIQUETAS = Regex("<[^>]+>")
     private val FIGURA = Regex("<figure[\\s\\S]*?</figure>")
+    private val FUENTE_DE_IMAGEN = Regex("src=\"([^\"]+)\"")
+    private val PIE_DE_IMAGEN = Regex("<figcaption[^>]*>([\\s\\S]*?)</figcaption>")
     private val NUMERO_DE_PARRAFO = Regex("<span [^>]*class=\"[^\"]*parNum[^\"]*\"[^>]*>[\\s\\S]*?</span>")
     private val CAMPO_DE_FORMULARIO = Regex("gen-field|screenReaderText")
-    private val BLOQUE_O_PARRAFO = Regex("<(h2|p)([^>]*)>([\\s\\S]*?)</\\1>")
+    private val BLOQUE_O_PARRAFO = Regex("<(h2|p|figure)([^>]*)>([\\s\\S]*?)</\\1>")
     private val ESPACIOS = Regex("[\\s\\u00a0]+")
 
     private fun limpiar(html: String): String =
@@ -61,7 +63,7 @@ object ReunionesWol {
      * («TESOROS DE LA BIBLIA»…), sus puntos numerados con la duración aparte,
      * y las canciones.
      */
-    fun programa(contenidoMwb: String): List<MeetingPart> {
+    fun programa(contenidoMwb: String, host: String = ""): List<MeetingPart> {
         val cuerpo = CABECERA.replace(contenidoMwb, "")
         val partes = mutableListOf<MeetingPart>()
         val elementos = ELEMENTO.findAll(cuerpo).toList()
@@ -87,7 +89,13 @@ object ReunionesWol {
                         duracion = it.groupValues[1].trim()
                     }
                 }
-                partes += MeetingPart(tipo, limpio, duracion, parrafos(trozo, duracion))
+                // La ilustración del punto, si la hay; su pie deja de contar como párrafo.
+                val (imagen, pie) = imagenDe(FIGURA.find(trozo)?.value, host)
+                partes += MeetingPart(
+                    tipo, limpio, duracion,
+                    parrafos(FIGURA.replace(trozo, ""), duracion),
+                    image = imagen, imageCaption = pie,
+                )
             }
         }
         return partes
@@ -118,14 +126,22 @@ object ReunionesWol {
 
     /**
      * El artículo de estudio entero, en orden: subtítulos («seccion»), preguntas
-     * («pregunta») y párrafos («parrafo»). Fuera las figuras con sus pies, el
-     * encabezado (tema y canción van aparte) y las referencias de publicación.
+     * («pregunta»), párrafos («parrafo») e ilustraciones («imagen», con la
+     * dirección en `image` y el pie en el texto). Fuera el encabezado (tema y
+     * canción van aparte) y las referencias de publicación.
      */
-    fun articulo(contenidoW: String): List<MeetingPart> {
-        val cuerpo = NUMERO_DE_PARRAFO.replace(FIGURA.replace(CABECERA.replace(contenidoW, ""), ""), "")
+    fun articulo(contenidoW: String, host: String = ""): List<MeetingPart> {
+        val cuerpo = NUMERO_DE_PARRAFO.replace(CABECERA.replace(contenidoW, ""), "")
         val partes = mutableListOf<MeetingPart>()
         for (m in BLOQUE_O_PARRAFO.findAll(cuerpo)) {
             val (etiqueta, atributos, interior) = m.destructured
+            if (etiqueta == "figure") {
+                val (imagen, pie) = imagenDe(m.value, host)
+                if (imagen.isNotEmpty()) {
+                    partes += MeetingPart("imagen", pie, image = imagen, imageCaption = pie)
+                }
+                continue
+            }
             if (CAMPO_DE_FORMULARIO.containsMatchIn(m.value)) continue
             val clase = Regex("class=\"([^\"]*)\"").find(atributos)?.groupValues?.get(1) ?: ""
             if ("themeScrp" in clase || "pubRefs" in clase || "contextTtl" in clase) continue
@@ -138,6 +154,15 @@ object ReunionesWol {
             }
         }
         return partes
+    }
+
+    /** Dirección absoluta y pie de la ilustración de una figura, si los tiene. */
+    private fun imagenDe(figura: String?, host: String): Pair<String, String> {
+        if (figura == null) return "" to ""
+        val src = FUENTE_DE_IMAGEN.find(figura)?.groupValues?.get(1) ?: return "" to ""
+        val absoluta = if (src.startsWith("/")) host + src else src
+        val pie = PIE_DE_IMAGEN.find(figura)?.let { limpiar(it.groupValues[1]) } ?: ""
+        return absoluta to pie
     }
 
     /** «Lectura de la Biblia (4 mins.)» → el texto sin la duración, y la duración aparte. */

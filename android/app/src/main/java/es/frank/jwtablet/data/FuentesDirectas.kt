@@ -585,9 +585,9 @@ object FuentesDirectas {
             reading = ReunionesWol.lectura(mwb),
             vmTitle = tituloVm,
             wtTitle = tituloWt,
-            vm = ReunionesWol.programa(mwb),
+            vm = ReunionesWol.programa(mwb, host),
             wt = ReunionesWol.atalaya(w, tituloArticulo)
-                .copy(body = ReunionesWol.articulo(w)),
+                .copy(body = ReunionesWol.articulo(w, host)),
         )
         return """{"data":${json.encodeToString(MeetingsWeek.serializer(), datos)}}"""
     }

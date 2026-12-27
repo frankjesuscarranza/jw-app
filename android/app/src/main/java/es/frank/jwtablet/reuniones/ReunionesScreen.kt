@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -315,6 +318,9 @@ private fun PantallaVidaYMinisterio(semana: MeetingsWeek, onVolver: () -> Unit) 
                         modifier = Modifier.padding(start = 14.dp, top = 6.dp),
                     )
                 }
+                if (parte.image.isNotEmpty()) {
+                    Ilustracion(parte.image, parte.imageCaption, Modifier.padding(start = 14.dp))
+                }
             }
         }
     }
@@ -373,9 +379,35 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit) {
                 modifier = Modifier.padding(top = 14.dp),
             )
 
+            "imagen" -> Ilustracion(parte.image, parte.imageCaption)
+
             else -> Text(
                 parte.text,
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+/** Una ilustración del programa o del artículo, con su pie debajo. */
+@Composable
+private fun Ilustracion(imagen: String, pie: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(top = 14.dp)) {
+        AsyncImage(
+            model = imagen,
+            contentDescription = pie.ifEmpty { null },
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp)),
+        )
+        if (pie.isNotEmpty()) {
+            Text(
+                pie,
+                style = MaterialTheme.typography.bodySmall,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
         }

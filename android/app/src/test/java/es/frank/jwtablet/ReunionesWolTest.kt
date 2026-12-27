@@ -114,4 +114,20 @@ class ReunionesWolTest {
         assertTrue(cuerpo.none { it.type == "parrafo" && it.text.startsWith("2 Jehová") })
         assertTrue(cuerpo.any { it.text.startsWith("Jehová quiere que tengamos amigos") })
     }
+
+    @Test
+    fun `las ilustraciones salen con su pie y el pie deja el cuerpo`() {
+        val programa = ReunionesWol.programa(fixture("wol-mwb.html"), "https://wol.jw.org")
+        val punto1 = programa.first { it.text.startsWith("1.") }
+        assertTrue(punto1.image.startsWith("https://wol.jw.org/wol/mp/"))
+        assertTrue(punto1.imageCaption.startsWith("Aprovechamos bien el tiempo"))
+        // El pie ya no se cuela como párrafo del punto.
+        assertTrue(punto1.body.none { it.startsWith("Aprovechamos bien el tiempo") })
+
+        val articulo = ReunionesWol.articulo(fixture("wol-w.html"), "https://wol.jw.org")
+        val imagenes = articulo.filter { it.type == "imagen" }
+        assertEquals(3, imagenes.size)
+        assertTrue(imagenes.all { it.image.startsWith("https://wol.jw.org/wol/mp/") })
+        assertTrue(imagenes.any { it.imageCaption.contains("mira el párrafo 18") })
+    }
 }

@@ -245,6 +245,9 @@ data class MeetingPart(
     val detail: String = "",
     /** Los párrafos de desarrollo del punto, si los hay. */
     val body: List<String> = emptyList(),
+    /** La ilustración del punto o del tramo del artículo, y su pie. */
+    val image: String = "",
+    val imageCaption: String = "",
 )
 
 /** La ficha del estudio de La Atalaya de la semana. */
