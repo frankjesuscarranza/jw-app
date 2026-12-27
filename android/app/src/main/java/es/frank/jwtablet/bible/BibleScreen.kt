@@ -1612,7 +1612,9 @@ private fun CapitulosDelLibro(
                                 derivedStateOf {
                                     val visibles = estadoInfo.layoutInfo.visibleItemsInfo
                                         .filter { (it.key as? String)?.startsWith("titulo:") == true }
-                                    val pegado = visibles.lastOrNull { it.offset <= fundido * 0.4f }
+                                    // El flotante espera a que el fundido haya borrado el
+                                    // título de la lista: si salta antes, se ven los dos.
+                                    val pegado = visibles.lastOrNull { it.offset <= fundido * 0.1f }
                                     when {
                                         pegado != null -> (pegado.key as String).removePrefix("titulo:")
                                         visibles.isNotEmpty() -> {
