@@ -3,6 +3,9 @@
 Este archivo es para ti, la IA que va a trabajar en este repositorio. Tu usuario puede
 no ser programador: explica lo que haces en lenguaje llano y no des nada por sabido.
 
+JW App es una plataforma: hoy la app de tablet (`android/`) y el servidor
+(`servidor/`); más adelante, móvil y PC en sus propias carpetas.
+
 ## Antes de tocar nada
 
 1. **Ponte al día con el repositorio**: `git pull` en `main` antes de empezar cualquier
@@ -26,6 +29,24 @@ cd android
   luego `adb shell am start -n es.frank.jwtablet/.MainActivity`.
 - Mira si hay errores: `adb logcat -d -s AndroidRuntime:E`.
 
+## ¿Core o fork?
+
+El **core** de la plataforma es su funcionalidad básica: el texto diario, la lectura
+de la Biblia con sus notas, las descargas y los ajustes, el rendimiento y los
+arreglos de errores. Antes de ponerte a programar, decide con tu usuario dónde cae
+la tarea:
+
+- **Mejora del core** (arreglos, rendimiento, pulir UX de lo que ya existe): rama en
+  este repositorio y *pull request*, como se describe abajo.
+- **Algo sustancial que no es funcionalidad básica** (una función grande nueva, otra
+  estética, experimentos): hazlo en el **fork** de tu usuario, no aquí. Mantén el
+  fork al día (`git remote add upstream <este repositorio>` y fusiona `upstream/main`
+  a menudo) y, si por el camino arreglas o mejoras algo del core, manda **ese**
+  cambio como pull request al repositorio principal: así todos los forks se
+  benefician y tu usuario sigue participando en el core.
+
+Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empezar.
+
 ## Normas del proyecto
 
 - **Todo en español**: código (nombres y comentarios), textos y conversación.
@@ -47,9 +68,11 @@ cd android
 
 1. Revisa lo que cambiaste (`git diff`) y quita restos de pruebas.
 2. Commit en tu rama con un mensaje claro de qué y por qué.
-3. `git push` de la rama y abre un **pull request** describiendo: qué se cambió,
+3. Pasa los tests (`./gradlew testDebugUnitTest` dentro de `android/`) y añade
+   tests unitarios si tu cambio toca lógica pura (parsers, formatos, textos).
+4. `git push` de la rama y abre un **pull request** describiendo: qué se cambió,
    cómo se probó (en tablet o solo compilado) y capturas si es visual.
-4. **Nunca** hagas push a `main` ni fusiones tu propio pull request: lo revisa otra
+5. **Nunca** hagas push a `main` ni fusiones tu propio pull request: lo revisa otra
    persona.
 
 ## El servidor (`servidor/`)

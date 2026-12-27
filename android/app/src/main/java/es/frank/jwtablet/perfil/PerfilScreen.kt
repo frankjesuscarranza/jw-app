@@ -1,19 +1,10 @@
 package es.frank.jwtablet.perfil
 
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import es.frank.jwtablet.data.Almacen
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.OutlinedTextField
 import es.frank.jwtablet.ui.T
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,13 +15,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,12 +38,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.frank.jwtablet.data.Almacen
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.Historial
 import es.frank.jwtablet.ui.Literata
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Perfil: los ajustes de la aplicación, empezando por el idioma del contenido. */
+/** Ajustes de la aplicación: idioma, descargas y servidor. */
 @Composable
 fun PerfilScreen(inicio: InicioViewModel) {
     val contexto = LocalContext.current
@@ -70,165 +73,208 @@ fun PerfilScreen(inicio: InicioViewModel) {
             )
 
             Etiqueta(T.idiomaDeLaApp, Modifier.padding(top = 28.dp))
-            Text(
-                text = T.idiomaExplica,
-                style = MaterialTheme.typography.bodyMedium,
-                color = tenue,
-                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-            )
-            Api.IDIOMAS.forEach { (simbolo, codigo, nombre) ->
-                val elegido = api.simbolo == simbolo
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = !elegido) {
-                            api.cambiarIdioma(simbolo, codigo)
-                            Historial.vaciar()
-                            // Todo el contenido cambia: la forma limpia es empezar de cero.
-                            (contexto as? ComponentActivity)?.let {
-                                it.viewModelStore.clear()
-                                it.recreate()
-                            }
+            Tarjeta {
+                Text(
+                    text = T.idiomaExplica,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Api.IDIOMAS.forEach { (simbolo, codigo, nombre) ->
+                    FilaElegible(nombre = nombre, elegido = api.simbolo == simbolo) {
+                        api.cambiarIdioma(simbolo, codigo)
+                        Historial.vaciar()
+                        // Todo el contenido cambia: la forma limpia es empezar de cero.
+                        (contexto as? ComponentActivity)?.let {
+                            it.viewModelStore.clear()
+                            it.recreate()
                         }
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    RadioButton(selected = elegido, onClick = null)
-                    Text(
-                        text = nombre,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
+                    }
                 }
             }
 
-            Etiqueta(T.descargas, Modifier.padding(top = 30.dp))
-            // Lo que hay guardado y cuánto ocupa, con su botón para eliminarlo. Los pesos se
-            // miran fuera del hilo de interfaz y se repiten al descargar, eliminar o mover.
+            Etiqueta(T.descargas, Modifier.padding(top = 28.dp))
+            // Los pesos se miran fuera del hilo de interfaz y se repiten al descargar,
+            // eliminar o mover algo.
             var refresco by remember { mutableIntStateOf(0) }
             val alcance = rememberCoroutineScope()
-            val pesos by produceState<Triple<String, String, String>?>(null, ui.libroGuardado, ui.descargando, refresco) {
+            val pesos by produceState<Triple<String, Long, String>?>(null, ui.libroGuardado, ui.descargando, refresco) {
                 value = withContext(Dispatchers.IO) {
                     runCatching {
                         Triple(
                             Almacen.humano(Almacen.pesoTextoDiario(contexto)),
-                            Almacen.humano(Almacen.pesoBiblia(contexto)).takeIf { Almacen.pesoBiblia(contexto) > 0L } ?: "",
+                            Almacen.pesoBiblia(contexto),
                             Almacen.humano(Almacen.libre(Almacen.carpetaTextoDiario(contexto).parentFile!!)),
                         )
                     }.getOrNull()
                 }
             }
-            if (ui.libroGuardado) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(
-                        text = T.textoDiarioDescarga(ui.fecha.year, pesos?.first ?: "…"),
-                        style = MaterialTheme.typography.bodyMedium,
+            Tarjeta {
+                if (ui.libroGuardado) {
+                    FilaDescarga(
+                        nombre = T.textoDiarioNombre(ui.fecha.year),
+                        peso = pesos?.first ?: "…",
+                        onEliminar = inicio::borrar,
                     )
-                    TextButton(onClick = inicio::borrar) { Text(T.eliminar) }
-                }
-            } else {
-                Text(
-                    text = T.libroNoGuardado(ui.fecha.year),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tenue,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            if (!pesos?.second.isNullOrEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                } else {
                     Text(
-                        text = T.bibliaDescarga(pesos?.second.orEmpty()),
+                        text = T.libroNoGuardado(ui.fecha.year),
                         style = MaterialTheme.typography.bodyMedium,
+                        color = tenue,
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
-                    TextButton(
-                        onClick = { alcance.launch { Almacen.borrarBiblia(contexto); refresco++ } },
-                    ) { Text(T.eliminar) }
                 }
-            }
-            pesos?.third?.let {
-                Text(
-                    text = T.libreDispositivo(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tenue,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-
-            // Solo si el dispositivo tiene un almacenamiento adicional (tarjeta SD o USB).
-            val adicional = remember { Almacen.adicional(contexto) }
-            if (adicional != null) {
-                var enAdicional by remember { mutableStateOf(Almacen.enAdicional(contexto)) }
-                var moviendo by remember { mutableStateOf(false) }
-                var errorMover by remember { mutableStateOf<String?>(null) }
-                Text(
-                    text = T.dondeGuardar,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
-                )
-                listOf(false to T.almacenInterno, true to T.almacenAdicional(Almacen.humano(Almacen.libre(adicional)))).forEach { (externo, nombre) ->
-                    val elegido = enAdicional == externo
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = !elegido && !moviendo) {
-                                alcance.launch {
-                                    moviendo = true
-                                    errorMover = Almacen.mover(contexto, externo)
-                                    enAdicional = Almacen.enAdicional(contexto)
-                                    moviendo = false
-                                    refresco++
-                                }
+                val pesoBiblia = pesos?.second ?: 0L
+                if (pesoBiblia > 0L) {
+                    Separador()
+                    FilaDescarga(
+                        nombre = T.biblia,
+                        peso = Almacen.humano(pesoBiblia),
+                        onEliminar = { alcance.launch { Almacen.borrarBiblia(contexto); refresco++ } },
+                    )
+                }
+                pesos?.third?.let {
+                    Separador()
+                    Text(
+                        text = T.libreDispositivo(it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tenue,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                    )
+                }
+                // Solo si el dispositivo tiene almacenamiento adicional (tarjeta SD o USB).
+                val adicional = remember { Almacen.adicional(contexto) }
+                if (adicional != null) {
+                    var enAdicional by remember { mutableStateOf(Almacen.enAdicional(contexto)) }
+                    var moviendo by remember { mutableStateOf(false) }
+                    var errorMover by remember { mutableStateOf<String?>(null) }
+                    Text(
+                        text = T.dondeGuardar,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                    )
+                    listOf(
+                        false to T.almacenInterno,
+                        true to T.almacenAdicional(Almacen.humano(Almacen.libre(adicional))),
+                    ).forEach { (externo, nombre) ->
+                        FilaElegible(nombre = nombre, elegido = enAdicional == externo, activa = !moviendo) {
+                            alcance.launch {
+                                moviendo = true
+                                errorMover = Almacen.mover(contexto, externo)
+                                enAdicional = Almacen.enAdicional(contexto)
+                                moviendo = false
+                                refresco++
                             }
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        RadioButton(selected = elegido, onClick = null)
+                        }
+                    }
+                    errorMover?.let {
                         Text(
-                            text = nombre,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 6.dp),
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                 }
-                errorMover?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
             }
-            Etiqueta(T.servidor, Modifier.padding(top = 30.dp))
-            Text(
-                text = T.servidorExplica,
-                style = MaterialTheme.typography.bodyMedium,
-                color = tenue,
-                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
-            )
-            var url by remember { mutableStateOf(api.baseUrl) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
+
+            Etiqueta(T.servidor, Modifier.padding(top = 28.dp))
+            Tarjeta {
+                Text(
+                    text = T.servidorExplica,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
-                TextButton(
-                    onClick = { api.baseUrl = url; url = api.baseUrl },
-                    enabled = url.isNotBlank() && url.trim().trimEnd('/') != api.baseUrl,
-                ) { Text(T.guardar) }
-                if (api.baseUrl != Api.URL_POR_DEFECTO || url.trim().trimEnd('/') != Api.URL_POR_DEFECTO) {
-                    TextButton(onClick = { api.baseUrl = Api.URL_POR_DEFECTO; url = api.baseUrl }) {
-                        Text(T.restaurar)
+                // Por defecto, el servidor del proyecto; el personalizado se elige a mano.
+                var personalizado by remember { mutableStateOf(api.baseUrl != Api.URL_POR_DEFECTO) }
+                var url by remember { mutableStateOf(api.baseUrl) }
+                FilaElegible(nombre = T.servidorPorDefecto, elegido = !personalizado) {
+                    personalizado = false
+                    api.baseUrl = Api.URL_POR_DEFECTO
+                    url = api.baseUrl
+                }
+                FilaElegible(nombre = T.servidorPersonalizado, elegido = personalizado) {
+                    personalizado = true
+                }
+                if (personalizado) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = url,
+                            onValueChange = { url = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { api.baseUrl = url; url = api.baseUrl },
+                            enabled = url.isNotBlank() && url.trim().trimEnd('/') != api.baseUrl,
+                        ) { Text(T.guardar) }
                     }
                 }
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+/** Tarjeta suave que agrupa los ajustes de una sección. */
+@Composable
+private fun Tarjeta(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), content = content)
+    }
+}
+
+/** Línea fina entre filas de la misma tarjeta. */
+@Composable
+private fun Separador() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        modifier = Modifier.padding(vertical = 2.dp),
+    )
+}
+
+/** Una descarga: nombre con su peso debajo y el botón de eliminarla. */
+@Composable
+private fun FilaDescarga(nombre: String, peso: String, onEliminar: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(text = nombre, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = peso,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onEliminar) { Text(T.eliminar) }
+    }
+}
+
+/** Fila con botón de radio, como las de elegir idioma o almacenamiento. */
+@Composable
+private fun FilaElegible(nombre: String, elegido: Boolean, activa: Boolean = true, onElegir: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = !elegido && activa, onClick = onElegir)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        RadioButton(selected = elegido, onClick = null)
+        Text(
+            text = nombre,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 6.dp),
+        )
     }
 }
 

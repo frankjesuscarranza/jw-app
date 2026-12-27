@@ -149,10 +149,10 @@ object T {
     val libroDelAnio get() = if (en) "Yearly book" else "Libro del año"
     val ajustes get() = if (en) "Settings" else "Ajustes"
     val descargas get() = if (en) "Downloads" else "Descargas"
-    fun textoDiarioDescarga(anio: Int, peso: String) =
-        if (en) "Daily Text $anio ($peso)" else "Texto Diario $anio ($peso)"
-    fun bibliaDescarga(peso: String) = if (en) "Bible ($peso)" else "Biblia ($peso)"
+    fun textoDiarioNombre(anio: Int) = if (en) "Daily Text $anio" else "Texto Diario $anio"
     val eliminar get() = if (en) "Delete" else "Eliminar"
+    val servidorPorDefecto get() = if (en) "Default server" else "Servidor por defecto"
+    val servidorPersonalizado get() = if (en) "Custom server" else "Servidor personalizado"
     fun libreDispositivo(libre: String) =
         if (en) "Free on this device: $libre" else "Libre en el dispositivo: $libre"
     val dondeGuardar get() = if (en) "Where downloads are stored" else "Dónde se guardan las descargas"
@@ -163,10 +163,9 @@ object T {
         if (en) "Couldn't move the downloads: $motivo" else "No se pudieron mover las descargas: $motivo"
     val servidor get() = if (en) "Server" else "Servidor"
     val servidorExplica get() =
-        if (en) "Address of the jw-api server the app reads from. Change it only if you run your own."
-        else "Dirección del servidor jw-api del que salen los datos. Cámbiala solo si usas tu propio servidor."
+        if (en) "The jw-api server the app reads its content from."
+        else "El servidor jw-api del que la aplicación saca el contenido."
     val guardar get() = if (en) "Save" else "Guardar"
-    val restaurar get() = if (en) "Reset" else "Restaurar"
     fun libroGuardado(anio: Int) =
         if (en) "The $anio book is saved: the daily text can be read offline."
         else "Libro de $anio guardado: el texto diario se lee sin conexión."
