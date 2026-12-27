@@ -251,6 +251,8 @@ private fun PantallaVidaYMinisterio(semana: MeetingsWeek, onVolver: () -> Unit) 
     // Cada bloque tiñe sus puntos: Tesoros en verde azulado, Maestros en dorado,
     // Nuestra Vida Cristiana en rojo, como la Guía de actividades.
     val tonos = listOf(TESOROS, MAESTROS, VIDA_CRISTIANA)
+    // El icono de cada bloque, como en la web: gema, espiga y oveja.
+    val iconos = listOf(R.drawable.ic_gema, R.drawable.ic_trigo, R.drawable.ic_ovejas)
     var bloque = -1
     semana.vm.forEach { parte ->
         when (parte.type) {
@@ -261,7 +263,19 @@ private fun PantallaVidaYMinisterio(semana: MeetingsWeek, onVolver: () -> Unit) 
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 26.dp, bottom = 2.dp),
                 ) {
-                    Box(Modifier.size(15.dp).background(color, RoundedCornerShape(3.dp)))
+                    Box(
+                        Modifier.size(24.dp).background(color, RoundedCornerShape(5.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        iconos.getOrNull(bloque)?.let { icono ->
+                            Icon(
+                                painterResource(icono),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(10.dp))
                     Text(
                         parte.text,
