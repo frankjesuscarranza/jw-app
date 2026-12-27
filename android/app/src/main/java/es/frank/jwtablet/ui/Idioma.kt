@@ -106,6 +106,14 @@ object T {
     val noCarga get() = if (en) "Couldn't load" else "No se pudo cargar"
     val todosLibros get() = if (en) "All the books" else "Todos los libros"
     val librosBiblia get() = if (en) "Books of the Bible" else "Libros de la Biblia"
+    val idiomaBiblia get() = if (en) "Bible language" else "Idioma de la Biblia"
+    val idiomaBibliaExplica get() = if (en) {
+        "The Bible is read in this language. Chapters download as you open them and show up under Downloads."
+    } else {
+        "La Biblia se lee en este idioma. Los capítulos se descargan al abrirlos y aparecen en Descargas."
+    }
+    val porDefectoSufijo get() = if (en) " · default" else " · por defecto"
+    fun bibliaEn(nombre: String) = if (en) "Bible ($nombre)" else "Biblia ($nombre)"
     val grupoLey get() = if (en) "Law" else "Ley"
     val grupoHistoricos get() = if (en) "Historical" else "Históricos"
     val grupoPoeticos get() = if (en) "Poetic" else "Poéticos"

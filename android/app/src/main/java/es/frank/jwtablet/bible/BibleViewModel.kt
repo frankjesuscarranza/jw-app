@@ -78,7 +78,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
     fun loadBooks() {
         viewModelScope.launch {
             _ui.update { it.copy(booksError = null) }
-            val r = api.getCached("/api/v1/bible/${Api.SIMBOLO}/books", 30 * Api.DIA)
+            val r = api.getCached("/api/v1/bible/${Api.BIBLIA_SIMBOLO}/books", 30 * Api.DIA)
             if (!r.ok) {
                 _ui.update { it.copy(booksError = describe(r)) }
                 return@launch
@@ -235,7 +235,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         if (book in _info.value || !pidiendoInfo.add(book)) return
         _infoFallida.update { it - book }
         viewModelScope.launch {
-            val r = api.getCached("/api/v1/bible-info/${Api.SIMBOLO}/$book", 30 * Api.DIA)
+            val r = api.getCached("/api/v1/bible-info/${Api.BIBLIA_SIMBOLO}/$book", 30 * Api.DIA)
             val data = if (r.ok) {
                 withContext(Dispatchers.Default) {
                     runCatching { api.json.decodeFromString<Envelope<BookInfo>>(r.body).data }.getOrNull()
@@ -315,7 +315,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun rutaCapitulo(key: String) = "/api/v1/bible/${Api.SIMBOLO}/$key"
+    private fun rutaCapitulo(key: String) = "/api/v1/bible/${Api.BIBLIA_SIMBOLO}/$key"
 
     private var precarga: Job? = null
 

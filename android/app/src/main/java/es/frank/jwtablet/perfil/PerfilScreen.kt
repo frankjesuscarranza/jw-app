@@ -98,17 +98,41 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                 }
             }
 
+            Etiqueta(T.idiomaBiblia, Modifier.padding(top = 28.dp))
+            Tarjeta {
+                Text(
+                    text = T.idiomaBibliaExplica,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+                Api.IDIOMAS_BIBLIA.forEach { (simbolo, nombre) ->
+                    val esElDeLaApp = simbolo == api.simbolo
+                    FilaElegible(
+                        nombre = if (esElDeLaApp) nombre + T.porDefectoSufijo else nombre,
+                        elegido = api.bibliaSimbolo == simbolo,
+                    ) {
+                        api.cambiarIdiomaBiblia(if (esElDeLaApp) null else simbolo)
+                        // El contenido de la Biblia cambia de idioma: se empieza de cero.
+                        (contexto as? ComponentActivity)?.let {
+                            it.viewModelStore.clear()
+                            it.recreate()
+                        }
+                    }
+                }
+            }
+
             Etiqueta(T.descargas, Modifier.padding(top = 28.dp))
             // Los pesos se miran fuera del hilo de interfaz y se repiten al descargar,
             // eliminar o mover algo.
             var refresco by remember { mutableIntStateOf(0) }
             val alcance = rememberCoroutineScope()
-            val pesos by produceState<Triple<String, Long, String>?>(null, ui.libroGuardado, ui.descargando, refresco) {
+            val pesos by produceState<Triple<String, List<Pair<String, Long>>, String>?>(null, ui.libroGuardado, ui.descargando, refresco) {
                 value = withContext(Dispatchers.IO) {
                     runCatching {
                         Triple(
                             Almacen.humano(Almacen.pesoTextoDiario(contexto)),
-                            Almacen.pesoBiblia(contexto),
+                            Almacen.bibliasDescargadas(contexto),
                             Almacen.humano(Almacen.libre(Almacen.carpetaTextoDiario(contexto).parentFile!!)),
                         )
                     }.getOrNull()
@@ -129,13 +153,12 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-                val pesoBiblia = pesos?.second ?: 0L
-                if (pesoBiblia > 0L) {
+                pesos?.second.orEmpty().forEach { (simbolo, peso) ->
                     Separador()
                     FilaDescarga(
-                        nombre = T.biblia,
-                        peso = Almacen.humano(pesoBiblia),
-                        onEliminar = { alcance.launch { Almacen.borrarBiblia(contexto); refresco++ } },
+                        nombre = T.bibliaEn(Api.IDIOMAS_BIBLIA.firstOrNull { it.first == simbolo }?.second ?: simbolo),
+                        peso = Almacen.humano(peso),
+                        onEliminar = { alcance.launch { Almacen.borrarBiblia(contexto, simbolo); refresco++ } },
                     )
                 }
                 pesos?.third?.let {
