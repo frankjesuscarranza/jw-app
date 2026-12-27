@@ -130,7 +130,10 @@ Descargas · Servidor.
   la Biblia va en `biblia-<idioma>` (así se mide y borra por idioma) y el resto
   en `comun` (`Api.carpetaDeCache`). Las rutas de la API se guardan con la clave
   `api:<ruta>`, igual en ambos modos: lo descargado vale aunque se cambie de
-  modo o de servidor. La caché antigua plana (`cacheDir/api`) se borra sola al
+  modo o de servidor. Al arrancar por primera vez tras actualizar, una
+  migración renombra lo descargado con las claves antiguas (que llevaban la
+  dirección del servidor) a la clave común, para no perder la Biblia ni el
+  texto diario ya guardados (`Api.migrarClaves`). La caché antigua plana (`cacheDir/api`) se borra sola al
   arrancar.
 - `FuentesDirectas`: el modo integrado. Biblia por el servicio JSON de la Biblia
   de estudio (su dirección sale de la portada de jw.org, `data-bible_data_api`,

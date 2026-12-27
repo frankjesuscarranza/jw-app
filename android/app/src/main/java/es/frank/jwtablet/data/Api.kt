@@ -90,6 +90,15 @@ class Api private constructor(context: Context) {
         else -> baseUrl + path
     }
 
+    init {
+        if (!prefs.getBoolean("cache_migrada_v1", false)) {
+            Thread({
+                runCatching { migrarClaves(carpetaCache, baseUrl) }
+                prefs.edit().putBoolean("cache_migrada_v1", true).apply()
+            }, "migracion-cache").apply { isDaemon = true }.start()
+        }
+    }
+
     val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -168,9 +177,6 @@ class Api private constructor(context: Context) {
         temporal.renameTo(archivo)
     }
 
-    private fun clave(url: String): String =
-        MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
-
     /** Explica en una frase por qué falló una petición. */
     fun describe(r: HttpResult): String = when {
         r.error != null -> T.noConecta(if (modoIntegrado) "jw.org" else baseUrl, r.error)
@@ -203,6 +209,39 @@ class Api private constructor(context: Context) {
             "it" to "Italiano",
             "de" to "Deutsch",
         )
+
+        internal fun clave(url: String): String =
+            MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+
+        /**
+         * Las descargas de versiones anteriores se guardaban con la dirección del servidor
+         * dentro de la clave; ahora la clave es común a ambos modos (`api:<ruta>`). Renombra
+         * lo ya descargado (la Biblia entera, el texto diario del año) para no perderlo.
+         */
+        internal fun migrarClaves(carpetaCache: File, base: String): Int {
+            var movidos = 0
+            fun renombra(carpeta: File, path: String) {
+                val viejo = File(carpeta, clave(base + path))
+                if (viejo.isFile && viejo.renameTo(File(carpeta, clave("api:$path")))) movidos++
+            }
+            carpetaCache.listFiles()?.filter { it.isDirectory }?.forEach { carpeta ->
+                val s = Regex("^biblia-([a-z]{2,3})$").find(carpeta.name)?.groupValues?.get(1)
+                if (s != null) {
+                    renombra(carpeta, "/api/v1/bible/$s/books")
+                    for (b in 1..66) {
+                        renombra(carpeta, "/api/v1/bible-info/$s/$b")
+                        for (c in 1..150) renombra(carpeta, "/api/v1/bible/$s/$b/$c")
+                    }
+                } else if (carpeta.name == "comun") {
+                    for (codigo in IDIOMAS.map { it.second }) {
+                        for (anio in 2024..2030) {
+                            renombra(carpeta, "/api/v1/daily-text/year?langwritten=$codigo&year=$anio")
+                        }
+                    }
+                }
+            }
+            return movidos
+        }
 
         /**
          * Subcarpeta de la caché para una URL: la Biblia va separada por idioma, para poder

@@ -38,13 +38,11 @@ object FuentesDirectas {
         val url = "integrado://$path"
         val inicio = System.currentTimeMillis()
         return try {
-            val ruta = RUTAS.firstOrNull { it.first.matches(path) }
-                ?: return HttpResult(
-                    url, 404, 0,
-                    """{"success":false,"message":"${T.soloConServidor}"}""",
-                )
-            val cuerpo = ruta.second(api, ruta.first.find(path)!!)
-            HttpResult(url, 200, System.currentTimeMillis() - inicio, cuerpo)
+            for ((regex, accion) in RUTAS) {
+                val m = regex.matchEntire(path) ?: continue
+                return HttpResult(url, 200, System.currentTimeMillis() - inicio, accion(api, m))
+            }
+            HttpResult(url, 404, 0, """{"success":false,"message":"${T.soloConServidor}"}""")
         } catch (e: Exception) {
             HttpResult(url, 0, System.currentTimeMillis() - inicio, "", error = e.message ?: e.javaClass.simpleName)
         }
@@ -95,10 +93,15 @@ object FuentesDirectas {
         val conexion = abrir(url, json)
         try {
             val codigo = conexion.responseCode
-            if (codigo !in 200..299) throw IllegalStateException(T.errorN(codigo, url))
+            if (codigo !in 200..299) {
+                conexion.errorStream?.close()
+                throw IllegalStateException(T.errorN(codigo, url))
+            }
+            // Leer la respuesta entera y cerrarla deja la conexión libre para reutilizarla.
             return conexion.inputStream.bufferedReader().use { it.readText() }
-        } finally {
+        } catch (e: Exception) {
             conexion.disconnect()
+            throw e
         }
     }
 
@@ -107,10 +110,14 @@ object FuentesDirectas {
         val conexion = abrir(url, json = false)
         try {
             val codigo = conexion.responseCode
-            if (codigo !in 200..299) throw IllegalStateException(T.errorN(codigo, url))
+            if (codigo !in 200..299) {
+                conexion.errorStream?.close()
+                throw IllegalStateException(T.errorN(codigo, url))
+            }
             destino.outputStream().use { salida -> conexion.inputStream.use { it.copyTo(salida) } }
-        } finally {
+        } catch (e: Exception) {
             conexion.disconnect()
+            throw e
         }
     }
 
@@ -315,14 +322,14 @@ object FuentesDirectas {
      */
     private suspend fun anioDeTextos(api: Api, codigo: String, anio: Int): String {
         val pub = "es${"%02d".format(anio % 100)}"
-        val publicacion = publicacion(pub, codigo)
-        val archivos = publicacion["files"]?.jsonObject?.get(codigo)?.jsonObject
+        val libroDelAnio = publicacion(pub, codigo)
+        val archivos = libroDelAnio["files"]?.jsonObject?.get(codigo)?.jsonObject
         val epubUrl = archivos?.get("EPUB")?.jsonArray?.firstOrNull()?.jsonObject
             ?.get("file")?.jsonObject?.get("url")?.jsonPrimitive?.content
             ?: throw IllegalStateException(T.sinLibroDelAnio(anio))
-        val locale = publicacion["languages"]?.jsonObject?.get(codigo)?.jsonObject
+        val locale = libroDelAnio["languages"]?.jsonObject?.get(codigo)?.jsonObject
             ?.get("locale")?.jsonPrimitive?.content ?: "en"
-        val pubName = publicacion["pubName"]?.jsonPrimitive?.content.orEmpty()
+        val pubName = libroDelAnio["pubName"]?.jsonPrimitive?.content.orEmpty()
 
         val indice = indiceDeCitas(api, locale)
 
