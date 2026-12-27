@@ -1,4 +1,9 @@
-# Servidor
+# Servidor (opcional)
+
+La app funciona sin esto: de serie usa el **modo integrado**, que saca el contenido
+directamente de jw.org. Montar un servidor propio es opcional (Ajustes → Servidor →
+Personalizado): sirve de caché compartida en casa y es la única fuente de la pantalla
+de pruebas y de la ruta `bible-pack`.
 
 Copia de lo que hay en `~/jw-api` del servidor de casa (`ssh frank-server`), menos `src/`,
 que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.

@@ -67,6 +67,29 @@ class Api private constructor(context: Context) {
             prefs.edit().putString(CLAVE_URL, value.trim().trimEnd('/')).apply()
         }
 
+    /**
+     * Modo integrado (el de serie): la app saca el contenido directamente de jw.org, sin
+     * servidor propio. El modo personalizado usa el servidor jw-api de [baseUrl].
+     */
+    var modoIntegrado: Boolean
+        get() = prefs.getString(CLAVE_MODO, "integrado") != "personalizado"
+        set(value) {
+            prefs.edit().putString(CLAVE_MODO, if (value) "integrado" else "personalizado").apply()
+        }
+
+    private fun esIntegrada(path: String) = modoIntegrado && path.startsWith("/api/v1/")
+
+    /**
+     * La dirección con la que se guarda una respuesta en la caché. Las rutas de la API
+     * usan una clave propia, igual en ambos modos: el JSON es el mismo salga de donde
+     * salga, así que lo descargado vale aunque se cambie de modo o de servidor.
+     */
+    private fun urlDeCache(path: String): String = when {
+        path.startsWith("http") -> path
+        path.startsWith("/api/v1/") -> "api:$path"
+        else -> baseUrl + path
+    }
+
     val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -75,6 +98,7 @@ class Api private constructor(context: Context) {
     }
 
     suspend fun get(path: String): HttpResult = withContext(Dispatchers.IO) {
+        if (esIntegrada(path)) return@withContext FuentesDirectas.resolver(this@Api, path)
         val url = if (path.startsWith("http")) path else baseUrl + path
         // Si falla la conexión (no una respuesta de error), se reintenta una vez enseguida:
         // cubre cortes momentáneos de la red y conexiones reutilizadas que ya estaban cerradas.
@@ -113,7 +137,7 @@ class Api private constructor(context: Context) {
      * servidor no responde se usa la vieja. Para lo que casi no cambia: libros, capítulos…
      */
     suspend fun getCached(path: String, maxEdadMs: Long): HttpResult = withContext(Dispatchers.IO) {
-        val url = if (path.startsWith("http")) path else baseUrl + path
+        val url = urlDeCache(path)
         val archivo = File(File(carpetaCache, carpetaDeCache(url)), clave(url))
         val guardado = archivo.takeIf { it.isFile }
         if (guardado != null && System.currentTimeMillis() - guardado.lastModified() < maxEdadMs) {
@@ -121,7 +145,7 @@ class Api private constructor(context: Context) {
                 return@withContext HttpResult(url, 200, 0, it)
             }
         }
-        val r = get(url)
+        val r = get(path)
         if (r.ok && r.body.isNotEmpty()) {
             runCatching { guardar(archivo, r.body) }
             r
@@ -132,7 +156,7 @@ class Api private constructor(context: Context) {
 
     /** Guarda a mano una respuesta en la caché, como si [getCached] la hubiera pedido. */
     fun sembrar(path: String, body: String) {
-        val url = if (path.startsWith("http")) path else baseUrl + path
+        val url = urlDeCache(path)
         runCatching { guardar(File(File(carpetaCache, carpetaDeCache(url)), clave(url)), body) }
     }
 
@@ -149,7 +173,7 @@ class Api private constructor(context: Context) {
 
     /** Explica en una frase por qué falló una petición. */
     fun describe(r: HttpResult): String = when {
-        r.error != null -> T.noConecta(baseUrl, r.error)
+        r.error != null -> T.noConecta(if (modoIntegrado) "jw.org" else baseUrl, r.error)
         r.code == 429 -> T.servidorLimitando
         else -> {
             val detalle = runCatching { json.decodeFromString<ApiError>(r.body).message }
@@ -162,6 +186,7 @@ class Api private constructor(context: Context) {
         const val URL_POR_DEFECTO = "http://192.168.1.40:3000"
         const val DIA = 24L * 60 * 60 * 1000
         private const val CLAVE_URL = "url_api"
+        private const val CLAVE_MODO = "servidor_modo"
 
         /** Idiomas que ofrece la app: símbolo (/bible y /jw), código MEPS (/wol, /daily-text…) y nombre. */
         val IDIOMAS = listOf(

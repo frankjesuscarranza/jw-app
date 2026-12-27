@@ -1,0 +1,433 @@
+package es.frank.jwtablet.data
+
+import es.frank.jwtablet.ui.T
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDate
+import java.util.zip.ZipFile
+
+/*
+ * El modo integrado: la aplicación saca el contenido directamente de jw.org, sin pasar
+ * por un servidor jw-api propio. Hace el mismo trabajo que las rutas del servidor (y las
+ * propias de servidor/extra) y produce EL MISMO JSON, de modo que los ViewModels y sus
+ * parsers no notan la diferencia. La caché también es la misma: Api.getCached guarda lo
+ * que esto resuelve igual que guardaba las respuestas del servidor.
+ */
+object FuentesDirectas {
+
+    private const val CDN_PUB = "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS"
+    private const val AGENTE = "Mozilla/5.0 (compatible; JW-API/1.0)"
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    /**
+     * Resuelve una ruta de la API como lo haría el servidor: devuelve `{"data": …}`.
+     * Las rutas que la app no necesita (pantalla de pruebas) no están implementadas.
+     */
+    suspend fun resolver(api: Api, path: String): HttpResult {
+        val url = "integrado://$path"
+        val inicio = System.currentTimeMillis()
+        return try {
+            val ruta = RUTAS.firstOrNull { it.first.matches(path) }
+                ?: return HttpResult(
+                    url, 404, 0,
+                    """{"success":false,"message":"${T.soloConServidor}"}""",
+                )
+            val cuerpo = ruta.second(api, ruta.first.find(path)!!)
+            HttpResult(url, 200, System.currentTimeMillis() - inicio, cuerpo)
+        } catch (e: Exception) {
+            HttpResult(url, 0, System.currentTimeMillis() - inicio, "", error = e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private val RUTAS: List<Pair<Regex, suspend (Api, MatchResult) -> String>> = listOf(
+        Regex("^/api/v1/bible/([a-z]{2,3})/books$") to { api, m ->
+            libros(api, m.groupValues[1])
+        },
+        Regex("^/api/v1/bible/([a-z]{2,3})/(\\d+)/(\\d+)$") to { api, m ->
+            capitulo(api, m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        },
+        Regex("^/api/v1/bible-info/([a-z]{2,3})/(\\d+)$") to { api, m ->
+            infoLibro(api, m.groupValues[1], m.groupValues[2].toInt())
+        },
+        Regex("^/api/v1/pub-media/publication\\?pub=([\\w-]+)&langwritten=(\\w+)$") to { _, m ->
+            """{"data":${publicacion(m.groupValues[1], m.groupValues[2])}}"""
+        },
+        Regex("^/api/v1/pub-media/watchtower\\?langwritten=(\\w+)$") to { _, m ->
+            atalaya(m.groupValues[1])
+        },
+        Regex("^/api/v1/daily-text\\?langwritten=(\\w+)&date=(\\d{4})-(\\d{2})-(\\d{2})$") to { api, m ->
+            textoDelDia(api, m.groupValues[1], "${m.groupValues[2]}-${m.groupValues[3]}-${m.groupValues[4]}")
+        },
+        Regex("^/api/v1/daily-text/year\\?langwritten=(\\w+)&year=(\\d{4})$") to { api, m ->
+            anioDeTextos(api, m.groupValues[1], m.groupValues[2].toInt())
+        },
+        Regex("^/api/v1/daily-text/source\\?langwritten=(\\w+)&date=(\\d{4})-(\\d{2})-(\\d{2})$") to { _, m ->
+            fuenteDelDia(m.groupValues[1], "${m.groupValues[2]}-${m.groupValues[3]}-${m.groupValues[4]}")
+        },
+    )
+
+    // ───────────────────────── Red ─────────────────────────
+
+    private fun abrir(url: String, json: Boolean): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 90_000
+            setRequestProperty("User-Agent", AGENTE)
+            if (json) {
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("X-Requested-With", "XMLHttpRequest")
+            }
+        }
+
+    /** Baja una página o un JSON como texto; falla con un mensaje que incluye la dirección. */
+    private fun bajar(url: String, json: Boolean = false): String {
+        val conexion = abrir(url, json)
+        try {
+            val codigo = conexion.responseCode
+            if (codigo !in 200..299) throw IllegalStateException(T.errorN(codigo, url))
+            return conexion.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conexion.disconnect()
+        }
+    }
+
+    /** Baja un archivo a disco (el EPUB del texto diario), sin cargarlo entero en memoria. */
+    private fun bajarArchivo(url: String, destino: File) {
+        val conexion = abrir(url, json = false)
+        try {
+            val codigo = conexion.responseCode
+            if (codigo !in 200..299) throw IllegalStateException(T.errorN(codigo, url))
+            destino.outputStream().use { salida -> conexion.inputStream.use { it.copyTo(salida) } }
+        } finally {
+            conexion.disconnect()
+        }
+    }
+
+    /** Sigue las redirecciones y devuelve la dirección final (la portada de WOL). */
+    private fun direccionFinal(url: String): String {
+        var actual = url
+        repeat(5) {
+            val conexion = (URL(actual).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", AGENTE)
+            }
+            try {
+                val codigo = conexion.responseCode
+                if (codigo in 300..399) {
+                    val siguiente = conexion.getHeaderField("Location") ?: return actual
+                    actual = if (siguiente.startsWith("http")) siguiente
+                    else URL(URL(actual), siguiente).toString()
+                } else {
+                    return actual
+                }
+            } finally {
+                conexion.disconnect()
+            }
+        }
+        return actual
+    }
+
+    // ───────────────────────── Biblia ─────────────────────────
+
+    /**
+     * La dirección del servicio de datos de la Biblia de estudio, escondida en la portada
+     * de jw.org del idioma. Se guarda un mes: no cambia casi nunca.
+     */
+    private fun datosBiblia(api: Api, simbolo: String): String {
+        val clave = "biblia_datos_$simbolo"
+        val guardada = api.prefs.getString(clave, null)?.split('|')
+        if (guardada?.size == 2) {
+            val edad = System.currentTimeMillis() - (guardada[1].toLongOrNull() ?: 0L)
+            if (edad < 30 * Api.DIA) return guardada[0]
+        }
+        val portada = bajar("https://www.jw.org/$simbolo/")
+        val base = Regex("<base href=\"([^\"]+)\"").find(portada)?.groupValues?.get(1)
+            ?: throw IllegalStateException(T.sinDatosBiblia(simbolo))
+        val camino = Regex("data-bible_data_api=\"([^\"]+)\"").find(portada)?.groupValues?.get(1)
+            ?: throw IllegalStateException(T.sinDatosBiblia(simbolo))
+        // Sin barra final: a la dirección del capítulo se le añade «/rango».
+        val url = (base.trimEnd('/') + "/" + camino.trimStart('/')).trimEnd('/')
+        api.prefs.edit().putString(clave, "$url|${System.currentTimeMillis()}").apply()
+        return url
+    }
+
+    private fun libros(api: Api, simbolo: String): String {
+        val datos = json.parseToJsonElement(bajar(datosBiblia(api, simbolo), json = true)).jsonObject
+        val libros = datos["editionData"]?.jsonObject?.get("books")?.jsonObject
+            ?: throw IllegalStateException(T.sinDatosBiblia(simbolo))
+        return """{"data":$libros}"""
+    }
+
+    private fun capitulo(api: Api, simbolo: String, libro: Int, capitulo: Int): String {
+        val primero = libro * 1_000_000L + capitulo * 1_000L
+        val url = "${datosBiblia(api, simbolo)}/$primero-${primero + 999}"
+        val datos = json.parseToJsonElement(bajar(url, json = true)).jsonObject
+        val rango = datos["ranges"]?.jsonObject?.values?.firstOrNull()
+            ?: throw IllegalStateException(T.errorN(404, url))
+        return """{"data":$rango}"""
+    }
+
+    /** Una página de jw.org por la caché de la app: la ficha de cada libro repite estas. */
+    private suspend fun pagina(api: Api, url: String): String {
+        val r = api.getCached(url, 30 * Api.DIA)
+        if (!r.ok) throw IllegalStateException(r.error ?: T.errorN(r.code, url))
+        return r.body
+    }
+
+    /** Páginas con la tabla y los grupos de libros; por ahora solo están las de español. */
+    private val PAGINAS_RESUMEN = mapOf(
+        "es" to Pair(
+            "https://www.jw.org/es/biblioteca/biblia/nwt/lista-de-los-libros-de-la-biblia/",
+            "https://www.jw.org/es/biblioteca/biblia/nwt/introduccion/libros-de-la-biblia/",
+        ),
+    )
+
+    private suspend fun infoLibro(api: Api, simbolo: String, libro: Int): String {
+        val libros = librosComoJson(api, simbolo)
+        val entrada = libros[libro.toString()]?.jsonObject
+            ?: throw IllegalStateException(T.errorN(404, "bible-info/$simbolo/$libro"))
+        val nombre = entrada["standardName"]?.jsonPrimitive?.content.orEmpty()
+        val infoUrl = entrada["additionalPages"]?.jsonArray
+            ?.map { it.jsonObject }
+            ?.firstOrNull { it["type"]?.jsonPrimitive?.content == "introduction" }
+            ?.get("url")?.jsonPrimitive?.content
+
+        val paginas = PAGINAS_RESUMEN[simbolo]
+        val tabla = paginas?.let { InfoLibros.parseTabla(pagina(api, it.first)) } ?: emptyList()
+        val grupos = paginas?.let { InfoLibros.parseGrupos(pagina(api, it.second)) } ?: emptyList()
+        val datos = infoUrl?.let { runCatching { InfoLibros.parseDatos(pagina(api, it)) }.getOrNull() } ?: emptyList()
+
+        val normal = InfoLibros.normalizeBookName(nombre)
+        val fila = tabla.firstOrNull { InfoLibros.normalizeBookName(it.name) == normal }
+        // «Hechos de los apóstoles» es a la vez el grupo y el libro «Hechos».
+        val grupo = grupos.firstOrNull { g ->
+            g.names.any {
+                val n = InfoLibros.normalizeBookName(it)
+                n == normal || n.startsWith("$normal ")
+            }
+        }
+
+        val cuerpo = buildJsonObject {
+            put("book", libro)
+            put("completed", fila?.completed)
+            put("facts", buildJsonArray { datos.forEach { add(it) } })
+            put("group", grupo?.group)
+            put("groupSummary", grupo?.summary)
+            put("infoUrl", infoUrl)
+            put("name", nombre)
+            put("place", fila?.place)
+            put("timeCovered", fila?.timeCovered)
+            put("writer", fila?.writer)
+        }
+        return """{"data":$cuerpo}"""
+    }
+
+    // ───────────────────────── Publicaciones ─────────────────────────
+
+    private fun publicacion(pub: String, codigo: String, issue: String? = null): JsonObject {
+        val numero = if (issue == null) "" else "&issue=$issue"
+        val url = "$CDN_PUB?pub=$pub&langwritten=$codigo$numero&alllangs=0&output=json&txtCMSLang=E"
+        return json.parseToJsonElement(bajar(url, json = true)).jsonObject
+    }
+
+    /** La Atalaya de estudio del mes corriente (desde 2016 sale un número al mes). */
+    private fun atalaya(codigo: String): String {
+        val hoy = LocalDate.now()
+        val issue = "%04d%02d".format(hoy.year, hoy.monthValue)
+        return """{"data":${publicacion("w", codigo, issue)}}"""
+    }
+
+    // ───────────────────────── Texto diario ─────────────────────────
+
+    /** Los libros de la Biblia de un idioma, por la propia ruta integrada (ya con caché). */
+    private suspend fun librosComoJson(api: Api, simbolo: String): JsonObject {
+        val r = api.getCached("/api/v1/bible/$simbolo/books", 30 * Api.DIA)
+        if (!r.ok) throw IllegalStateException(r.error ?: T.errorN(r.code, "books"))
+        return json.parseToJsonElement(r.body).jsonObject["data"]?.jsonObject
+            ?: throw IllegalStateException(T.sinDatosBiblia(simbolo))
+    }
+
+    private suspend fun indiceDeCitas(api: Api, simbolo: String): Map<String, Pair<Int, Int>> {
+        val libros = librosComoJson(api, simbolo).entries.mapNotNull { (numero, libro) ->
+            val b = libro.jsonObject
+            fun campo(nombre: String) = b[nombre]?.jsonPrimitive?.content.orEmpty()
+            LibroParaCitas(
+                chapters = campo("chapterCount").toIntOrNull() ?: return@mapNotNull null,
+                names = listOf(
+                    campo("standardAbbreviation"),
+                    campo("officialAbbreviation"),
+                    campo("standardName"),
+                    campo("standardSingularBookName"),
+                    campo("standardSingularAbbreviation"),
+                    campo("standardPluralBookName"),
+                    campo("standardPluralAbbreviation"),
+                ),
+                number = numero.toIntOrNull() ?: return@mapNotNull null,
+            )
+        }
+        return TextoDiarioEpub.indiceDeLibros(libros)
+    }
+
+    private fun jsonDePagina(pagina: PaginaDiaria, fecha: String): JsonObject = buildJsonObject {
+        put("body", pagina.body)
+        put("date", fecha)
+        put("scriptures", buildJsonArray {
+            pagina.scriptures.forEach { s ->
+                add(buildJsonObject {
+                    put("book", s.book)
+                    put("chapter", s.chapter)
+                    put("citation", s.citation)
+                    put("text", s.text)
+                    put("verse", s.verse)
+                })
+            }
+        })
+        put("sources", buildJsonArray {
+            pagina.sources.forEach { f ->
+                add(buildJsonObject {
+                    put("reference", f.reference)
+                    put("text", f.text)
+                    put("title", f.title)
+                })
+            }
+        })
+        put("theme", pagina.theme)
+        put("title", pagina.title)
+    }
+
+    /**
+     * Descarga el EPUB de «Examinemos las Escrituras» de un año y saca los textos de todos
+     * sus días, como la ruta propia del servidor. Las fechas salen del orden de las
+     * páginas: si algo no cuadra, mejor fallar que servir el texto de otro día.
+     */
+    private suspend fun anioDeTextos(api: Api, codigo: String, anio: Int): String {
+        val pub = "es${"%02d".format(anio % 100)}"
+        val publicacion = publicacion(pub, codigo)
+        val archivos = publicacion["files"]?.jsonObject?.get(codigo)?.jsonObject
+        val epubUrl = archivos?.get("EPUB")?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("file")?.jsonObject?.get("url")?.jsonPrimitive?.content
+            ?: throw IllegalStateException(T.sinLibroDelAnio(anio))
+        val locale = publicacion["languages"]?.jsonObject?.get(codigo)?.jsonObject
+            ?.get("locale")?.jsonPrimitive?.content ?: "en"
+        val pubName = publicacion["pubName"]?.jsonPrimitive?.content.orEmpty()
+
+        val indice = indiceDeCitas(api, locale)
+
+        val temporal = File.createTempFile("texto-diario", ".epub")
+        try {
+            bajarArchivo(epubUrl, temporal)
+            val dias = ArrayList<JsonObject>()
+            ZipFile(temporal).use { zip ->
+                fun leer(nombre: String): String? = zip.getEntry(nombre)?.let { entrada ->
+                    zip.getInputStream(entrada).bufferedReader().use { it.readText() }
+                }
+
+                val contenedor = leer("META-INF/container.xml")
+                val rutaOpf = Regex("full-path=\"([^\"]+)\"").find(contenedor ?: "")?.groupValues?.get(1)
+                    ?: "OEBPS/content.opf"
+                val opf = leer(rutaOpf) ?: throw IllegalStateException(T.sinLibroDelAnio(anio))
+                val carpeta = rutaOpf.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+
+                val extractos = HashMap<String, String>()
+                for (pagina in TextoDiarioEpub.archivosDelSpine(opf)) {
+                    val xhtml = leer(carpeta + pagina) ?: continue
+                    for (archivo in TextoDiarioEpub.archivosDeExtractos(xhtml)) {
+                        if (archivo !in extractos) extractos[archivo] = leer(carpeta + archivo).orEmpty()
+                    }
+                    val dia = TextoDiarioEpub.parsePagina(xhtml, indice, extractos) ?: continue
+                    dias.add(jsonDePagina(dia, TextoDiarioEpub.fechaDelDia(anio, dias.size)))
+                }
+            }
+
+            val descolocado = dias.firstOrNull { dia ->
+                val titulo = dia["title"]?.jsonPrimitive?.content.orEmpty()
+                val fecha = dia["date"]?.jsonPrimitive?.content.orEmpty()
+                Regex("\\d+").find(titulo)?.value?.toIntOrNull() != fecha.takeLast(2).toIntOrNull()
+            }
+            if (dias.size != TextoDiarioEpub.diasDelAnio(anio) || descolocado != null) {
+                throw IllegalStateException(T.libroDelAnioNoCuadra(anio, dias.size))
+            }
+
+            val cuerpo = buildJsonObject {
+                put("days", buildJsonArray { dias.forEach { add(it) } })
+                put("langwritten", codigo)
+                put("pub", pub)
+                put("pubName", pubName)
+                put("year", anio)
+            }
+            return """{"data":$cuerpo}"""
+        } finally {
+            temporal.delete()
+        }
+    }
+
+    /** El texto de un día: sale del año entero, que queda guardado en la caché. */
+    private suspend fun textoDelDia(api: Api, codigo: String, fecha: String): String {
+        val anio = fecha.take(4).toInt()
+        val r = api.getCached("/api/v1/daily-text/year?langwritten=$codigo&year=$anio", Api.DIA)
+        if (!r.ok) throw IllegalStateException(r.error ?: T.errorN(r.code, "daily-text/year"))
+        val datos = json.parseToJsonElement(r.body).jsonObject["data"]?.jsonObject
+            ?: throw IllegalStateException(T.sinLibroDelAnio(anio))
+        val dia = datos["days"]?.jsonArray?.map { it.jsonObject }
+            ?.firstOrNull { it["date"]?.jsonPrimitive?.content == fecha }
+            ?: throw IllegalStateException(T.errorN(404, fecha))
+        val cuerpo = buildJsonObject {
+            dia.forEach { (clave, valor) -> put(clave, valor) }
+            put("langwritten", codigo)
+            put("pub", datos["pub"]!!)
+            put("pubName", datos["pubName"]!!)
+        }
+        return """{"data":$cuerpo}"""
+    }
+
+    /**
+     * Busca en la Biblioteca en línea el artículo del que sale el comentario de un día.
+     * Mismo camino que la ruta propia del servidor: el texto del día en WOL enlaza las
+     * citas de publicaciones (/wol/pc/…), y la última es la fuente.
+     */
+    private fun fuenteDelDia(codigo: String, fecha: String): String {
+        val portada = direccionFinal("https://wol.jw.org/wol/finder?wtlocale=$codigo")
+        val partes = Regex("^(https://[^/]+)/([^/]+)/wol/h/(.+)$").find(portada)
+            ?: throw IllegalStateException(T.errorN(404, portada))
+        val (host, locale, biblioteca) = Triple(
+            partes.groupValues[1], partes.groupValues[2], partes.groupValues[3],
+        )
+
+        val dia = LocalDate.parse(fecha)
+        // Sin el idioma en la ruta, WOL responde en JSON; con él devuelve la página entera.
+        val texto = json.parseToJsonElement(
+            bajar("$host/wol/dt/$biblioteca/${dia.year}/${dia.monthValue}/${dia.dayOfMonth}", json = true)
+        ).jsonObject
+        val contenido = texto["items"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("content")?.jsonPrimitive?.content.orEmpty()
+        val citas = Regex("href=\"(/wol/pc/[^\"]+)\"").findAll(contenido).toList()
+        val ultima = citas.lastOrNull()?.groupValues?.get(1)
+            ?: throw IllegalStateException(T.errorN(404, fecha))
+        val primera = ultima.replace(Regex("/\\d+$"), "/0")
+
+        val articulo = json.parseToJsonElement(bajar("$host$primera", json = true)).jsonObject
+        val item = articulo["items"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?: throw IllegalStateException(T.errorN(404, fecha))
+        val titulo = item["title"]?.jsonPrimitive?.content.orEmpty()
+        val urlArticulo = item["url"]?.jsonPrimitive?.content
+            ?: throw IllegalStateException(T.errorN(404, fecha))
+        val cuerpo = buildJsonObject {
+            put("title", titulo)
+            put("url", "$host/$locale$urlArticulo")
+        }
+        return """{"data":$cuerpo}"""
+    }
+}

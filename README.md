@@ -29,11 +29,12 @@ Esto, hoy, es una app **para tablets Android**. Las demás plataformas están si
 
 Lo que ya hace la app de tablet (las casillas se van marcando):
 
+- [x] Funciona sin montar nada: el contenido sale directamente de jw.org (servidor propio opcional)
 - [x] Texto diario con sus citas, descargable por año
 - [x] Biblia (TNM) con notas de estudio, referencias cruzadas y favoritos
 - [x] Descarga de la Biblia entera por idioma, para leer sin conexión
 - [x] Biblioteca de publicaciones por categorías, con su PDF
-- [x] Ajustes: idiomas, servidor propio, almacenamiento
+- [x] Ajustes: idiomas, servidor opcional, almacenamiento
 - [ ] Estudio — sección libre: «Desarrolla tu propia versión»
 - [ ] Reuniones — sección libre: «Desarrolla tu propia versión»
 
@@ -42,13 +43,14 @@ Lo que ya hace la app de tablet (las casillas se van marcando):
 | Carpeta | Qué es |
 |---|---|
 | `android/` | La app de tablet. Se compila con Gradle y sale un APK instalable. |
-| `servidor/` | Cómo montar el servidor de datos (Docker) con la [jw-api](https://github.com/mtdvlpr-org/jw-api) más unas rutas propias para el texto diario. |
+| `servidor/` | Opcional: cómo montar un servidor de datos propio (Docker) con la [jw-api](https://github.com/mtdvlpr-org/jw-api) más unas rutas propias para el texto diario. |
 
 ## Instalar la app de tablet
 
 1. Descarga el APK más reciente (pestaña *Releases*) e instálalo en la tablet.
-2. La app trae un servidor por defecto. Si usas el tuyo, en **Ajustes → Servidor**
-   elige «Servidor personalizado» y pon su dirección.
+2. Ya está: la app saca el contenido directamente de jw.org. Si usas un
+   servidor jw-api propio, en **Ajustes → Servidor** elige «Servidor
+   personalizado» y pon su dirección.
 3. En **Inicio**, guarda el libro del año para leer el texto diario sin conexión.
 
 ## Montar el servidor (opcional, una vez por casa)

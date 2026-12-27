@@ -199,8 +199,19 @@ object T {
     val descargas get() = if (en) "Downloads" else "Descargas"
     fun textoDiarioNombre(anio: Int) = if (en) "Daily Text $anio" else "Texto Diario $anio"
     val eliminar get() = if (en) "Delete" else "Eliminar"
-    val servidorPorDefecto get() = if (en) "Default server" else "Servidor por defecto"
     val servidorPersonalizado get() = if (en) "Custom server" else "Servidor personalizado"
+    val servidorIntegrado get() = if (en) "Built-in (no server)" else "Integrado (sin servidor)"
+    val soloConServidor get() =
+        if (en) "Only available with a custom server" else "Solo disponible con un servidor personalizado"
+    fun sinDatosBiblia(simbolo: String) =
+        if (en) "Couldn't find the Bible data on jw.org ($simbolo)"
+        else "No se encontraron los datos de la Biblia en jw.org ($simbolo)"
+    fun sinLibroDelAnio(anio: Int) =
+        if (en) "The $anio daily text book isn't available yet"
+        else "El libro del texto diario de $anio aún no está disponible"
+    fun libroDelAnioNoCuadra(anio: Int, dias: Int) =
+        if (en) "The $anio daily text book couldn't be read ($dias days found)"
+        else "No se pudo leer el libro del texto diario de $anio ($dias días encontrados)"
     fun libreDispositivo(libre: String) =
         if (en) "Free on this device: $libre" else "Libre en el dispositivo: $libre"
     val dondeGuardar get() = if (en) "Where downloads are stored" else "Dónde se guardan las descargas"
@@ -211,8 +222,8 @@ object T {
         if (en) "Couldn't move the downloads: $motivo" else "No se pudieron mover las descargas: $motivo"
     val servidor get() = if (en) "Server" else "Servidor"
     val servidorExplica get() =
-        if (en) "The jw-api server the app reads its content from."
-        else "El servidor jw-api del que la aplicación saca el contenido."
+        if (en) "Built-in mode reads the content straight from jw.org. If you run your own jw-api server, choose it here."
+        else "El modo integrado saca el contenido directamente de jw.org. Si tienes un servidor jw-api propio, elígelo aquí."
     val guardar get() = if (en) "Save" else "Guardar"
     fun libroNoGuardado(anio: Int) =
         if (en) "The $anio book isn't saved on the tablet. It can be downloaded from Home."
