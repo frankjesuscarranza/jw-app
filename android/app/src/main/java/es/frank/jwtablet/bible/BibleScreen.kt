@@ -814,10 +814,12 @@ private fun ChapterText(
                         if (listState.firstVisibleItemIndex > 0) tramoTexto
                         else minOf(listState.firstVisibleItemScrollOffset.toFloat(), tramoTexto)
                     },
+                    // Al cambiar de libro, la imagen no parpadea: la anterior se queda y la
+                    // nueva se funde encima (Coil); solo los textos acompañan al relevo.
+                    alfaTexto = { if (fundirCabecera.value) aparicion.value else 1f },
                     // A todo el ancho, desde arriba del todo (bajo la barra) y con el texto
-                    // montado sobre su final. Acompaña al fundido solo al cambiar de libro.
+                    // montado sobre su final.
                     modifier = Modifier
-                        .graphicsLayer { alpha = if (fundirCabecera.value) aparicion.value else 1f }
                         .fillMaxWidth()
                         .sangrado(32.dp)
                         .solapar(SOLAPE_LECTURA),
@@ -1542,6 +1544,8 @@ private fun PortadaLibro(
     rango: Float = 0f,
     /** Píxeles que la portada lleva subidos en el lector: su texto se queda en parallax y se disuelve. */
     subida: () -> Float = { 0f },
+    /** Alfa de los textos de la portada: el relevo del lector los funde sin tocar la imagen. */
+    alfaTexto: () -> Float = { 1f },
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     val book = libro.book
@@ -1560,6 +1564,9 @@ private fun PortadaLibro(
     val imagen = if (ancha != null && !fallo) ancha else book.imagen("xl")
     var lista by remember(imagen) { mutableStateOf(imagen == null) }
     var cargada by remember(imagen) { mutableStateOf(false) }
+    // La última portada que llegó bien: al cambiar de libro se queda de placeholder y la
+    // nueva se funde encima, sin que asome el esqueleto entre una y otra.
+    var previa by remember { mutableStateOf<String?>(null) }
     // El pulso del esqueleto sigue debajo mientras la imagen se funde, y se va después.
     LaunchedEffect(cargada) {
         if (cargada) {
@@ -1575,16 +1582,21 @@ private fun PortadaLibro(
     // Centro del texto y cuánto baja al encogerse para quedar en medio de la barra.
     val centroTexto = arriba + zona / 2
     Box(modifier.height(alto).clipToBounds()) {
-        if (!lista) {
+        if (!lista && previa == null) {
             val pulso = rememberPulso()
             Esqueleto(Modifier.matchParentSize(), pulso, radio = 0.dp)
         }
         if (imagen != null) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(imagen).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(imagen)
+                    .placeholderMemoryCacheKey(previa)
+                    .build(),
                 contentDescription = book.images.firstOrNull()?.caption,
                 contentScale = ContentScale.Crop,
-                onSuccess = { cargada = true },
+                onSuccess = {
+                    cargada = true
+                    previa = imagen
+                },
                 onError = { if (imagen == ancha) fallo = true else lista = true },
                 modifier = Modifier.matchParentSize(),
             )
@@ -1696,6 +1708,7 @@ private fun PortadaLibro(
                             scaleY = s
                             transformOrigin = TransformOrigin(0f, 0.5f)
                         }
+                        alpha *= alfaTexto()
                     },
             ) {
                 Column(Modifier.fillMaxWidth(0.62f)) {

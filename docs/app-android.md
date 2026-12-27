@@ -61,8 +61,10 @@ actualiza este documento en el mismo cambio.
   (libro, ficha y capítulo a la par) y nunca queda un fotograma vacío. Lo
   leído se atenúa mientras carga lo nuevo (a 0,35; a 0 con flechas), el
   intercambio y la recolocación del scroll ocurren con el alfa a cero, y el
-  texto nuevo entra fundiéndose. La portada solo acompaña al fundido si
-  cambia el libro; entre capítulos queda fija. El esqueleto (con 220 ms de
+  texto nuevo entra fundiéndose. La imagen de la portada nunca parpadea: la
+  anterior se queda de placeholder y la nueva se funde encima (Coil,
+  `placeholderMemoryCacheKey`); al cambiar de libro solo los textos de la
+  cabecera acompañan al fundido del relevo. El esqueleto (con 220 ms de
   retardo) solo aparece en la primera carga, cuando aún no hay nada detrás.
   Al abrir una cita (desde Inicio o una referencia) la colocación en el
   versículo es instantánea y ocurre con el alfa a cero: se aterriza ya
