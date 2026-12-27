@@ -4,6 +4,9 @@
 
 [Español](README.md) · **English**
 
+[![Latest release](https://img.shields.io/github/v/release/frankjesuscarranza/jw-app?label=release&color=4a6da7)](https://github.com/frankjesuscarranza/jw-app/releases)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A platform of unofficial apps for the daily text from “Examining the Scriptures
 Daily” and the Bible (New World Translation) with study notes, built for fast,
 comfortable reading. Today there is the **tablet** app (Android, Kotlin + Jetpack
@@ -14,6 +17,26 @@ Compose); the plan is to grow towards **mobile** and **PC**.
 > repository is free software (MIT license); the **content** the apps display
 > (texts, images, publications) comes from jw.org and wol.jw.org and belongs to
 > its owners.
+
+## Project status
+
+Today this is an app **for Android tablets**. The other platforms are not built yet:
+
+| Platform | Progress | Status |
+|---|---|---|
+| **Tablet** (Android) | `████████░░` | Under active development: it is what you get in *Releases* |
+| **Mobile** (Android) | `█░░░░░░░░░` | **Not built.** Same APK and the interface adapts to narrow screens, but nobody has tested or polished it on a phone |
+| **Desktop** (PC) | `░░░░░░░░░░` | **Not built.** Not even started |
+
+What the tablet app already does (boxes get ticked as things land):
+
+- [x] Daily text with its scriptures, downloadable per year
+- [x] Bible (NWT) with study notes, cross references and favorites
+- [x] Full Bible download per language, for offline reading
+- [x] Library of publications by category, with their PDFs
+- [x] Settings: languages, custom server, storage
+- [ ] Study — open section: “Build your own version”
+- [ ] Meetings — open section: “Build your own version”
 
 ## What is in the repository
 
@@ -55,22 +78,17 @@ itself, so separate `tablet/` and `mobile/` folders would just duplicate all the
   shares almost all the UI and logic; that will be the moment to reorganize into a
   common module plus one per platform, and not before.
 
-## Contributing: the core and forks
+## Contributing
 
 The project's two priorities are **compatibility** (working well on modest
 devices and any screen) and **performance** (always feeling smooth). Every
 change is measured against those two bars first.
 
-The **core** is the platform's basic functionality: the daily text, Bible reading
-with its study notes, downloads and settings, performance, and bug fixes. Core
-improvements are made **on a branch of this repository** and land through *pull
-requests*; never straight to `main`.
-
-If you want to build something substantial that is **not** basic functionality (a
-big new feature, a different look, experiments), do it in your own **fork**. Keep
-the fork up to date with this repository and, whenever you fix or improve something
-that belongs to the core along the way, send it here as a pull request so every
-fork benefits.
+There is one repository and one branch that matters: `main`, which carries
+everything. Improvements (fixes, performance, features, UX) are made on a short
+branch and land through *pull requests*. The **Study** and **Meetings** tabs are
+left open on purpose: if you want your very own version of something, fork the
+repository on GitHub, as with any project, and build it there.
 
 If you work with an AI (Claude Code or another), the instructions it must follow
 are in [AGENTS.md](AGENTS.md). Point it there when you start if it does not read
