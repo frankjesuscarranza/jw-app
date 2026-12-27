@@ -35,16 +35,13 @@ import coil.memory.MemoryCache
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -66,10 +63,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.frank.jwtablet.bible.BibleScreen
 import es.frank.jwtablet.bible.BibleViewModel
@@ -180,6 +175,7 @@ private fun App() {
                 )
             }
             BarraInferior(
+                secciones = SECCIONES,
                 seccion = seccion,
                 onSeccion = {
                     // Entrar en «Biblia» (o volver a pulsarla) lleva a la lista de todos los
@@ -254,62 +250,6 @@ private fun AvisoVolver(texto: String, onVolver: () -> Unit, onCerrar: () -> Uni
     }
 }
 
-/**
- * Barra de secciones: baja y con el nombre al lado del icono, para no quitar sitio al texto.
- * En pantallas estrechas (móvil) no caben así: el nombre va debajo del icono.
- */
-@Composable
-private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(color = scheme.surfaceContainer) {
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                ),
-        ) {
-            val estrecha = maxWidth < 680.dp
-            Row(
-                Modifier.fillMaxWidth().height(if (estrecha) 58.dp else 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (estrecha) 0.dp else 8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SECCIONES.forEach { (id, nombre, icono) ->
-                    val actual = id == seccion
-                    Surface(
-                        onClick = { onSeccion(id) },
-                        shape = RoundedCornerShape(if (estrecha) 14.dp else 50.dp),
-                        color = if (actual) scheme.secondaryContainer else Color.Transparent,
-                        contentColor = if (actual) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-                        modifier = if (estrecha) Modifier.weight(1f) else Modifier,
-                    ) {
-                        if (estrecha) {
-                            Column(
-                                Modifier.padding(vertical = 5.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(22.dp))
-                                Text(nombre, style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, maxLines = 1, softWrap = false)
-                            }
-                        } else {
-                            Row(
-                                Modifier.widthIn(min = 120.dp).padding(horizontal = 18.dp, vertical = 7.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(nombre, style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private const val INICIO = 0
 private const val BIBLIA = 1
 // Pruebas no está en la barra: se llega desde Ajustes → Servidor personalizado.
@@ -319,9 +259,9 @@ private const val REUNIONES = 4
 private const val ESTUDIO = 5
 
 private val SECCIONES get() = listOf(
-    Triple(INICIO, T.inicio, R.drawable.ic_inicio),
-    Triple(BIBLIA, T.biblia, R.drawable.ic_libro),
-    Triple(ESTUDIO, T.estudio, R.drawable.ic_estudio),
-    Triple(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
-    Triple(PERFIL, T.ajustes, R.drawable.ic_ajustes),
+    Seccion(INICIO, T.inicio, R.drawable.ic_inicio),
+    Seccion(BIBLIA, T.biblia, R.drawable.ic_libro),
+    Seccion(ESTUDIO, T.estudio, R.drawable.ic_estudio),
+    Seccion(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
+    Seccion(PERFIL, T.ajustes, R.drawable.ic_ajustes),
 )

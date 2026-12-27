@@ -1,7 +1,11 @@
 package es.frank.jwtablet.estudio
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,22 +42,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.node.Ref
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -66,9 +75,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.frank.jwtablet.R
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.fundido
 import java.time.LocalDate
 
 /** Organizador del estudio personal: un tema por semana, sus notas y la constancia. */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun EstudioScreen(vm: EstudioViewModel = viewModel()) {
     val cuaderno by vm.cuaderno.collectAsStateWithLifecycle()
@@ -84,6 +95,12 @@ fun EstudioScreen(vm: EstudioViewModel = viewModel()) {
     BackHandler(enabled = vm.eleccion != null) { vm.cerrarEleccion() }
     BackHandler(enabled = abierto != null) { vm.cerrar() }
 
+    // Lo que se va sigue en pantalla mientras se funde: sin esto el teclado se quedaría con él.
+    val foco = LocalFocusManager.current
+    LaunchedEffect(abierto?.id, vm.vista) { foco.clearFocus() }
+    // Al volver de una ficha, las listas siguen donde estaban y el título regresa a su sitio.
+    val listas = rememberSaveableStateHolder()
+
     Column(Modifier.fillMaxSize()) {
         if (error) {
             Text(
@@ -93,11 +110,39 @@ fun EstudioScreen(vm: EstudioViewModel = viewModel()) {
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
         }
-        if (abierto != null) {
-            DetalleEstudio(abierto, hoy, vm)
-        } else {
-            Pestanas(vm.vista, vm::ver)
-            when (vm.vista) {
+        SharedTransitionLayout(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            AnimatedContent(
+                targetState = abierto?.id,
+                transitionSpec = { fundido() },
+                label = "ficha",
+            ) { id ->
+                CompositionLocalProvider(LocalViaje provides remember(this) { Viaje(this@SharedTransitionLayout, this) }) {
+                    if (id != null) {
+                        // Un estudio recién eliminado aún se ve mientras su ficha se funde.
+                        val ultimo = remember { Ref<Estudio>() }
+                        cuaderno.estudios.find { it.id == id }?.let { ultimo.value = it }
+                        ultimo.value?.let { DetalleEstudio(it, hoy, vm) }
+                    } else {
+                        listas.SaveableStateProvider("listas") { Listas(cuaderno, hoy, vm) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Las cuatro vistas, con sus pestañas; al cambiar, una se funde en la otra. */
+@Composable
+private fun Listas(cuaderno: Cuaderno, hoy: LocalDate, vm: EstudioViewModel) {
+    Column(Modifier.fillMaxSize()) {
+        Pestanas(vm.vista, vm::ver)
+        AnimatedContent(
+            targetState = vm.vista,
+            transitionSpec = { fundido() },
+            label = "vista",
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { vista ->
+            when (vista) {
                 Vista.SEMANA -> VistaSemana(cuaderno, hoy, vm)
                 Vista.PLAN -> VistaPlan(cuaderno, hoy, vm)
                 Vista.TEMAS -> VistaTemas(cuaderno, vm)
@@ -149,7 +194,7 @@ private fun VistaSemana(c: Cuaderno, hoy: LocalDate, vm: EstudioViewModel) {
 
         Subtitulo(T.proximos(c.dia))
         Column {
-            (1L..4L).forEach { FilaSemana(c, lunes.plusWeeks(it), actual = false, vm) }
+            (1L..4L).forEach { FilaSemana(c, lunes.plusWeeks(it), actual = false, Vista.SEMANA, vm) }
         }
 
         Subtitulo(T.tambienEstaSemana)
@@ -208,7 +253,11 @@ private fun TarjetaSemana(c: Cuaderno, lunes: LocalDate, vm: EstudioViewModel) {
             }
             Column {
                 Text(e.tipo.nombre, style = MaterialTheme.typography.labelLarge)
-                Text(e.tema, style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    text = e.tema,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.tituloViajero(e.id, Vista.SEMANA),
+                )
             }
             BotonPrincipal(if (e.terminado) T.verEstudio else T.empezarEstudio(e.notas.isNotBlank())) { vm.abrir(e.id) }
             Pasos(e)
@@ -269,7 +318,7 @@ private fun VistaPlan(c: Cuaderno, hoy: LocalDate, vm: EstudioViewModel) {
         Titulo(T.temaCadaSemana(c.dia))
         PanelEleccion(c, vm)
         Column {
-            (0L..9L).forEach { FilaSemana(c, lunes.plusWeeks(it), actual = it == 0L, vm) }
+            (0L..9L).forEach { FilaSemana(c, lunes.plusWeeks(it), actual = it == 0L, Vista.PLAN, vm) }
         }
         Subtitulo(T.ideasGuardadas)
         val ideas = c.ideas.filter { !it.terminado }
@@ -287,7 +336,7 @@ private fun VistaPlan(c: Cuaderno, hoy: LocalDate, vm: EstudioViewModel) {
 
 /** Una semana del plan: su fecha y su tema, o la invitación a elegirlo. */
 @Composable
-private fun FilaSemana(c: Cuaderno, lunes: LocalDate, actual: Boolean, vm: EstudioViewModel) {
+private fun FilaSemana(c: Cuaderno, lunes: LocalDate, actual: Boolean, vista: Vista, vm: EstudioViewModel) {
     val e = c.deSemana(lunes)
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -302,12 +351,14 @@ private fun FilaSemana(c: Cuaderno, lunes: LocalDate, actual: Boolean, vm: Estud
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(T.fechaCorta(c.fechaDeEstudio(lunes)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(62.dp))
-            Text(
-                text = e?.tema ?: T.sinOrganizar,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (e != null) Color.Unspecified else scheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+            Box(Modifier.weight(1f)) {
+                Text(
+                    text = e?.tema ?: T.sinOrganizar,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (e != null) Color.Unspecified else scheme.onSurfaceVariant,
+                    modifier = if (e != null) Modifier.tituloViajero(e.id, vista) else Modifier,
+                )
+            }
             if (e == null) {
                 Text(
                     text = T.elegirTema,
@@ -432,7 +483,7 @@ private fun VistaTemas(c: Cuaderno, vm: EstudioViewModel) {
         }
         items(lista, key = { it.id }) { e ->
             Column(Modifier.widthIn(max = ANCHO)) {
-                FilaEstudio(e, detalle = detalleDe(e, c)) { vm.abrir(e.id) }
+                FilaEstudio(e, detalle = detalleDe(e, c), titulo = Modifier.tituloViajero(e.id, Vista.TEMAS)) { vm.abrir(e.id) }
             }
         }
     }
@@ -552,8 +603,11 @@ internal val Tipo.color: Color
 
 /** Página con desplazamiento, centrada y con ancho de lectura. Si cambia [arriba], sube al inicio. */
 @Composable
-internal fun Pagina(arriba: Any? = null, contenido: @Composable ColumnScope.() -> Unit) {
-    val scroll = rememberScrollState()
+internal fun Pagina(
+    arriba: Any? = null,
+    scroll: ScrollState = rememberScrollState(),
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
     LaunchedEffect(arriba) { if (arriba != null) scroll.animateScrollTo(0) }
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll),
@@ -568,8 +622,8 @@ internal fun Pagina(arriba: Any? = null, contenido: @Composable ColumnScope.() -
 }
 
 @Composable
-internal fun Titulo(texto: String) =
-    Text(texto, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+internal fun Titulo(texto: String, modifier: Modifier = Modifier) =
+    Text(texto, style = MaterialTheme.typography.headlineMedium, modifier = modifier.semantics { heading() })
 
 @Composable
 internal fun Subtitulo(texto: String) = Text(
@@ -598,7 +652,7 @@ internal fun Tarjeta(contenido: @Composable ColumnScope.() -> Unit) {
 
 /** Un estudio en una lista: icono de su tipo, tema y, si hace falta, un detalle debajo. */
 @Composable
-private fun FilaEstudio(e: Estudio, detalle: String?, onClick: () -> Unit) {
+private fun FilaEstudio(e: Estudio, detalle: String?, titulo: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -610,7 +664,7 @@ private fun FilaEstudio(e: Estudio, detalle: String?, onClick: () -> Unit) {
     ) {
         Icon(painterResource(e.tipo.icono), contentDescription = e.tipo.nombre, tint = e.tipo.color)
         Column(Modifier.padding(start = 14.dp)) {
-            Text(e.tema, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(e.tema, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = titulo)
             detalle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
