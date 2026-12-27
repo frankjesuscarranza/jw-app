@@ -4,7 +4,11 @@ import es.frank.jwtablet.ui.T
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -205,6 +209,114 @@ object FuentesDirectas {
         val rango = datos["ranges"]?.jsonObject?.values?.firstOrNull()
             ?: throw IllegalStateException(T.errorN(404, url))
         return """{"data":$rango}"""
+    }
+
+    /**
+     * Un trozo de libro pendiente de bajar: del capítulo `desde` en adelante (hasta
+     * [hastaPedido] capítulos por trozo).
+     */
+    data class Trozo(val libro: NumberedBook, val desde: Int) {
+        val hastaPedido: Int get() = minOf(desde + 11, libro.book.chapters)
+    }
+
+    /**
+     * Varios trozos de libro en UNA petición: la API de datos admite hasta 12 rangos
+     * separados por comas, pero además recorta cada respuesta a algo más de un mega:
+     * sirve los rangos en orden hasta llenarla y devuelve la clave del último rango
+     * recortada hasta donde llegó de verdad. Aquí se siembra lo que vino completo
+     * (repartido por capítulos, [repartirLibro]) y se devuelve, por trozo pedido, el
+     * último capítulo que quedó sembrado; con eso quien llama re-encola el resto.
+     */
+    fun sembrarTrozos(api: Api, simbolo: String, trozos: List<Trozo>): Map<Trozo, Int> {
+        require(trozos.size <= 12) { "la API admite 12 rangos por petición" }
+        val pedidos = trozos.associateBy { t ->
+            val base = t.libro.number * 1_000_000L
+            "${base + t.desde * 1_000L}-${base + t.hastaPedido * 1_000L + 999}"
+        }
+        val url = "${datosBiblia(api, simbolo)}/${pedidos.keys.joinToString(",")}"
+        val datos = json.parseToJsonElement(bajar(url, json = true)).jsonObject
+        val ranges = datos["ranges"]?.jsonObject ?: throw IllegalStateException(T.errorN(404, url))
+        val resultado = HashMap<Trozo, Int>()
+        for ((clave, valor) in ranges) {
+            val inicio = clave.substringBefore('-').toLongOrNull() ?: continue
+            // El rango devuelto empieza donde el pedido; el final puede venir recortado.
+            val trozo = trozos.firstOrNull { t ->
+                t.libro.number * 1_000_000L + t.desde * 1_000L == inicio
+            } ?: continue
+            val hasta = if (pedidos[clave] == trozo) {
+                trozo.hastaPedido // vino entero
+            } else {
+                // Recortado: el último capítulo puede estar a medias; no se siembra.
+                // Acotado a lo pedido, por si la clave viniera con más de la cuenta.
+                val fin = clave.substringAfter('-').toLongOrNull() ?: continue
+                minOf((fin / 1_000L % 1_000L).toInt() - 1, trozo.hastaPedido)
+            }
+            if (hasta < trozo.desde) continue
+            val capitulos = repartirLibro(valor.jsonObject, trozo.libro.number, trozo.desde, hasta)
+            for ((cap, cuerpo) in capitulos) {
+                api.sembrar("/api/v1/bible/$simbolo/${trozo.libro.number}/$cap", cuerpo)
+            }
+            resultado[trozo] = hasta
+        }
+        return resultado
+    }
+
+    /** Campos del capítulo que usa el lector; el resto (html corrido, enlaces) sobra. */
+    private val CAMPOS_DE_CAPITULO = listOf(
+        "commentaries", "footnotes", "crossReferences", "superscriptions",
+        "chapterOutlines", "multimedia", "pubReferences",
+    )
+
+    /**
+     * Reparte el contenido de un trozo de libro en un JSON por capítulo, con la misma
+     * forma que da la API al pedir el capítulo suelto: los versículos por su vsID y
+     * las notas, remisiones, láminas y demás por el rango de su `source`. Lo que no
+     * apunta a ningún versículo (la introducción del libro, entradas vacías) se queda
+     * fuera, igual que hace la API por capítulo; el lector tampoco lo muestra. Pura.
+     */
+    fun repartirLibro(range: JsonObject, libro: Int, desdeCap: Int, hastaCap: Int): Map<Int, String> {
+        val versiculos = range["verses"]?.jsonArray ?: JsonArray(emptyList())
+        val resultado = LinkedHashMap<Int, String>()
+        for (cap in desdeCap..hastaCap) {
+            val desde = libro * 1_000_000L + cap * 1_000L + 1
+            val hasta = desde + 998
+            val delCapitulo = buildJsonObject {
+                val vs = versiculos.filter { v ->
+                    val id = (v as? JsonObject)?.get("vsID")?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                    id != null && id in desde..hasta
+                }
+                put("citation", citaDelCapitulo(vs))
+                put("verses", JsonArray(vs))
+                for (campo in CAMPOS_DE_CAPITULO) {
+                    val elementos = range[campo]?.jsonArray ?: continue
+                    put(campo, JsonArray(elementos.filter { e ->
+                        solapa((e as? JsonObject)?.get("source"), desde, hasta)
+                    }))
+                }
+            }
+            resultado[cap] = """{"data":$delCapitulo}"""
+        }
+        return resultado
+    }
+
+    /** «Filipenses&nbsp;2:1-30», a partir de los versículos del capítulo. */
+    private fun citaDelCapitulo(vs: List<JsonElement>): String {
+        val primera = (vs.firstOrNull() as? JsonObject)?.get("standardCitation")
+            ?.jsonPrimitive?.contentOrNull ?: return ""
+        val ultimo = (vs.lastOrNull() as? JsonObject)?.get("verseNumber")
+            ?.jsonPrimitive?.contentOrNull
+        return if (vs.size > 1 && ultimo != null) "$primera-$ultimo" else primera
+    }
+
+    /** Si el `source` («a», «a-b» o varios separados por comas) toca el rango dado. */
+    private fun solapa(fuente: JsonElement?, desde: Long, hasta: Long): Boolean {
+        val s = (fuente as? JsonPrimitive)?.contentOrNull ?: return false
+        return s.split(',').any { parte ->
+            val extremos = parte.trim().split('-')
+            val a = extremos[0].toLongOrNull() ?: return@any false
+            val b = extremos.getOrNull(1)?.toLongOrNull() ?: a
+            a <= hasta && b >= desde
+        }
     }
 
     /** Una página de jw.org por la caché de la app: la ficha de cada libro repite estas. */

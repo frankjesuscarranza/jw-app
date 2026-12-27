@@ -172,11 +172,19 @@ Descargas · Servidor.
   y cat (`Api.IDIOMAS_BIBLIA`) y, al lado, un botón según el estado:
   «Descargar» si ese idioma no está descargado entero, «Eliminar» si lo está.
   La Biblia se descarga **entera o nada** (`DescargadorBiblia`): se borra lo
-  suelto de ese idioma y se baja libro a libro (2 a la vez, esperando si la
-  fuente pide calma con un 429). Con servidor propio se pide cada libro
-  EMPAQUETADO (ruta `bible-pack`: capítulos y ficha en una respuesta; 67
-  peticiones en total); en modo integrado jw.org no empaqueta y se piden los
-  capítulos de uno en uno con una pausa corta. Cada pieza se siembra en la
+  suelto de ese idioma y se baja libro a libro (3 a la vez, esperando si la
+  fuente pide calma con un 429). Con servidor propio baja **de golpe**: la
+  ruta `bible-all` da toda la Biblia en UNA petición como flujo NDJSON y cada
+  línea (un capítulo, o la ficha de un libro) se siembra al llegar
+  (`descargarDeGolpe` + `Api.porLineas`), sin cargarla entera en memoria; si
+  el servidor no tiene la ruta se cae al camino clásico de un paquete por
+  libro (`bible-pack`, 67 peticiones). En modo integrado la API de datos de
+  jw.org sirve hasta 12 rangos por petición y recorta cada respuesta a algo
+  más de un mega, así que el texto baja con una cola de trozos de hasta 12
+  capítulos que continúa donde cada respuesta se quedó
+  (`FuentesDirectas.sembrarTrozos` + `repartirLibro`, unas 50 peticiones en
+  vez de las más de 1200 de pedir capítulo a capítulo; la ficha de cada
+  libro sigue siendo una página por libro). Cada pieza se siembra en la
   caché como si se hubiera pedido suelta y al acabar queda la marca
   `.completa`. Durante la descarga: barra de progreso por libros y Cancelar.
 - **Descargas**: fila del Texto Diario del año y una fila por cada Biblia

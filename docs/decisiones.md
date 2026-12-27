@@ -129,3 +129,16 @@ en modo integrado la descarga completa va capítulo a capítulo, con calma). La
 caché guarda las rutas de la API con una clave común a ambos modos (`api:<ruta>`),
 porque el JSON es el mismo salga de donde salga: cambiar de modo no pierde lo
 descargado.
+
+## La Biblia se descarga en bloque, no capítulo a capítulo (dic 2026)
+
+Descargar la Biblia pidiendo cada capítulo eran más de 1200 peticiones a
+jw.org y varios minutos. Ahora: con servidor propio, la ruta `bible-all`
+sirve la Biblia entera en UNA petición (flujo NDJSON línea a línea, sin
+cargarla en memoria), con `bible-pack` (67 peticiones) de repuesto; en modo
+integrado, una cola de trozos de hasta 12 capítulos aprovecha el máximo que
+da la API de datos de jw.org (12 rangos por petición, ~1,2 MB por
+respuesta: unas 50 peticiones). El JSON de cada capítulo sembrado es
+idéntico al de pedirlo suelto, así que el lector no distingue de dónde
+vino. Todo-o-nada se mantiene: sin los 66 libros completos no hay marca de
+descarga.

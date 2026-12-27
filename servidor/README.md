@@ -18,6 +18,16 @@ que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.
     capítulos y su ficha— en una sola respuesta, para descargas masivas sin una
     petición por capítulo. El clon ya cachea cada capítulo 30 días, así que
     empaquetar no repite trabajo contra jw.org.
+  - `GET /api/v1/bible-all/:symbol`: **la Biblia entera en una petición**, como
+    flujo NDJSON (un JSON por línea): primero una cabecera
+    `{"books":{"1":50,…}}` con los capítulos de cada libro, luego una línea por
+    capítulo (`{"book":1,"chapter":2,"data":{…}}`) y una con la ficha de cada
+    libro (`{"book":1,"info":{…}}`). Las líneas salen según se construyen, así
+    que el cliente las guarda una a una sin cargar toda la Biblia en memoria.
+    La primera vez se construye contra jw.org (tarda unos minutos); después
+    sale de la caché del clon a velocidad de red local. Es lo que usa la app
+    para «Descargar la Biblia» cuando tiene servidor configurado; si la ruta
+    no existe (servidor viejo), cae sola a `bible-pack`.
 
 Los textos salen del EPUB oficial de «Examinemos las Escrituras todos los días» de ese año.
 Las citas bíblicas llegan como enlaces `bible://libro/capítulo/versículo#n`; n es la posición

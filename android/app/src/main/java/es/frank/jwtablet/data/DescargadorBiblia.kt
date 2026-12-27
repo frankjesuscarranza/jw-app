@@ -17,15 +17,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Baja la Biblia entera de un idioma: primero borra lo que hubiera de ese idioma (lo
  * descargado suelto queda sustituido por la copia completa) y luego baja libro a libro.
  * Con servidor propio pide cada libro EMPAQUETADO (ruta bible-pack: todos sus capítulos
- * y su ficha en una respuesta, 67 peticiones en total); en modo integrado jw.org no
- * empaqueta, así que se piden los capítulos de uno en uno, con calma. Vive fuera de las
- * pantallas: la descarga sigue aunque se cambie de pestaña. Solo una a la vez.
+ * y su ficha en una respuesta, 67 peticiones en total); en modo integrado la API de
+ * datos de jw.org sirve hasta 12 rangos por petición y algo más de un mega por
+ * respuesta, así que el texto baja a trozos de varios capítulos con una cola que
+ * continúa donde cada respuesta se quedó (unas 50 peticiones, más la ficha de cada
+ * libro). Vive fuera de las pantallas: la descarga sigue aunque se cambie de
+ * pestaña. Solo una a la vez.
  */
 object DescargadorBiblia {
 
@@ -82,20 +87,107 @@ object DescargadorBiblia {
     }
 
     /**
-     * Modo integrado: un libro capítulo a capítulo directamente de jw.org, con una pausa
-     * corta entre peticiones para no agobiar. Cada respuesta queda sembrada en la caché.
+     * Modo integrado: baja el texto de un grupo de libros con una COLA de trozos de
+     * hasta 12 capítulos. Cada vuelta pide hasta 12 trozos de una vez
+     * ([FuentesDirectas.sembrarTrozos]); la API sirve lo que cabe en la respuesta y
+     * la cola re-encola lo que quedó a medias, hasta terminar. Después baja la ficha
+     * de cada libro. Devuelve cuántos libros quedaron completos y avisa del progreso.
      */
-    private suspend fun descargarLibroSuelto(api: Api, simbolo: String, libro: NumberedBook): Boolean {
-        for (c in 1..libro.book.chapters) {
-            val ruta = "/api/v1/bible/$simbolo/${libro.number}/$c"
-            val body = pedirConCalma(api, ruta) ?: return false
-            api.sembrar(ruta, body)
-            delay(150)
+    private suspend fun descargarConCola(
+        api: Api,
+        simbolo: String,
+        libros: List<NumberedBook>,
+        alCompletarLibro: (NumberedBook) -> Unit,
+    ): Int {
+        val cola = ArrayDeque<FuentesDirectas.Trozo>()
+        for (libro in libros) {
+            var cap = 1
+            while (cap <= libro.book.chapters) {
+                cola.addLast(FuentesDirectas.Trozo(libro, cap))
+                cap += 12
+            }
         }
-        pedirConCalma(api, "/api/v1/bible-info/$simbolo/${libro.number}")?.let {
-            api.sembrar("/api/v1/bible-info/$simbolo/${libro.number}", it)
+        val sembrados = HashMap<Int, Int>() // libro -> capítulos ya sembrados
+        var completos = 0
+        var tropiezos = 0
+        while (cola.isNotEmpty() && tropiezos < 4) {
+            val tanda = buildList { repeat(minOf(12, cola.size)) { add(cola.removeFirst()) } }
+            val resultado = runCatching {
+                FuentesDirectas.sembrarTrozos(api, simbolo, tanda)
+            }.getOrNull()
+            var avance = false
+            for (trozo in tanda) {
+                val hasta = resultado?.get(trozo)
+                if (hasta == null) {
+                    cola.addLast(trozo) // no vino: a la cola otra vez
+                    continue
+                }
+                avance = true
+                val libro = trozo.libro
+                val antes = sembrados[libro.number] ?: 0
+                val total = antes + (hasta - trozo.desde + 1)
+                sembrados[libro.number] = total
+                // Lo que quedó a medias sigue primero, para no perder el hilo.
+                if (hasta < trozo.hastaPedido) {
+                    cola.addFirst(FuentesDirectas.Trozo(libro, hasta + 1))
+                }
+                // Solo cuenta al cruzar la meta: un reintento no debe sumar dos veces.
+                if (antes < libro.book.chapters && total >= libro.book.chapters) {
+                    completos++
+                    alCompletarLibro(libro)
+                }
+            }
+            if (avance) tropiezos = 0 else {
+                tropiezos++
+                delay(1500L * tropiezos)
+            }
         }
-        return true
+        for (libro in libros) {
+            if ((sembrados[libro.number] ?: 0) < libro.book.chapters) continue
+            pedirConCalma(api, "/api/v1/bible-info/$simbolo/${libro.number}")?.let {
+                api.sembrar("/api/v1/bible-info/$simbolo/${libro.number}", it)
+            }
+        }
+        return completos
+    }
+
+    /**
+     * Servidor propio: toda la Biblia en UNA petición (ruta bible-all, NDJSON). Las
+     * líneas llegan en flujo —una por capítulo, otra con la ficha de cada libro— y
+     * se siembran al momento, así que nunca hay más de un capítulo en memoria.
+     * Devuelve true si llegó completa; si no (servidor sin la ruta, corte), quien
+     * llama cae al camino de paquetes por libro.
+     */
+    private suspend fun descargarDeGolpe(
+        api: Api,
+        simbolo: String,
+        libros: List<NumberedBook>,
+        alCompletarLibro: () -> Unit,
+    ): Boolean {
+        val esperados = libros.associate { it.number to it.book.chapters }
+        val sembrados = HashMap<Int, Int>()
+        var completos = 0
+        val error = api.porLineas("/api/v1/bible-all/$simbolo") { linea ->
+            val objeto = runCatching { api.json.parseToJsonElement(linea).jsonObject }
+                .getOrNull() ?: return@porLineas
+            val libro = objeto["book"]?.jsonPrimitive?.intOrNull ?: return@porLineas
+            val capitulo = objeto["chapter"]?.jsonPrimitive?.intOrNull
+            if (capitulo != null) {
+                val datos = objeto["data"]?.takeIf { it !is JsonNull } ?: return@porLineas
+                api.sembrar("/api/v1/bible/$simbolo/$libro/$capitulo", """{"data":$datos}""")
+                val ya = (sembrados[libro] ?: 0) + 1
+                sembrados[libro] = ya
+                if (ya == esperados[libro]) {
+                    completos++
+                    alCompletarLibro()
+                }
+            } else {
+                objeto["info"]?.takeIf { it !is JsonNull }?.let {
+                    api.sembrar("/api/v1/bible-info/$simbolo/$libro", """{"data":$it}""")
+                }
+            }
+        }
+        return error == null && completos == libros.size
     }
 
     /**
@@ -144,23 +236,41 @@ object DescargadorBiblia {
             val fallos = AtomicInteger()
             _progreso.value = Progreso(simbolo, 0, total)
 
-            // Pocos paquetes a la vez: cada uno ya trae un libro entero.
-            val turno = Semaphore(2)
             coroutineScope {
-                libros.map { libro ->
-                    launch {
-                        turno.withPermit {
-                            val bien = if (api.modoIntegrado) {
-                                descargarLibroSuelto(api, simbolo, libro)
-                            } else {
-                                val body = pedirConCalma(api, "/api/v1/bible-pack/$simbolo/${libro.number}")
-                                body != null && sembrarPaquete(api, simbolo, libro, body)
+                if (api.modoIntegrado) {
+                    // Tres colas en paralelo, con los libros repartidos a turnos.
+                    val grupos = libros.withIndex().groupBy({ it.index % 3 }, { it.value }).values
+                    grupos.map { grupo ->
+                        launch {
+                            val completos = descargarConCola(api, simbolo, grupo) {
+                                _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
                             }
-                            if (!bien) fallos.incrementAndGet()
-                            _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
+                            fallos.addAndGet(grupo.size - completos)
                         }
+                    }.joinAll()
+                } else {
+                    // Primero «de golpe»: toda la Biblia en una petición. Si el
+                    // servidor no tiene la ruta o el flujo se corta, se vuelve al
+                    // camino clásico de un paquete por libro.
+                    val deGolpe = descargarDeGolpe(api, simbolo, libros) {
+                        _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
                     }
-                }.joinAll()
+                    if (!deGolpe) {
+                        hechos.set(0)
+                        _progreso.value = Progreso(simbolo, 0, total)
+                        val turno = Semaphore(3)
+                        libros.map { libro ->
+                            launch {
+                                turno.withPermit {
+                                    val body = pedirConCalma(api, "/api/v1/bible-pack/$simbolo/${libro.number}")
+                                    val bien = body != null && sembrarPaquete(api, simbolo, libro, body)
+                                    if (!bien) fallos.incrementAndGet()
+                                    _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
+                                }
+                            }
+                        }.joinAll()
+                    }
+                }
             }
 
             if (fallos.get() > 0) {

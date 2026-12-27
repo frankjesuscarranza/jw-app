@@ -141,6 +141,34 @@ class Api private constructor(context: Context) {
     }
 
     /**
+     * Pide una ruta del servidor y entrega la respuesta LÍNEA a LÍNEA, sin cargarla
+     * entera en memoria: para flujos grandes como la Biblia completa (bible-all).
+     * Devuelve null si todo fue bien, o el texto del error. Solo con servidor propio.
+     */
+    suspend fun porLineas(path: String, porLinea: (String) -> Unit): String? =
+        withContext(Dispatchers.IO) {
+            var conexion: HttpURLConnection? = null
+            try {
+                conexion = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8_000
+                    readTimeout = 90_000
+                    setRequestProperty("Accept", "application/x-ndjson")
+                }
+                if (conexion.responseCode !in 200..299) {
+                    conexion.errorStream?.close()
+                    return@withContext T.errorN(conexion.responseCode, path)
+                }
+                conexion.inputStream.bufferedReader().useLines { lineas ->
+                    lineas.forEach { if (it.isNotBlank()) porLinea(it) }
+                }
+                null
+            } catch (e: Exception) {
+                conexion?.disconnect()
+                e.message ?: e.javaClass.simpleName
+            }
+        }
+
+    /**
      * Como [get], pero guarda la respuesta en disco. Si hay una guardada de hace menos de
      * [maxEdadMs] se usa sin preguntar al servidor; si es más vieja se pide de nuevo, y si el
      * servidor no responde se usa la vieja. Para lo que casi no cambia: libros, capítulos…
