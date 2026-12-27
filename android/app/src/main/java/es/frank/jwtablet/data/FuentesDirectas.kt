@@ -88,6 +88,9 @@ object FuentesDirectas {
         Regex("^/api/v1/meetings\\?langwritten=(\\w+)&year=(\\d{4})&week=(\\d{1,2})(?:&v=\\d+)?$") to { _, m ->
             reuniones(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3].toInt())
         },
+        Regex("^/api/v1/wol-extract\\?langwritten=(\\w+)&path=([^&]+)$") to { _, m ->
+            extractoDePublicacion(m.groupValues[1], java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"))
+        },
         Regex("^/api/v1/daily-text\\?langwritten=(\\w+)&date=(\\d{4})-(\\d{2})-(\\d{2})$") to { api, m ->
             textoDelDia(api, m.groupValues[1], "${m.groupValues[2]}-${m.groupValues[3]}-${m.groupValues[4]}")
         },
@@ -562,6 +565,26 @@ object FuentesDirectas {
      * sección en el idioma de la app; cada documento se baja como JSON y se parsea con
      * [ReunionesWol]. La caché de la ruta evita repetir las tres peticiones.
      */
+    /**
+     * El extracto de una cita de publicación (`/wol/pc/…`) de un punto del programa:
+     * título de la publicación y párrafos citados, limpios como en el texto diario.
+     */
+    private fun extractoDePublicacion(codigo: String, ruta: String): String {
+        require(ruta.startsWith("/wol/pc/")) { T.errorN(400, ruta) }
+        val (host, _, _) = wolPartes(codigo)
+        val item = json.parseToJsonElement(bajar("$host$ruta", json = true)).jsonObject
+            .get("items")?.jsonArray?.firstOrNull()?.jsonObject
+            ?: throw IllegalStateException(T.errorN(404, ruta))
+        val parrafos = Regex("<p>([\\s\\S]*?)</p>")
+            .findAll(TextoDiarioWol.extracto(item["content"]?.jsonPrimitive?.content.orEmpty()))
+            .map { it.groupValues[1] }
+        val cuerpo = buildJsonObject {
+            put("title", item["title"]?.jsonPrimitive?.content.orEmpty())
+            put("paragraphs", buildJsonArray { parrafos.forEach { add(it) } })
+        }
+        return """{"data":$cuerpo}"""
+    }
+
     private fun reuniones(codigo: String, anio: Int, semana: Int): String {
         val (host, locale, biblioteca) = wolPartes(codigo)
         val pagina = bajar("$host/$locale/wol/meetings/$biblioteca/$anio/$semana")

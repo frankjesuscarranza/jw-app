@@ -1,16 +1,21 @@
 package es.frank.jwtablet.reuniones
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +23,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,19 +33,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import es.frank.jwtablet.R
 import es.frank.jwtablet.data.MeetingPart
+import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.MeetingsWeek
 import es.frank.jwtablet.data.WatchtowerStudy
 import es.frank.jwtablet.ui.Esqueleto
@@ -55,7 +68,8 @@ private val GRANATE = Color(0xFF7D5A28)
 /**
  * La pestaña Reuniones. La portada enseña la semana (de lunes a domingo, con
  * flechas) y dos tarjetas, Vida y Ministerio arriba y el estudio de La Atalaya
- * abajo; cada una abre su propia pantalla con el contenido completo.
+ * abajo; cada una abre su propia pantalla con el contenido completo, organizado
+ * en secciones plegables y con las citas de publicación abribles al toque.
  */
 @Composable
 fun ReunionesScreen(vm: ReunionesViewModel) {
@@ -70,7 +84,7 @@ fun ReunionesScreen(vm: ReunionesViewModel) {
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 880.dp)) {
+        Column(Modifier.widthIn(max = 840.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -110,7 +124,7 @@ fun ReunionesScreen(vm: ReunionesViewModel) {
                 semana == null -> SemanaEsqueleto()
 
                 ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO ->
-                    PantallaVidaYMinisterio(semana, onVolver = vm::volver)
+                    PantallaVidaYMinisterio(semana, onVolver = vm::volver, onCita = vm::abrirCita)
 
                 ui.pantalla == ReunionesViewModel.ATALAYA ->
                     PantallaAtalaya(semana, onVolver = vm::volver)
@@ -124,6 +138,8 @@ fun ReunionesScreen(vm: ReunionesViewModel) {
             Spacer(Modifier.height(28.dp))
         }
     }
+
+    ui.cita?.let { cita -> DialogoCita(cita, onCerrar = vm::cerrarCita) }
 }
 
 // ───────────────────────── La portada ─────────────────────────
@@ -233,22 +249,103 @@ private fun BotonVolver(onVolver: () -> Unit) {
     }
 }
 
+// ───────────────────────── Secciones plegables ─────────────────────────
+
+/**
+ * Una sección del programa o del artículo: cabecera teñida con icono opcional,
+ * contador de entradas y chevron; el contenido se pliega y despliega al toque.
+ */
+@Composable
+private fun SeccionPlegable(
+    titulo: String,
+    color: Color,
+    contador: String,
+    icono: Int? = null,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    var abierta by remember(titulo) { mutableStateOf(true) }
+    val giro by animateFloatAsState(if (abierta) 90f else 0f, label = "chevron")
+    Surface(
+        onClick = { abierta = !abierta },
+        color = color.copy(alpha = 0.10f),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            if (icono != null) {
+                Box(
+                    Modifier.size(28.dp).background(color, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(icono),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    titulo,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = color,
+                )
+                Text(
+                    contador,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                painterResource(R.drawable.ic_siguiente),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(18.dp).rotate(giro),
+            )
+        }
+    }
+    AnimatedVisibility(visible = abierta) {
+        Column(Modifier.fillMaxWidth(), content = contenido)
+    }
+}
+
+/** Agrupa las partes en (sección → sus entradas); lo anterior a la primera sección va con clave null. */
+private fun agrupar(partes: List<MeetingPart>): List<Pair<MeetingPart?, List<MeetingPart>>> {
+    val grupos = ArrayList<Pair<MeetingPart?, MutableList<MeetingPart>>>()
+    var actual: MutableList<MeetingPart> = ArrayList<MeetingPart>().also { grupos.add(null to it) }
+    for (parte in partes) {
+        if (parte.type == "seccion") {
+            actual = ArrayList<MeetingPart>().also { grupos.add(parte to it) }
+        } else {
+            actual.add(parte)
+        }
+    }
+    return grupos.filter { it.first != null || it.second.isNotEmpty() }.map { it.first to it.second as List<MeetingPart> }
+}
+
 // ───────────────────────── Vida y Ministerio ─────────────────────────
 
 @Composable
-private fun PantallaVidaYMinisterio(semana: MeetingsWeek, onVolver: () -> Unit) {
+private fun PantallaVidaYMinisterio(
+    semana: MeetingsWeek,
+    onVolver: () -> Unit,
+    onCita: (MeetingRef) -> Unit,
+) {
     BotonVolver(onVolver)
     if (semana.reading.isNotEmpty()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_libro),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(semana.reading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        }
+        Text(
+            semana.reading,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        )
     }
 
     // Cada bloque tiñe sus puntos: Tesoros en verde azulado, Maestros en dorado,
@@ -257,73 +354,149 @@ private fun PantallaVidaYMinisterio(semana: MeetingsWeek, onVolver: () -> Unit) 
     // El icono de cada bloque, como en la web: gema, espiga y oveja.
     val iconos = listOf(R.drawable.ic_gema, R.drawable.ic_trigo, R.drawable.ic_ovejas)
     var bloque = -1
-    semana.vm.forEach { parte ->
-        when (parte.type) {
-            "seccion" -> {
-                bloque += 1
-                val color = tonos.getOrElse(bloque) { MaterialTheme.colorScheme.primary }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 26.dp, bottom = 2.dp),
-                ) {
-                    Box(
-                        Modifier.size(24.dp).background(color, RoundedCornerShape(5.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        iconos.getOrNull(bloque)?.let { icono ->
-                            Icon(
-                                painterResource(icono),
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        parte.text,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = color,
-                    )
-                }
-            }
-
-            "cancion" -> FilaConIcono(
-                R.drawable.ic_cancionero,
-                if (parte.detail.isEmpty()) parte.text else "${parte.text} (${parte.detail})",
-            )
-
-            else -> {
-                val color = tonos.getOrElse(bloque) { MaterialTheme.colorScheme.onSurface }
-                Text(
-                    parte.text,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = color,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                if (parte.detail.isNotEmpty()) {
-                    Text(
-                        "(${parte.detail})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 14.dp, top = 2.dp),
-                    )
-                }
-                parte.body.forEach { parrafo ->
-                    Text(
-                        parrafo,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 14.dp, top = 6.dp),
-                    )
-                }
-                if (parte.image.isNotEmpty()) {
-                    Ilustracion(parte.image, parte.imageCaption, Modifier.padding(start = 14.dp))
-                }
-            }
+    agrupar(semana.vm).forEach { (seccion, partes) ->
+        if (seccion == null) {
+            partes.forEach { parte -> ParteSuelta(parte, MaterialTheme.colorScheme.onSurface, onCita) }
+            return@forEach
+        }
+        bloque += 1
+        val color = tonos.getOrElse(bloque) { MaterialTheme.colorScheme.primary }
+        SeccionPlegable(
+            titulo = seccion.text,
+            color = color,
+            contador = T.entradasN(partes.size),
+            icono = iconos.getOrNull(bloque),
+        ) {
+            partes.forEach { parte -> ParteSuelta(parte, color, onCita) }
         }
     }
+}
+
+/** Un punto o canción del programa, con su duración, párrafos, citas e ilustración. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
+    if (parte.type == "cancion") {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_cancionero),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                if (parte.detail.isEmpty()) parte.text else "${parte.text} (${parte.detail})",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    Text(
+        parte.text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+    )
+    if (parte.detail.isNotEmpty()) {
+        Text(
+            "(${parte.detail})",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        )
+    }
+    parte.body.forEach { parrafo ->
+        Text(
+            parrafo,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+    if (parte.refs.isNotEmpty()) {
+        FlowRow(
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        ) {
+            parte.refs.forEach { ref -> ChipDeCita(ref, color, onCita) }
+        }
+    }
+    if (parte.image.isNotEmpty()) {
+        Ilustracion(parte.image, parte.imageCaption)
+    }
+}
+
+/** Una cita de publicación (lmd, th, rr…) que se abre en un diálogo al tocarla. */
+@Composable
+private fun ChipDeCita(ref: MeetingRef, color: Color, onCita: (MeetingRef) -> Unit) {
+    Surface(
+        onClick = { onCita(ref) },
+        color = color.copy(alpha = 0.10f),
+        contentColor = color,
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+    ) {
+        Text(
+            ref.label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+        )
+    }
+}
+
+/** El diálogo con el extracto de la cita: título de la publicación y párrafos citados. */
+@Composable
+private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        confirmButton = { TextButton(onClick = onCerrar) { Text(T.cerrar) } },
+        title = {
+            Text(
+                cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label,
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column(
+                Modifier
+                    .heightIn(max = 540.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                when {
+                    cita.cargando -> Box(
+                        Modifier.fillMaxWidth().padding(vertical = 30.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator() }
+
+                    cita.error != null -> Text(
+                        cita.error,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    else -> cita.extracto?.paragraphs?.forEach { parrafo ->
+                        Text(
+                            parrafo,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                    }
+                }
+            }
+        },
+        modifier = Modifier.widthIn(max = 680.dp),
+    )
 }
 
 // ───────────────────────── El estudio de La Atalaya ─────────────────────────
@@ -341,74 +514,104 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit) {
         )
         return
     }
-    if (estudio.song.isNotEmpty()) {
-        Spacer(Modifier.height(8.dp))
-        FilaConIcono(R.drawable.ic_cancionero, estudio.song)
-    }
     Text(
         estudio.title,
-        style = MaterialTheme.typography.headlineSmall,
+        style = MaterialTheme.typography.headlineMedium,
         fontFamily = Literata,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 8.dp),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
     )
     if (estudio.theme.isNotEmpty()) {
         Text(
             estudio.theme,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             fontStyle = FontStyle.Italic,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
         )
     }
-    estudio.body.forEach { parte ->
-        when (parte.type) {
-            "seccion" -> Text(
-                parte.text,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = GRANATE,
-                modifier = Modifier.padding(top = 24.dp),
+    if (estudio.song.isNotEmpty()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_cancionero),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
             )
-
-            "pregunta" -> Text(
-                parte.text,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
+            Spacer(Modifier.width(10.dp))
+            Text(
+                estudio.song,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 14.dp),
             )
-
-            "imagen" -> Ilustracion(parte.image, parte.imageCaption)
-
-            else -> Text(
-                parte.text,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 6.dp),
-            )
+        }
+    }
+    agrupar(estudio.body).forEach { (seccion, partes) ->
+        if (seccion == null) {
+            partes.forEach { parte -> ParteDeArticulo(parte) }
+            return@forEach
+        }
+        SeccionPlegable(
+            titulo = seccion.text,
+            color = GRANATE,
+            contador = T.entradasN(partes.count { it.type != "pregunta" }),
+        ) {
+            partes.forEach { parte -> ParteDeArticulo(parte) }
         }
     }
 }
 
-/** Una ilustración del programa o del artículo, con su pie debajo. */
 @Composable
-private fun Ilustracion(imagen: String, pie: String, modifier: Modifier = Modifier) {
-    Column(modifier.padding(top = 14.dp)) {
+private fun ParteDeArticulo(parte: MeetingPart) {
+    when (parte.type) {
+        "pregunta" -> Text(
+            parte.text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = GRANATE,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+
+        "imagen" -> Ilustracion(parte.image, parte.imageCaption)
+
+        else -> Text(
+            parte.text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+/** Una ilustración, más pequeña que el ancho de lectura y centrada, con su pie debajo. */
+@Composable
+private fun Ilustracion(imagen: String, pie: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         AsyncImage(
             model = imagen,
             contentDescription = pie.ifEmpty { null },
             contentScale = ContentScale.FillWidth,
             modifier = Modifier
+                .widthIn(max = 460.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp)),
         )
         if (pie.isNotEmpty()) {
             Text(
                 pie,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 460.dp).padding(top = 6.dp),
             )
         }
     }

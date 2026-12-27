@@ -30,7 +30,11 @@ object ReunionesWol {
     private val ETIQUETAS = Regex("<[^>]+>")
     private val FIGURA = Regex("<figure[\\s\\S]*?</figure>")
     private val FUENTE_DE_IMAGEN = Regex("src=\"([^\"]+)\"")
+    /** Una cita de publicación con su texto: «<a href="/wol/pc/…"><em>lmd</em> lección 1 punto 4</a>». */
+    private val CITA_PC = Regex("<a [^>]*href=\"(/wol/pc/[^\"]+)\"[^>]*>([\\s\\S]*?)</a>")
     private val PIE_DE_IMAGEN = Regex("<figcaption[^>]*>([\\s\\S]*?)</figcaption>")
+    /** Una llamada de nota al pie («a», «b») dentro del texto del artículo. */
+    private val NOTA_AL_PIE = Regex("<a [^>]*class=\"fn[^\"]*\"[^>]*>[\\s\\S]*?</a>")
     private val NUMERO_DE_PARRAFO = Regex("<span [^>]*class=\"[^\"]*parNum[^\"]*\"[^>]*>[\\s\\S]*?</span>")
     private val CAMPO_DE_FORMULARIO = Regex("gen-field|screenReaderText")
     private val BLOQUE_O_PARRAFO = Regex("<(h2|p|figure)([^>]*)>([\\s\\S]*?)</\\1>")
@@ -91,10 +95,19 @@ object ReunionesWol {
                 }
                 // La ilustración del punto, si la hay; su pie deja de contar como párrafo.
                 val (imagen, pie) = imagenDe(FIGURA.find(trozo)?.value, host)
+                // Las citas de publicación del punto (lmd, th, rr…), para abrirlas al toque.
+                val citas = fusionarCitas(
+                    CITA_PC.findAll(trozo)
+                        .map { MeetingRef(limpiar(it.groupValues[2]), it.groupValues[1]) }
+                        .filter { it.label.isNotEmpty() }
+                        .distinctBy { it.path }
+                        .toList(),
+                )
                 partes += MeetingPart(
                     tipo, limpio, duracion,
                     parrafos(FIGURA.replace(trozo, ""), duracion),
                     image = imagen, imageCaption = pie,
+                    refs = citas,
                 )
             }
         }
@@ -145,7 +158,7 @@ object ReunionesWol {
             if (CAMPO_DE_FORMULARIO.containsMatchIn(m.value)) continue
             val clase = Regex("class=\"([^\"]*)\"").find(atributos)?.groupValues?.get(1) ?: ""
             if ("themeScrp" in clase || "pubRefs" in clase || "contextTtl" in clase) continue
-            val texto = limpiar(interior)
+            val texto = limpiar(NOTA_AL_PIE.replace(interior, ""))
             if (texto.isEmpty()) continue
             partes += when {
                 etiqueta == "h2" -> MeetingPart("seccion", texto)
@@ -154,6 +167,30 @@ object ReunionesWol {
             }
         }
         return partes
+    }
+
+    /**
+     * Una cita partida en varios enlaces seguidos del mismo pasaje («w25.08 31
+     * párrs. 1, 2,» + «6») vuelve a ser una sola: etiquetas juntas y las rutas
+     * separadas por comas, para pedirlas todas al abrirla.
+     */
+    private fun fusionarCitas(citas: List<MeetingRef>): List<MeetingRef> {
+        val fusionadas = ArrayList<MeetingRef>()
+        for (cita in citas) {
+            val anterior = fusionadas.lastOrNull()
+            val mismoPasaje = anterior != null &&
+                anterior.path.substringAfterLast(',').substringBeforeLast('/') ==
+                cita.path.substringBeforeLast('/')
+            if (anterior != null && mismoPasaje) {
+                fusionadas[fusionadas.size - 1] = MeetingRef(
+                    label = "${anterior.label} ${cita.label}".replace(ESPACIOS, " ").trim(),
+                    path = "${anterior.path},${cita.path}",
+                )
+            } else {
+                fusionadas.add(cita)
+            }
+        }
+        return fusionadas
     }
 
     /** Dirección absoluta y pie de la ilustración de una figura, si los tiene. */

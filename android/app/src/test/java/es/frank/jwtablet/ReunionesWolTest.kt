@@ -130,4 +130,18 @@ class ReunionesWolTest {
         assertTrue(imagenes.all { it.image.startsWith("https://wol.jw.org/wol/mp/") })
         assertTrue(imagenes.any { it.imageCaption.contains("mira el párrafo 18") })
     }
+
+    @Test
+    fun `las citas de publicacion de cada punto salen como referencias tocables`() {
+        val programa = ReunionesWol.programa(fixture("wol-mwb.html"), "https://wol.jw.org")
+        // «DE CASA EN CASA. (lmd lección 1 punto 4).» → una cita con su ruta /wol/pc/.
+        val conLmd = programa.filter { parte -> parte.refs.any { it.label.contains("lmd") } }
+        assertTrue(conLmd.isNotEmpty())
+        conLmd.flatMap { it.refs }.forEach { ref ->
+            assertTrue(ref.path.startsWith("/wol/pc/"))
+            assertTrue(ref.label.isNotEmpty())
+        }
+        val etiquetas = conLmd.flatMap { it.refs }.map { it.label }
+        assertTrue(etiquetas.any { it.contains("lección") })
+    }
 }

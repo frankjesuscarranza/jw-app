@@ -332,6 +332,13 @@ object T {
     // Estudio
     val estudio get() = t("Estudio", "Study", "Estudi")
 
+    /** El contador de la cabecera de una sección plegable: «5 entradas». */
+    fun entradasN(n: Int) = t(
+        if (n == 1) "1 entrada" else "$n entradas",
+        if (n == 1) "1 entry" else "$n entries",
+        if (n == 1) "1 entrada" else "$n entrades",
+    )
+
     // Actualizaciones
     val actualizaciones get() = t("Actualizaciones", "Updates", "Actualitzacions")
     val actualizacionesExplica get() = t(

@@ -248,7 +248,17 @@ data class MeetingPart(
     /** La ilustración del punto o del tramo del artículo, y su pie. */
     val image: String = "",
     val imageCaption: String = "",
+    /** Las citas de publicación del punto (lmd, th, rr…), tocables. */
+    val refs: List<MeetingRef> = emptyList(),
 )
+
+/** Una cita de publicación de un punto del programa: «lmd lección 1 punto 4». */
+@Serializable
+data class MeetingRef(val label: String, val path: String)
+
+/** El extracto citado de una publicación, pedido a la Biblioteca en línea. */
+@Serializable
+data class WolExtract(val title: String = "", val paragraphs: List<String> = emptyList())
 
 /** La ficha del estudio de La Atalaya de la semana. */
 @Serializable

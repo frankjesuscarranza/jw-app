@@ -5,7 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.Envelope
+import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.MeetingsWeek
+import es.frank.jwtablet.data.WolExtract
 import es.frank.jwtablet.ui.T
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +28,19 @@ data class ReunionesUi(
     val error: String? = null,
     /** Apartado abierto a pantalla completa, o null en la portada. */
     val pantalla: String? = null,
+    /** Cita de publicación abierta en el diálogo, o null. */
+    val cita: CitaAbierta? = null,
 ) {
     val esEstaSemana: Boolean get() = lunes == lunesDeHoy
 }
+
+/** El extracto de una cita (lmd, th, rr…) mientras se carga y ya cargado. */
+data class CitaAbierta(
+    val ref: MeetingRef,
+    val extracto: WolExtract? = null,
+    val cargando: Boolean = true,
+    val error: String? = null,
+)
 
 internal fun lunesDe(fecha: LocalDate): LocalDate = fecha.with(DayOfWeek.MONDAY)
 
@@ -61,6 +73,47 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
     fun abrir(pantalla: String) = _ui.update { it.copy(pantalla = pantalla) }
     fun volver() = _ui.update { it.copy(pantalla = null) }
 
+    fun cerrarCita() = _ui.update { it.copy(cita = null) }
+
+    /** Abre el extracto de una cita del programa (lmd, th, rr…) en el diálogo. */
+    fun abrirCita(ref: MeetingRef) {
+        _ui.update { it.copy(cita = CitaAbierta(ref)) }
+        viewModelScope.launch {
+            // Una cita partida trae varias rutas separadas por comas: se piden todas
+            // y los párrafos se encadenan en orden.
+            var titulo = ""
+            val parrafos = ArrayList<String>()
+            var fallo: String? = null
+            for (ruta in ref.path.split(',')) {
+                val r = api.getCached(
+                    "/api/v1/wol-extract?langwritten=${Api.CODIGO}&path=${java.net.URLEncoder.encode(ruta, "UTF-8")}",
+                    30 * Api.DIA,
+                )
+                val extracto = if (r.ok) {
+                    runCatching { api.json.decodeFromString<Envelope<WolExtract>>(r.body).data }.getOrNull()
+                } else {
+                    null
+                }
+                if (extracto == null) {
+                    fallo = r.error ?: T.errorN(r.code, "wol-extract")
+                    break
+                }
+                if (titulo.isEmpty()) titulo = extracto.title
+                extracto.paragraphs.forEach { if (it !in parrafos) parrafos.add(it) }
+            }
+            _ui.update { ui ->
+                val abierta = ui.cita?.takeIf { it.ref == ref } ?: return@update ui
+                ui.copy(
+                    cita = abierta.copy(
+                        extracto = if (fallo == null) WolExtract(titulo, parrafos) else null,
+                        cargando = false,
+                        error = fallo,
+                    ),
+                )
+            }
+        }
+    }
+
     fun estaSemana() = mostrar(lunesDe(LocalDate.now()))
     fun anterior() = mostrar(_ui.value.lunes.minusWeeks(1))
     fun siguiente() = mostrar(_ui.value.lunes.plusWeeks(1))
@@ -78,7 +131,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
             val anio = lunes.get(campos.weekBasedYear())
             val numero = lunes.get(campos.weekOfWeekBasedYear())
             val r = api.getCached(
-                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=4",
+                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=7",
                 30 * Api.DIA,
             )
             val semana = if (r.ok) {
