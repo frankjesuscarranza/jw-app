@@ -48,7 +48,9 @@ actualiza este documento en el mismo cambio.
 
 ## Ajustes (`perfil/PerfilScreen.kt`)
 
-Tarjetas: Idioma de la aplicación · Idioma de la Biblia · Descargas · Servidor.
+Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída del
+PackageManager). Tarjetas: Idioma de la aplicación · Idioma de la Biblia ·
+Descargas · Servidor.
 
 - **Idioma de la aplicación** (es/en): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`.
