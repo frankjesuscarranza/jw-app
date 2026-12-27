@@ -26,8 +26,10 @@ y textos incluidos, sigue en español.
 
 El repo vive en la organización gratuita `jw-app-platform` para poder invitar
 lectores que abren pull requests desde forks privados pero no pueden pushear.
-La release v0.5 es la única: cada APK nuevo **reemplaza** su archivo
-(`gh release upload v0.5 … --clobber`), sin crear versiones nuevas.
+Desde la 0.5.1, cada versión tiene su **release propia con notas** (durante la
+0.5 el APK se reemplazaba con `--clobber` en la misma release). El número de
+versión va en `android/app/build.gradle.kts` (versionName y versionCode) y se
+muestra en Ajustes, arriba a la derecha.
 
 ## La Biblia se descarga por idioma, sustituyendo lo suelto (dic 2026)
 

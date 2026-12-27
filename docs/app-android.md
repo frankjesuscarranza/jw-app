@@ -57,11 +57,13 @@ El organizador del estudio personal semanal. Tiene su propio documento:
 
 ## Ajustes (`perfil/PerfilScreen.kt`)
 
-Tarjetas: Perfil · Notificaciones · Idioma de la aplicación · Idioma de la
-Biblia · Descargas · Servidor.
+Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída del
+PackageManager). Tarjetas: Idioma de la aplicación · Idioma de la Biblia ·
+Descargas · Servidor.
 
-- **Perfil** y **Notificaciones** son de la pestaña Estudio: ver
-  [estudio.md](estudio.md).
+Antes de ellas van **Perfil** y **Notificaciones**, las dos de la pestaña
+Estudio: ver [estudio.md](estudio.md).
+
 - **Idioma de la aplicación** (es/en): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`.
 - **Idioma de la Biblia**: por defecto el de la app; desplegable con es, en,

@@ -79,12 +79,28 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                 .fillMaxWidth()
                 .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 32.dp),
         ) {
-            Text(
-                text = T.ajustes,
-                style = MaterialTheme.typography.headlineMedium,
-                fontFamily = Literata,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = T.ajustes,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontFamily = Literata,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.weight(1f))
+                // La versión instalada, discreta, arriba a la derecha.
+                val version = remember {
+                    runCatching {
+                        contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName
+                    }.getOrNull()
+                }
+                version?.let {
+                    Text(
+                        text = "v$it",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tenue,
+                    )
+                }
+            }
 
             Etiqueta(T.perfil, Modifier.padding(top = 28.dp))
             Tarjeta { AjustesPerfil() }
