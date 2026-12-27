@@ -365,14 +365,16 @@ private fun Reader(
         empuje.floatValue = 1f
         alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onNext() }
     }
-    // Los saltos desde los desplegables no tienen dirección: se despiden con fundido puro.
+    // Los saltos desde los desplegables no tienen dirección ni despedida: como al abrir
+    // una cita, el texto nuevo entra con su único fundido (apagar antes hacía parpadear
+    // el esqueleto en medio y se veía un flash).
     val alLibro: (Int) -> Unit = { b ->
         empuje.floatValue = 0f
-        alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onIrLibro(b) }
+        onIrLibro(b)
     }
     val alCapitulo: (Int) -> Unit = { n ->
         empuje.floatValue = 0f
-        alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onIrCapitulo(n) }
+        onIrCapitulo(n)
     }
 
     Box(modifier) {
