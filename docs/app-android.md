@@ -38,7 +38,8 @@ actualiza este documento en el mismo cambio.
   horizontal, `LibrosDeUnVistazo` (9 columnas fijas, todo en pantalla sin
   scroll). Los libros se tintan por grupo clásico (`GruposLibros.kt`: Ley,
   Históricos, Poéticos, Proféticos, Evangelios, Hechos, Cartas, Revelación) y
-  cada sección lleva su leyenda. El libro actual NO se resalta: confundía.
+  cada sección lleva su leyenda. Ni el libro actual ni el último capítulo
+  visitado se resaltan: confundía. La ficha lleva su rótulo dentro del recuadro.
 - Lector (`ChapterText` + `VerseHtml.kt`): el HTML del capítulo se trocea en
   bloques una vez y se guarda en `BLOQUES_GUARDADOS` (LRU por identidad del
   capítulo): volver a la pestaña no re-parsea. Números de versículo a 0,68 em,
