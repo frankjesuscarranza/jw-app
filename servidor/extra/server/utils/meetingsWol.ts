@@ -1,0 +1,246 @@
+import { wolRepository } from '#server/repository/wol'
+
+/**
+ * El programa semanal de reuniones desde la Biblioteca en línea (wol.jw.org),
+ * con el MISMO JSON que construye la app en modo integrado (ReunionesWol.kt):
+ * si se cambia el formato allí, hay que cambiarlo aquí (y subir la v de la
+ * clave de caché).
+ *
+ * La página semanal enseña dos documentos: la Guía de actividades (pub mwb,
+ * Vida y Ministerio) y el artículo de estudio de La Atalaya. De la página
+ * salen los dos identificadores y los títulos de las secciones en el idioma
+ * pedido; de cada documento, su contenido.
+ */
+
+export interface MeetingPart {
+  type: string
+  text: string
+  detail: string
+  body: string[]
+  image: string
+  imageCaption: string
+}
+
+interface WatchtowerStudy {
+  title: string
+  theme: string
+  song: string
+  body: MeetingPart[]
+}
+
+export interface MeetingsWeek {
+  week: string
+  reading: string
+  vmTitle: string
+  wtTitle: string
+  vm: MeetingPart[]
+  wt: WatchtowerStudy | null
+}
+
+const DOC_MWB = /pub-mwb docId-(\d+)/
+const DOC_W = /pub-w docId-(\d+)/
+const TITULO_SECCION = /<h2>([^<]+)<\/h2>/g
+const CABECERA = /<header>[\s\S]*?<\/header>/
+const LECTURA = /<h2[^>]*>([\s\S]*?)<\/h2>/
+const ELEMENTO = /<h([23])([^>]*)>([\s\S]*?)<\/h\1>/g
+const DURACION = /\(([^()]*\d+[^()]*min[^()]*)\)\s*$/
+const DURACION_SUELTA = /\(([^()]*\d+[^()]*min[^()]*)\)/
+const SOLO_DURACION = /^\([^()]*\d+[^()]*min[^()]*\)$/
+const TEMA = /<p[^>]*class="[^"]*themeScrp[^"]*"[^>]*>([\s\S]*?)<\/p>/
+const PARRAFO = /<p[^>]*>([\s\S]*?)<\/p>/g
+const CANCION = /^(canci[oó]n|song|can[çc][oó]) ?\d+/iu
+const ETIQUETAS = /<[^>]+>/g
+const FIGURA = /<figure[\s\S]*?<\/figure>/g
+const FUENTE_DE_IMAGEN = /src="([^"]+)"/
+const PIE_DE_IMAGEN = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/
+const NUMERO_DE_PARRAFO = /<span [^>]*class="[^"]*parNum[^"]*"[^>]*>[\s\S]*?<\/span>/g
+const CAMPO_DE_FORMULARIO = /gen-field|screenReaderText/
+const BLOQUE_O_PARRAFO = /<(h2|p|figure)([^>]*)>([\s\S]*?)<\/\1>/g
+const CLASE = /class="([^"]*)"/
+const ESPACIOS = /[\s ]+/g
+
+const limpiar = (html: string) => html.replace(ETIQUETAS, '').replace(ESPACIOS, ' ').trim()
+
+/** Los docId de la semana en la página de reuniones: Guía de actividades y Atalaya. */
+const docIds = (paginaSemanal: string): [string, string] | null => {
+  const mwb = DOC_MWB.exec(paginaSemanal)?.[1]
+  const w = DOC_W.exec(paginaSemanal)?.[1]
+  return mwb && w ? [mwb, w] : null
+}
+
+/** Los títulos de las dos secciones, en el idioma de la página. */
+const titulosDeSecciones = (paginaSemanal: string): [string, string] | null => {
+  const titulos = [...paginaSemanal.matchAll(TITULO_SECCION)].map((m) => limpiar(m[1]))
+  return titulos.length >= 2 ? [titulos[0], titulos[1]] : null
+}
+
+/** La lectura bíblica de la semana, del encabezado de la Guía de actividades. */
+const lectura = (contenidoMwb: string): string => {
+  const cabecera = CABECERA.exec(contenidoMwb)?.[0]
+  if (!cabecera) return ''
+  return limpiar(LECTURA.exec(cabecera)?.[1] ?? '')
+}
+
+/** «Lectura de la Biblia (4 mins.)» → el texto sin la duración, y la duración aparte. */
+const sinDuracion = (texto: string): [string, string] => {
+  const m = DURACION.exec(texto)
+  if (!m) return [texto, '']
+  return [(texto.slice(0, m.index) + texto.slice(m.index + m[0].length)).trim(), m[1].trim()]
+}
+
+/** Dirección absoluta y pie de la ilustración de una figura, si los tiene. */
+const imagenDe = (figura: string | undefined, host: string): [string, string] => {
+  if (!figura) return ['', '']
+  const src = FUENTE_DE_IMAGEN.exec(figura)?.[1]
+  if (!src) return ['', '']
+  const absoluta = src.startsWith('/') ? host + src : src
+  const pie = PIE_DE_IMAGEN.exec(figura)?.[1]
+  return [absoluta, pie ? limpiar(pie) : '']
+}
+
+/** Los párrafos de desarrollo de un punto, sin la duración ni los campos de respuesta. */
+const parrafos = (trozo: string): string[] =>
+  [...trozo.matchAll(PARRAFO)]
+    .filter((m) => !CAMPO_DE_FORMULARIO.test(m[0]))
+    .map((m) => limpiar(m[1]))
+    .map((texto) => {
+      // La duración ya se enseña aparte: fuera también cuando abre el párrafo.
+      const d = DURACION_SUELTA.exec(texto)
+      return d && d.index === 0 ? texto.slice(d[0].length).trim() : texto
+    })
+    .filter((t) => t.length > 0 && !SOLO_DURACION.test(t))
+
+/** El programa de Vida y Ministerio: bloques, puntos con duración e ilustración, canciones. */
+const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
+  const cuerpo = contenidoMwb.replace(CABECERA, '')
+  const partes: MeetingPart[] = []
+  const elementos = [...cuerpo.matchAll(ELEMENTO)]
+  elementos.forEach((m, i) => {
+    const [, nivel, atributos, interior] = m
+    const texto = limpiar(interior)
+    if (!texto) return
+    const tipo = nivel === '2' ? 'seccion' : atributos.includes('dc-icon--music') ? 'cancion' : 'punto'
+    if (tipo === 'seccion') {
+      partes.push({ type: tipo, text: texto, detail: '', body: [], image: '', imageCaption: '' })
+      return
+    }
+    let [limpio, duracion] = sinDuracion(texto)
+    const hasta = i + 1 < elementos.length ? elementos[i + 1].index : cuerpo.length
+    const trozo = cuerpo.substring((m.index ?? 0) + m[0].length, hasta)
+    if (!duracion) {
+      // La duración suele venir justo después del título, en el bloque que
+      // sigue: «(10 mins.)». Solo vale si aparece ahí al principio.
+      const d = DURACION_SUELTA.exec(limpiar(trozo))
+      if (d && d.index < 20) duracion = d[1].trim()
+    }
+    // La ilustración del punto, si la hay; su pie deja de contar como párrafo.
+    const [imagen, pie] = imagenDe(trozo.match(FIGURA)?.[0], host)
+    partes.push({
+      type: tipo,
+      text: limpio,
+      detail: duracion,
+      body: parrafos(trozo.replace(FIGURA, '')),
+      image: imagen,
+      imageCaption: pie
+    })
+  })
+  return partes
+}
+
+/** La ficha del estudio de La Atalaya: título, tema (su texto base) y canción. */
+const atalaya = (contenidoW: string, titulo: string): WatchtowerStudy => {
+  const cabecera = CABECERA.exec(contenidoW)?.[0] ?? ''
+  const cancion =
+    [...cabecera.matchAll(PARRAFO)].map((m) => limpiar(m[1])).find((t) => CANCION.test(t)) ?? ''
+  const tema = TEMA.exec(contenidoW)?.[1]
+  return { title: limpiar(titulo), theme: tema ? limpiar(tema) : '', song: cancion, body: [] }
+}
+
+/** El artículo de estudio entero: subtítulos, preguntas, párrafos e ilustraciones. */
+const articulo = (contenidoW: string, host: string): MeetingPart[] => {
+  const cuerpo = contenidoW.replace(CABECERA, '').replace(NUMERO_DE_PARRAFO, '')
+  const partes: MeetingPart[] = []
+  for (const m of cuerpo.matchAll(BLOQUE_O_PARRAFO)) {
+    const [, etiqueta, atributos, interior] = m
+    if (etiqueta === 'figure') {
+      const [imagen, pie] = imagenDe(m[0], host)
+      if (imagen) {
+        partes.push({ type: 'imagen', text: pie, detail: '', body: [], image: imagen, imageCaption: pie })
+      }
+      continue
+    }
+    if (CAMPO_DE_FORMULARIO.test(m[0])) continue
+    const clase = CLASE.exec(atributos)?.[1] ?? ''
+    if (clase.includes('themeScrp') || clase.includes('pubRefs') || clase.includes('contextTtl')) continue
+    const texto = limpiar(interior)
+    if (!texto) continue
+    const type =
+      etiqueta === 'h2' ? 'seccion' : clase.split(' ').includes('qu') ? 'pregunta' : 'parrafo'
+    partes.push({ type, text: texto, detail: '', body: [], image: '', imageCaption: '' })
+  }
+  return partes
+}
+
+const wolOptions = {
+  headers: {
+    Accept: 'application/json',
+    'User-Agent': 'Mozilla/5.0 (compatible; JW-API/1.0)',
+    'X-Requested-With': 'XMLHttpRequest'
+  }
+}
+
+/**
+ * Baja y parsea la semana entera; cacheada un día. La «v4» de la clave debe ir
+ * a la par con la `v` que manda la app en la ruta /meetings.
+ */
+const fetchWeek = defineCachedFunction(
+  async (langwritten: JwLangCode, year: number, week: number): Promise<MeetingsWeek> => {
+    try {
+      // P. ej. https://wol.jw.org/es/wol/h/r4/lp-s → host, idioma y biblioteca.
+      const home = (await wolRepository.fetchHomepage(langwritten)).url
+      const parts = /^(https:\/\/[^/]+)\/([^/]+)\/wol\/h\/(.+)$/.exec(home)
+      if (!parts) throw apiInternalError(`Unexpected WOL homepage '${home}'`)
+      const [, host, locale, library] = parts
+
+      const paginaSemanal = await $fetch<string>(
+        `${host}/${locale}/wol/meetings/${library}/${year}/${week}`,
+        { headers: { 'User-Agent': wolOptions.headers['User-Agent'] }, responseType: 'text' }
+      )
+      const ids = docIds(paginaSemanal)
+      const titulos = titulosDeSecciones(paginaSemanal)
+      if (!ids || !titulos) {
+        throw apiNotFoundError(`No meetings program found for ${year}/W${week} (${langwritten})`)
+      }
+
+      const documento = (id: string) =>
+        $fetch<{ title: string; content: string }>(`${host}/wol/d/${library}/${id}`, wolOptions)
+      const [mwb, w] = await Promise.all([documento(ids[0]), documento(ids[1])])
+
+      return {
+        week: limpiar(mwb.title),
+        reading: lectura(mwb.content),
+        vmTitle: titulos[0],
+        wtTitle: titulos[1],
+        vm: programa(mwb.content, host),
+        wt: { ...atalaya(w.content, w.title), body: articulo(w.content, host) }
+      }
+    } catch (error) {
+      throw toFetchApiError(error, {
+        notFoundMessage: `No meetings program found for ${year}/W${week} (${langwritten})`,
+        serviceName: 'WOL'
+      })
+    }
+  },
+  {
+    getKey: (langwritten: JwLangCode, year: number, week: number) =>
+      `v4-${langwritten}-${year}-${week}`,
+    maxAge: 60 * 60 * 24,
+    name: 'meetingsWolService.fetchWeek'
+  }
+)
+
+/** El programa de reuniones de una semana ISO, como lo espera la app. */
+export const meetingsWolService = {
+  getWeek: (langwritten: JwLangCode, year: number, week: number) =>
+    fetchWeek(langwritten, year, week)
+}

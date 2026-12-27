@@ -18,6 +18,13 @@ que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.
     capítulos y su ficha— en una sola respuesta, para descargas masivas sin una
     petición por capítulo. El clon ya cachea cada capítulo 30 días, así que
     empaquetar no repite trabajo contra jw.org.
+  - `GET /api/v1/meetings?langwritten=S&year=AAAA&week=NN`: el programa de
+    reuniones de una semana ISO —Vida y Ministerio con sus puntos, duraciones,
+    párrafos e ilustraciones, y el artículo de estudio de La Atalaya entero—
+    parseado de la Biblioteca en línea (wol.jw.org) en el idioma pedido. Es el
+    mismo JSON que la app construye sola en modo integrado (`ReunionesWol.kt`);
+    el parser está portado en `extra/server/utils/meetingsWol.ts` y un cambio
+    de formato exige tocar los dos y subir la versión de la clave de caché.
   - `GET /api/v1/bible-all/:symbol`: **la Biblia entera en una petición**, como
     flujo NDJSON (un JSON por línea): primero una cabecera
     `{"books":{"1":50,…}}` con los capítulos de cada libro, luego una línea por
