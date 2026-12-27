@@ -346,4 +346,11 @@ object T {
     val avisoDiaTitulo get() = if (en) "Today is your study day" else "Hoy toca estudio personal"
     val avisoPendienteTitulo get() = if (en) "You can still study this week" else "Aún estás a tiempo de estudiar esta semana"
     val avisoSinTema get() = if (en) "You haven't chosen a topic yet." else "Todavía no has elegido el tema."
+
+    // Perfil de quien estudia
+    val nombre get() = if (en) "Name" else "Nombre"
+    val elegirFoto get() = if (en) "Choose a photo" else "Elegir foto"
+    val cambiarFoto get() = if (en) "Change photo" else "Cambiar foto"
+    val quitarFoto get() = if (en) "Remove photo" else "Quitar foto"
+    val fotoNoValida get() = if (en) "That image couldn't be opened." else "No se ha podido abrir esa imagen."
 }

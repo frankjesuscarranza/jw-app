@@ -18,12 +18,14 @@ enum class TipoAviso {
 
 /** Un aviso empieza apagado: solo avisa quien lo pide. */
 @Serializable
-data class AjusteAviso(val activo: Boolean = false, val hora: Int = 19, val minuto: Int = 0)
+data class AjusteAviso(val activo: Boolean = false, val hora: Int, val minuto: Int = 0)
 
 /** Un aviso concreto: cuándo sale y de qué semana habla. */
 data class Aviso(val tipo: TipoAviso, val lunes: LocalDate, val cuando: LocalDateTime)
 
-fun Cuaderno.ajusteDe(tipo: TipoAviso): AjusteAviso = avisos[tipo] ?: AjusteAviso()
+/** De serie, el día de estudio avisa a media tarde y los otros dos al anochecer. */
+fun Cuaderno.ajusteDe(tipo: TipoAviso): AjusteAviso =
+    avisos[tipo] ?: AjusteAviso(hora = if (tipo == TipoAviso.DIA_DE_ESTUDIO) 17 else 19)
 
 fun Cuaderno.ajustarAviso(tipo: TipoAviso, cambio: (AjusteAviso) -> AjusteAviso): Cuaderno =
     copy(avisos = avisos + (tipo to cambio(ajusteDe(tipo))))

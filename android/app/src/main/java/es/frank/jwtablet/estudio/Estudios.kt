@@ -52,6 +52,9 @@ data class Cuaderno(
     val tareas: Map<String, Set<Int>> = emptyMap(),
     /** Avisos que se han tocado alguna vez; los demás están apagados. */
     val avisos: Map<TipoAviso, AjusteAviso> = emptyMap(),
+    /** Perfil: es opcional y no sale del dispositivo. [foto] es un archivo de la app. */
+    val nombre: String = "",
+    val foto: String? = null,
 ) {
     fun deSemana(lunes: LocalDate): Estudio? = lunes.toString().let { s -> estudios.find { it.semana == s } }
 
@@ -80,6 +83,12 @@ data class Cuaderno(
 
     fun cambiar(id: Long, cambio: (Estudio) -> Estudio): Cuaderno =
         copy(estudios = estudios.map { if (it.id == id) cambio(it) else it })
+
+    /**
+     * Cambia el día de estudio. Los temas van por semanas, así que ninguno se mueve de la
+     * suya; lo que se hubiera pasado al día siguiente del día viejo deja de valer.
+     */
+    fun cambiarDia(nuevo: Int): Cuaderno = if (nuevo == dia) this else copy(dia = nuevo, movidas = emptySet())
 
     fun quitar(id: Long): Cuaderno = copy(estudios = estudios.filter { it.id != id })
 

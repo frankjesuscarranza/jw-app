@@ -81,6 +81,16 @@ class CuadernoTest {
         assertNull(ocupada.estudios[1].semana)
     }
 
+    @Test fun `cambiar de dia no mueve ningun estudio de su semana`() {
+        val antes = conEstudiadas(0, 1, 2).anadir("proximo", "", Tipo.DISCURSO, lunes.plusWeeks(1)).alternarMovida(lunes)
+        for (dia in 1..7) {
+            val c = antes.cambiarDia(dia)
+            assertEquals(antes.estudios, c.estudios)
+            assertEquals(antes.constancia(miercoles), c.constancia(miercoles))
+            if (dia != 1) assertEquals(lunes.plusDays(dia - 1L), c.fechaDeEstudio(lunes))
+        }
+    }
+
     @Test fun `la primera semana libre salta las ocupadas`() {
         val c = Cuaderno().anadir("a", "", Tipo.DISCURSO, lunes).anadir("b", "", Tipo.DISCURSO, lunes.plusWeeks(1))
         assertEquals(lunes.plusWeeks(2), c.primeraLibre(lunes))

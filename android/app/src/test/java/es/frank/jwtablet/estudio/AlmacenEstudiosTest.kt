@@ -24,6 +24,16 @@ class AlmacenEstudiosTest {
         assertEquals("línea 1\nlínea 2", almacen(archivo).cuaderno.value.estudios.single().notas)
     }
 
+    @Test fun `un archivo de la primera version se abre igual`() {
+        val archivo = File(carpeta.root, "estudios.json").apply {
+            writeText("""{"estudios":[{"id":1,"tema":"Hipnosis","semana":"2026-12-28","terminado":true}],"dia":3}""")
+        }
+        val c = almacen(archivo).cuaderno.value
+        assertEquals("Hipnosis", c.estudios.single().tema)
+        assertEquals(3, c.dia)
+        assertEquals("", c.nombre)
+    }
+
     @Test fun `un archivo ilegible se aparta y no se pierde`() {
         val archivo = File(carpeta.root, "estudios.json").apply { writeText("{roto") }
         assertEquals(Cuaderno(), almacen(archivo).cuaderno.value)

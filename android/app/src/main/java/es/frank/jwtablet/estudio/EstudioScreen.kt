@@ -30,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -141,8 +139,13 @@ private fun Pestanas(vista: Vista, onVer: (Vista) -> Unit) {
 private fun VistaSemana(c: Cuaderno, hoy: LocalDate, vm: EstudioViewModel) {
     val lunes = c.semanaQueToca(hoy)
     Pagina(arriba = vm.eleccion) {
+        if (c.nombre.isNotEmpty() || c.foto != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FotoPerfil(c.nombre, c.foto, 36.dp)
+                Text(c.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 10.dp))
+            }
+        }
         Titulo(T.miEstudioDel(c.fechaDeEstudio(lunes)))
-        DiaDeEstudio(c.dia) { dia -> vm.cambiar { it.copy(dia = dia) } }
         PanelEleccion(c, vm)
         // Con el formulario de esta semana abierto, la tarjeta vacía solo repetiría el botón.
         if (vm.eleccion?.lunes != lunes || c.deSemana(lunes) != null) TarjetaSemana(c, lunes, vm)
@@ -159,30 +162,6 @@ private fun VistaSemana(c: Cuaderno, hoy: LocalDate, vm: EstudioViewModel) {
             T.tareasSemana.forEachIndexed { i, (nombre, duracion) ->
                 FilaMarcable(nombre, duracion, marcada = i in hechas) {
                     vm.cambiar { it.alternarTarea(estaSemana, i) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiaDeEstudio(dia: Int, onDia: (Int) -> Unit) {
-    var desplegado by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(T.miDiaDeEstudio, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.width(12.dp))
-        Box {
-            OutlinedButton(onClick = { desplegado = true }) {
-                Text(T.diaSemana(dia).replaceFirstChar { it.uppercase() })
-                Spacer(Modifier.width(6.dp))
-                Icon(painterResource(R.drawable.ic_desplegar), contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-            DropdownMenu(expanded = desplegado, onDismissRequest = { desplegado = false }) {
-                (1..7).forEach { d ->
-                    DropdownMenuItem(
-                        text = { Text(T.diaSemana(d).replaceFirstChar { it.uppercase() }) },
-                        onClick = { desplegado = false; onDia(d) },
-                    )
                 }
             }
         }

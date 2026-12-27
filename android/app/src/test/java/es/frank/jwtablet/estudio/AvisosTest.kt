@@ -17,19 +17,25 @@ class AvisosTest {
 
     @Test fun `el dia de estudio a su hora`() {
         val c = con(TipoAviso.DIA_DE_ESTUDIO)
-        assertEquals(Aviso(TipoAviso.DIA_DE_ESTUDIO, lunes, lunes.atTime(19, 0)), c.proximoAviso(domingo))
+        assertEquals(Aviso(TipoAviso.DIA_DE_ESTUDIO, lunes, lunes.atTime(17, 0)), c.proximoAviso(domingo))
         val pronto = c.ajustarAviso(TipoAviso.DIA_DE_ESTUDIO) { it.copy(hora = 8, minuto = 30) }
         assertEquals(lunes.atTime(8, 30), pronto.proximoAviso(domingo)?.cuando)
     }
 
     @Test fun `una vez dado pasa a la semana siguiente`() {
         val c = con(TipoAviso.DIA_DE_ESTUDIO)
-        assertEquals(lunes.plusWeeks(1).atTime(19, 0), c.proximoAviso(lunes.atTime(19, 0))?.cuando)
+        assertEquals(lunes.plusWeeks(1).atTime(17, 0), c.proximoAviso(lunes.atTime(17, 0))?.cuando)
     }
 
     @Test fun `si se pasa al martes avisa el martes`() {
         val c = con(TipoAviso.DIA_DE_ESTUDIO).alternarMovida(lunes)
-        assertEquals(lunes.plusDays(1).atTime(19, 0), c.proximoAviso(domingo)?.cuando)
+        assertEquals(lunes.plusDays(1).atTime(17, 0), c.proximoAviso(domingo)?.cuando)
+    }
+
+    @Test fun `al cambiar el dia de estudio el aviso va detras`() {
+        val c = con(TipoAviso.DIA_DE_ESTUDIO).cambiarDia(4)
+        assertEquals(lunes.minusWeeks(1).plusDays(3).atTime(17, 0), c.proximoAviso(domingo.minusDays(5))?.cuando)
+        assertEquals(lunes.plusDays(3).atTime(17, 0), c.proximoAviso(domingo)?.cuando)
     }
 
     @Test fun `un estudio terminado ya no avisa esa semana`() {
