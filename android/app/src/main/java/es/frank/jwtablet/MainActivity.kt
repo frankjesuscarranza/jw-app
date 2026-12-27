@@ -4,9 +4,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import es.frank.jwtablet.estudio.Avisador
-import es.frank.jwtablet.estudio.EstudioScreen
-import es.frank.jwtablet.reuniones.ReunionesScreen
+import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
@@ -105,35 +103,15 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        if (savedInstanceState == null) atender(intent)
         setContent {
-            JwTheme { App(abrirEstudio) { abrirEstudio = false } }
+            JwTheme { App() }
         }
-    }
-
-    /** Se ha pulsado un aviso del estudio: hay que entrar en su pestaña. */
-    private var abrirEstudio by mutableStateOf(false)
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        atender(intent)
-    }
-
-    private fun atender(intent: Intent) {
-        if (intent.getBooleanExtra(Avisador.ABRIR_ESTUDIO, false)) abrirEstudio = true
     }
 }
 
 @Composable
-private fun App(abrirEstudio: Boolean, onEstudioAbierto: () -> Unit) {
+private fun App() {
     var seccion by rememberSaveable { mutableIntStateOf(INICIO) }
-    LaunchedEffect(abrirEstudio) {
-        if (abrirEstudio) {
-            Historial.vaciar()
-            seccion = ESTUDIO
-            onEstudioAbierto()
-        }
-    }
     // La misma Biblia para toda la app: así una cita del texto diario puede abrirla.
     val biblia: BibleViewModel = viewModel()
     val inicio: InicioViewModel = viewModel()
@@ -184,8 +162,9 @@ private fun App(abrirEstudio: Boolean, onEstudioAbierto: () -> Unit) {
                         )
                         BIBLIA -> BibleScreen(biblia)
                         PERFIL -> PerfilScreen(inicio, onPruebas = { seccion = PRUEBAS })
-                        ESTUDIO -> EstudioScreen()
-                        REUNIONES -> ReunionesScreen()
+                        // Secciones libres: cada fork desarrolla aquí su versión.
+                        ESTUDIO -> PorDesarrollar(T.estudio, R.drawable.ic_estudio)
+                        REUNIONES -> PorDesarrollar(T.reuniones, R.drawable.ic_reuniones)
                         else -> PruebasScreen()
                     }
                 }

@@ -45,19 +45,17 @@ actualiza este documento en el mismo cambio.
 - El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
 
-## Estudio (`estudio/`)
+## Estudio y Reuniones: secciones libres
 
-El organizador del estudio personal semanal. Tiene su propio documento:
-[estudio.md](estudio.md).
+Las pestañas Estudio y Reuniones existen en la barra pero el core no las
+desarrolla: muestran `ui/PorDesarrollar.kt` («Desarrolla tu propia versión»).
+Son lienzos para los forks (ver `docs/decisiones.md`).
 
 ## Ajustes (`perfil/PerfilScreen.kt`)
 
 Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída del
 PackageManager). Tarjetas: Idioma de la aplicación · Idioma de la Biblia ·
 Descargas · Servidor.
-
-Antes de ellas van **Perfil** y **Notificaciones**, las dos de la pestaña
-Estudio: ver [estudio.md](estudio.md).
 
 - **Idioma de la aplicación** (es/en): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`.
@@ -100,7 +98,6 @@ Estudio: ver [estudio.md](estudio.md).
 ## Tests (`app/src/test/`)
 
 Unitarios de lógica pura: formatos de era, descripciones de publicaciones,
-pesos humanos, grupos de libros, subcarpetas de caché, y el cuaderno, el
-almacén y los avisos de Estudio. En la JVM
+pesos humanos, grupos de libros y subcarpetas de caché. En la JVM
 de tests la app está en español (`Api` sin instancia). Correr con
 `./gradlew testDebugUnitTest`.

@@ -77,3 +77,13 @@ clásicas del proyecto siguen vivas en el fork personal de Frank
 `refactor(ui): strip the classic motion from the core`. Los velos de
 legibilidad (gradientes ligados al scroll) no se consideran animación y se
 quedan en el core.
+
+## Estudio y Reuniones son secciones libres: el core no las desarrolla (dic 2026)
+
+El core trae las cinco pestañas, pero Estudio y Reuniones muestran solo
+«Desarrolla tu propia versión» (`ui/PorDesarrollar.kt`): son lienzos para que
+cada fork construya ahí lo suyo. La pestaña Estudio que llegó con el PR #1
+(organizador semanal, perfil, avisos) salió del core junto con sus permisos
+de notificaciones, su receiver y sus textos; quien la quiera, que la
+desarrolle en su fork. Así el core se mantiene pequeño: texto diario,
+Biblia, descargas y ajustes.
