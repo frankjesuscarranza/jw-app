@@ -5,11 +5,9 @@ actualiza este documento en el mismo cambio.
 
 ## Navegación (`MainActivity.kt`)
 
-- Barra inferior (`BarraInferior.kt`) con cinco secciones: **Inicio · Biblia ·
-  Estudio · Reuniones · Ajustes**. Por debajo de 680 dp de ancho (móvil) el
-  nombre va debajo del icono, porque las cinco no caben con el nombre al lado.
-  El icono tocado crece; también se puede deslizar el dedo y soltar en otra
-  sección. La barra no usa `Surface`: recortaría el icono al crecer.
+- Barra inferior con cinco secciones: **Inicio · Biblia · Estudio · Reuniones ·
+  Ajustes**. Por debajo de 680 dp de ancho (móvil) el nombre va debajo del
+  icono, porque las cinco no caben con el nombre al lado.
   La pantalla de **Pruebas** no está en la barra: se abre desde Ajustes → Servidor
   personalizado → «Pruebas de la API» (el botón atrás vuelve a Ajustes).
 - El cambio de sección usa `AnimatedContent` con fundido solo de la pantalla
