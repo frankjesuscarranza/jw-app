@@ -252,7 +252,9 @@ fun InicioScreen(
                 // La etiqueta queda fija: al cambiar de día solo se funde la lista.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 28.dp, end = 12.dp, top = 10.dp),
+                    // 38 = los 28 del panel más los 10 internos de las tarjetas: así el rótulo
+                    // queda en la misma vertical que las citas y que EXTRACTO DE.
+                    modifier = Modifier.padding(start = 38.dp, end = 12.dp, top = 10.dp),
                 ) {
                     Text(
                         text = T.textosCitados,
@@ -283,20 +285,27 @@ fun InicioScreen(
                     }
                     val citas = texto?.scriptures.orEmpty()
                     itemsIndexed(citas) { i, s ->
-                        CitaDelDia(
-                            cita = s,
-                            pulsoTick = if (citaResaltada.first == i) citaResaltada.second else 0,
-                            onAbrir = { onAbrirVersiculo(s.book, s.chapter, s.verse) },
-                            modifier = Modifier.padding(top = if (i == 0) 10.dp else 18.dp),
-                        )
+                        Column {
+                            if (i > 0) SeparadorDeTextos()
+                            CitaDelDia(
+                                cita = s,
+                                seleccionada = citaResaltada.first == i,
+                                pulsoTick = if (citaResaltada.first == i) citaResaltada.second else 0,
+                                onAbrir = { onAbrirVersiculo(s.book, s.chapter, s.verse) },
+                                modifier = Modifier.padding(top = if (i == 0) 10.dp else 0.dp),
+                            )
+                        }
                     }
                     itemsIndexed(texto?.sources.orEmpty()) { i, origen ->
-                        ExtractoCompleto(
-                            fuente = origen,
-                            abriendo = abriendoArticulo,
-                            onVerArticulo = { verArticulo(origen) },
-                            modifier = Modifier.padding(top = if (i == 0) 30.dp else 18.dp),
-                        )
+                        Column {
+                            if (i > 0) SeparadorDeTextos()
+                            ExtractoCompleto(
+                                fuente = origen,
+                                abriendo = abriendoArticulo,
+                                onVerArticulo = { verArticulo(origen) },
+                                modifier = Modifier.padding(top = if (i == 0) 30.dp else 0.dp),
+                            )
+                        }
                     }
                     item {
                         Spacer(Modifier.height(30.dp))
@@ -369,9 +378,9 @@ private fun ContenidoDelDia(
                 modifier = Modifier.padding(top = 10.dp),
             )
             if (tema != null) {
-                // La cita del tema, en su propia línea para que nunca se parta.
+                // La cita del tema en su propia línea, presentada: «Basado en 1 Cor. 6:18».
                 TextoHtml(
-                    html = tema.second,
+                    html = T.basadoEn + tema.second,
                     style = TextStyle(
                         fontFamily = Literata,
                         fontSize = 17.sp,
@@ -433,7 +442,13 @@ private fun ContenidoDelDia(
 
 /** Una cita de la columna derecha: la referencia y su texto; al tocarla se abre en la Biblia. */
 @Composable
-private fun CitaDelDia(cita: Scripture, pulsoTick: Int, onAbrir: () -> Unit, modifier: Modifier = Modifier) {
+private fun CitaDelDia(
+    cita: Scripture,
+    seleccionada: Boolean,
+    pulsoTick: Int,
+    onAbrir: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val realce = MaterialTheme.colorScheme.primary
     val pulso = remember { Animatable(0f) }
     LaunchedEffect(pulsoTick) {
@@ -442,6 +457,8 @@ private fun CitaDelDia(cita: Scripture, pulsoTick: Int, onAbrir: () -> Unit, mod
             pulso.animateTo(0f, tween(2400, easing = LinearOutSlowInEasing))
         }
     }
+    // La cita elegida conserva un realce suave; el pulso de llegada se le suma y se apaga.
+    val base = if (seleccionada) 0.06f else 0f
     Column(
         modifier
             .fillMaxWidth()
@@ -451,7 +468,7 @@ private fun CitaDelDia(cita: Scripture, pulsoTick: Int, onAbrir: () -> Unit, mod
                 drawRoundRect(
                     color = realce,
                     cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
-                    alpha = 0.10f * pulso.value,
+                    alpha = base + 0.10f * pulso.value,
                 )
             }
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -714,24 +731,58 @@ private fun TextoHtml(
     val uriHandler = LocalUriHandler.current
     val colorEnlace = MaterialTheme.colorScheme.primary
     val alTocar = rememberUpdatedState(onCita)
+    val oyente = remember {
+        LinkInteractionListener { link ->
+            val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
+            val enlace = CITA.matchEntire(url)
+            if (enlace != null) {
+                val (libro, capitulo, versiculo, indice) = enlace.destructured
+                alTocar.value(libro.toInt(), capitulo.toInt(), versiculo.toInt(), indice.toIntOrNull())
+            } else if (url.startsWith("http")) {
+                runCatching { uriHandler.openUri(url) }
+            }
+        }
+    }
     val texto = remember(html, colorEnlace) {
-        val parsed = AnnotatedString.fromHtml(
-            htmlString = html,
-            linkStyles = TextLinkStyles(style = SpanStyle(color = colorEnlace)),
-            linkInteractionListener = LinkInteractionListener { link ->
-                val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
-                val enlace = CITA.matchEntire(url)
-                if (enlace != null) {
-                    val (libro, capitulo, versiculo, indice) = enlace.destructured
-                    alTocar.value(libro.toInt(), capitulo.toInt(), versiculo.toInt(), indice.toIntOrNull())
-                } else if (url.startsWith("http")) {
-                    runCatching { uriHandler.openUri(url) }
-                }
-            },
-        )
-        parsed.subSequence(0, parsed.text.trimEnd().length)
+        // El parseo (lo caro) se guarda y comparte; cada pantalla solo engancha su oyente.
+        val clave = "${colorEnlace.value}|$html"
+        val crudo = synchronized(HTML_GUARDADO) { HTML_GUARDADO[clave] } ?: run {
+            val parsed = AnnotatedString.fromHtml(
+                htmlString = html,
+                linkStyles = TextLinkStyles(style = SpanStyle(color = colorEnlace)),
+            )
+            val recortado = parsed.subSequence(0, parsed.text.trimEnd().length)
+            synchronized(HTML_GUARDADO) { HTML_GUARDADO[clave] = recortado }
+            recortado
+        }
+        crudo.mapAnnotations { intervalo ->
+            val anotacion = intervalo.item
+            if (anotacion is LinkAnnotation.Url) {
+                AnnotatedString.Range(
+                    LinkAnnotation.Url(anotacion.url, anotacion.styles, oyente),
+                    intervalo.start, intervalo.end, intervalo.tag,
+                )
+            } else {
+                intervalo
+            }
+        }
     }
     Text(text = texto, style = style, modifier = modifier)
+}
+
+/** Parseos de HTML ya hechos: cambiar de pestaña y volver no vuelve a parsear. */
+private val HTML_GUARDADO = object : LinkedHashMap<String, AnnotatedString>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnnotatedString>) = size > 24
+}
+
+/** Raya finísima entre textos seguidos del panel, para que respiren. */
+@Composable
+private fun SeparadorDeTextos() {
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+    )
 }
 
 /** Enlace de cita del texto diario: bible://libro/capítulo/versículo#índice. */

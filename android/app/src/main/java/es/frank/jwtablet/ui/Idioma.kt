@@ -30,6 +30,8 @@ object T {
     val diaAnterior get() = if (en) "Previous day" else "Día anterior"
     val diaSiguiente get() = if (en) "Next day" else "Día siguiente"
     val textosCitados get() = if (en) "SCRIPTURES CITED" else "TEXTOS CITADOS"
+    /** Prefijo de la cita del tema: «Basado en 1 Cor. 6:18». */
+    val basadoEn get() = if (en) "Based on " else "Basado en "
     val textosYFuentes get() = if (en) "Cited texts and sources" else "Textos citados y fuentes"
     val extractoDe get() = if (en) "EXCERPT FROM" else "EXTRACTO DE"
     val extracto get() = if (en) "Excerpt" else "Extracto"

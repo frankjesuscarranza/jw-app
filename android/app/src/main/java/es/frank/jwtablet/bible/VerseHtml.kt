@@ -43,6 +43,23 @@ data class ReaderColors(
     val accent: Color,
 )
 
+/**
+ * Último troceo de cada capítulo, por si se vuelve a él enseguida (cambiar de pestaña
+ * y volver): el HTML no se vuelve a recorrer. La clave usa la identidad del capítulo,
+ * que el ViewModel conserva entre pantallas.
+ */
+private val BLOQUES_GUARDADOS = object : LinkedHashMap<String, List<Block>>(8, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Block>>) = size > 4
+}
+
+fun bloquesCacheados(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderColors): List<Block> {
+    val clave = "${System.identityHashCode(chapter)}|${versesWithNotes.hashCode()}|${colors.hashCode()}"
+    synchronized(BLOQUES_GUARDADOS) { BLOQUES_GUARDADOS[clave] }?.let { return it }
+    val bloques = buildBlocks(chapter, versesWithNotes, colors)
+    synchronized(BLOQUES_GUARDADOS) { BLOQUES_GUARDADOS[clave] = bloques }
+    return bloques
+}
+
 fun buildBlocks(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderColors): List<Block> {
     val builder = BlockBuilder()
     val chapterStyle = SpanStyle(
