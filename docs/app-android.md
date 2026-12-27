@@ -45,6 +45,22 @@ actualiza este documento en el mismo cambio.
 - El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
 
+## Biblioteca (`biblioteca/`, `data/Biblioteca.kt`)
+
+Estanterías de publicaciones corrientes de jw.org por categoría (libros,
+revistas, folletos, cancionero), con la portada y el tamaño del PDF.
+
+- El catálogo es una lista de símbolos en `data/Biblioteca.kt`; los datos
+  reales (título oficial, portada, enlace del PDF) vienen del servidor por
+  `pub-media/publication` (la Atalaya, por `pub-media/watchtower`, que
+  resuelve el número actual), con caché de una semana. Lo que falla no se
+  muestra: un símbolo muerto no rompe nada.
+- Tocar una publicación descarga su PDF (directo de jw.org) a
+  `files/biblioteca/` y, si ya está, lo abre con el visor de la tablet vía
+  FileProvider (`@xml/rutas_compartidas`). Mantenerla pulsada permite
+  eliminar la descarga.
+- Mientras llega el catálogo se pintan esqueletos; sin servidor, un aviso.
+
 ## Estudio y Reuniones: secciones libres
 
 Las pestañas Estudio y Reuniones existen en la barra pero el core no las
