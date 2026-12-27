@@ -1,0 +1,44 @@
+# Decisiones del proyecto
+
+Por qué las cosas son como son. Añade aquí cada decisión de peso (una sección
+corta: qué se decidió y por qué) para que nadie la deshaga sin saberlo.
+
+## El repo se divide por tecnología, no por dispositivo (dic 2026)
+
+Tablet y móvil Android son la misma app: Compose se adapta al tamaño de
+pantalla. Carpetas `tablet/` y `mobile/` duplicarían todo. Cuando llegue el PC
+tendrá su carpeta, idealmente con Compose Multiplatform, y ese será el momento
+de reorganizar en módulo común + uno por plataforma.
+
+## Compatibilidad y rendimiento son las dos prioridades (dic 2026)
+
+Toda decisión técnica se mide primero contra ellas. Nada de trabajo repetido:
+los parseos caros se guardan (bloques de capítulo, HTML del texto diario) y las
+animaciones continuas van en fase de dibujo.
+
+## Commits: Conventional Commits en inglés (dic 2026)
+
+`tipo(ámbito): resumen` (`feat`, `fix`, `perf`, `refactor`, `style`, `docs`,
+`test`, `chore`); el cuerpo puede ir en español. El resto del proyecto, código
+y textos incluidos, sigue en español.
+
+## La app es una plataforma privada con colaboradores de solo lectura (dic 2026)
+
+El repo vive en la organización gratuita `jw-app-platform` para poder invitar
+lectores que abren pull requests desde forks privados pero no pueden pushear.
+La release v0.5 es la única: cada APK nuevo **reemplaza** su archivo
+(`gh release upload v0.5 … --clobber`), sin crear versiones nuevas.
+
+## La Biblia se descarga por idioma, sustituyendo lo suelto (dic 2026)
+
+La caché va en `cacheDir/api2/biblia-<idioma>` para medirla y borrarla por
+idioma desde Descargas. «Descargar la Biblia entera» borra antes la carpeta del
+idioma: la copia completa sustituye a los capítulos sueltos. El servidor por
+defecto es el de casa; la URL es configurable y a medio plazo las apps harán
+ese trabajo solas.
+
+## Tema: Alba, claro, único (dic 2026)
+
+Se eligió la paleta «Alba» (lino/tinta/lapislázuli/dorado) para toda la app.
+El tema oscuro anterior queda en el código, sin usar, como base de un futuro
+conmutador claro/oscuro.
