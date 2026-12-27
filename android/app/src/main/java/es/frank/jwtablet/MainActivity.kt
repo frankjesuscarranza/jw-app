@@ -36,6 +36,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +100,12 @@ class MainActivity : ComponentActivity() {
                 }
                 .build()
         )
-        enableEdgeToEdge()
+        // Barras del sistema con iconos oscuros: la app va en tema claro (Alba)
+        // aunque el sistema esté en oscuro.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         // Sin esto algunos sistemas (HyperOS) pintan una franja clara bajo la barra de la app.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
@@ -303,8 +309,8 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                     Surface(
                         onClick = { onSeccion(id) },
                         shape = RoundedCornerShape(if (estrecha) 14.dp else 50.dp),
-                        color = if (actual) scheme.secondaryContainer else Color.Transparent,
-                        contentColor = if (actual) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                        color = if (actual) scheme.primaryContainer else Color.Transparent,
+                        contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                         modifier = if (estrecha) Modifier.weight(1f) else Modifier,
                     ) {
                         if (estrecha) {

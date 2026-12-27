@@ -1,5 +1,8 @@
 package es.frank.jwtablet.bible
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.background
 import es.frank.jwtablet.ui.asentarEn
 import androidx.compose.animation.scaleIn
 import kotlinx.coroutines.launch
@@ -611,9 +614,10 @@ private fun ChapterText(
     val scheme = MaterialTheme.colorScheme
     val margenArriba = with(LocalDensity.current) { (BARRA_LECTURA + 20.dp).toPx() }
     val tramoAsentar = with(LocalDensity.current) { 160.dp.toPx() }
+    // Todos los números de versículo del mismo color: la nota ya se anuncia por su marca.
     val colors = ReaderColors(
         number = scheme.onSurfaceVariant,
-        numberWithNotes = scheme.primary,
+        numberWithNotes = scheme.onSurfaceVariant,
         accent = scheme.primary,
     )
     val withNotes = remember(chapter) {
@@ -1191,28 +1195,44 @@ private fun Picker(
                 },
                 label = "libros-capitulos",
             ) { libro ->
-                if (libro == null) LazyVerticalGrid(
-                columns = GridCells.Adaptive(128.dp),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = CABECERA, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val tile: @Composable (NumberedBook) -> Unit = { b ->
-                    Tile(
-                        // El espacio duro evita que «1 Samuel» se parta entre el 1 y el nombre.
-                        label = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
-                            .ifBlank { b.number.toString() },
-                        current = b.number == ui.book,
-                        onClick = {
-                            if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
-                        },
-                    )
+                if (libro == null) {
+                    val configuracion = LocalConfiguration.current
+                    if (configuracion.screenWidthDp > configuracion.screenHeightDp) {
+                        LibrosDeUnVistazo(ui.books, ui.book, onPick, onPickedBook)
+                    } else LazyVerticalGrid(
+                        columns = GridCells.Adaptive(128.dp),
+                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = CABECERA, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val tile: @Composable (NumberedBook) -> Unit = { b ->
+                            Tile(
+                                // El espacio duro evita que «1 Samuel» se parta entre el 1 y el nombre.
+                                label = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
+                                    .ifBlank { b.number.toString() },
+                                current = b.number == ui.book,
+                                onClick = {
+                                    if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
+                                },
+                                tinte = tinteDeLibro(b.number),
+                            )
+                        }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Column {
+                                SectionLabel(T.hebreas)
+                                LeyendaGrupos(GRUPOS_HEBREAS, Modifier.padding(bottom = 6.dp))
+                            }
+                        }
+                        items(ui.books.filter { it.number <= 39 }, key = { it.number }) { tile(it) }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Column {
+                                SectionLabel(T.griegas)
+                                LeyendaGrupos(GRUPOS_GRIEGAS, Modifier.padding(bottom = 6.dp))
+                            }
+                        }
+                        items(ui.books.filter { it.number >= 40 }, key = { it.number }) { tile(it) }
+                    }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel(T.hebreas) }
-                items(ui.books.filter { it.number <= 39 }, key = { it.number }) { tile(it) }
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel(T.griegas) }
-                items(ui.books.filter { it.number >= 40 }, key = { it.number }) { tile(it) }
-            }
 
                 else CapitulosDelLibro(
                     ui = ui,
@@ -1939,8 +1959,10 @@ private fun LazyListScope.informacionDelLibro(
 private fun TarjetaFicha(filas: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val medidor = rememberTextMeasurer()
-    val estiloRotulo = MaterialTheme.typography.labelMedium.copy(
-        letterSpacing = 1.8.sp,
+    val estiloRotulo = MaterialTheme.typography.labelLarge.copy(
+        fontSize = 13.5.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 2.2.sp,
         color = scheme.primary,
     )
     val rotuloTexto = T.ficha.uppercase()
@@ -2092,6 +2114,112 @@ private fun datoConCitas(texto: String, color: Color, onCita: (Int, Int) -> Unit
         }
     }
 
+/** Celda de un libro, con su nombre completo, para la rejilla de un solo vistazo. */
+@Composable
+private fun CeldaLibro(nombre: String, current: Boolean, tinte: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (current) scheme.primary else lerp(scheme.surfaceContainerHighest, scheme.primary, tinte),
+        contentColor = if (current) scheme.onPrimary else scheme.onSurface,
+        modifier = modifier,
+    ) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text = nombre,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, lineHeight = 14.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Qué significa cada tono: los grupos clásicos de libros, con su color al lado. */
+@Composable
+private fun LeyendaGrupos(grupos: List<GrupoDeLibros>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        grupos.forEach { g ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .background(lerp(scheme.surfaceContainerHighest, scheme.primary, g.tinte), RoundedCornerShape(3.dp)),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = g.nombre(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Todos los libros a la vista (horizontal): abreviaturas en rejilla fija por testamento,
+ * sin scroll, con la leyenda de cada grupo junto al rótulo de su sección.
+ */
+private const val COLUMNAS_VISTAZO = 9
+
+@Composable
+private fun LibrosDeUnVistazo(
+    libros: List<NumberedBook>,
+    actual: Int?,
+    onPick: (Int, Int, Int?) -> Unit,
+    onPickedBook: (Int?) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(top = CABECERA)
+            .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+    ) {
+        @Composable
+        fun seccion(titulo: String, grupos: List<GrupoDeLibros>, delGrupo: List<NumberedBook>, pesoFilas: Float) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(titulo)
+                Spacer(Modifier.weight(1f))
+                LeyendaGrupos(grupos)
+            }
+            Spacer(Modifier.height(6.dp))
+            Column(
+                Modifier.fillMaxWidth().weight(pesoFilas),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                delGrupo.chunked(COLUMNAS_VISTAZO).forEach { fila ->
+                    Row(
+                        Modifier.fillMaxWidth().weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        fila.forEach { b ->
+                            CeldaLibro(
+                                // El espacio duro evita que «1 Samuel» se parta tras el número.
+                                nombre = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
+                                    .ifBlank { b.number.toString() },
+                                current = b.number == actual,
+                                tinte = tinteDeLibro(b.number),
+                                onClick = {
+                                    if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
+                                },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
+                        repeat(COLUMNAS_VISTAZO - fila.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+        seccion(T.hebreas, GRUPOS_HEBREAS, libros.filter { it.number <= 39 }, 5f)
+        Spacer(Modifier.height(10.dp))
+        seccion(T.griegas, GRUPOS_GRIEGAS, libros.filter { it.number >= 40 }, 3f)
+    }
+}
+
 @Composable
 private fun SectionLabel(text: String) {
     Text(
@@ -2104,12 +2232,12 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun Tile(label: String, current: Boolean, onClick: () -> Unit) {
+private fun Tile(label: String, current: Boolean, onClick: () -> Unit, tinte: Float = 0f) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = if (current) scheme.primary else scheme.surfaceContainerHighest,
+        color = if (current) scheme.primary else lerp(scheme.surfaceContainerHighest, scheme.primary, tinte),
         contentColor = if (current) scheme.onPrimary else scheme.onSurface,
     ) {
         Box(
