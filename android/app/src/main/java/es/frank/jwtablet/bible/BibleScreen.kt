@@ -134,6 +134,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -222,6 +224,14 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
         val wide = maxWidth >= 840.dp
         // Cuántas veces se ha pedido la introducción desde la portada (despliega el panel).
         var introPedida by remember { mutableIntStateOf(0) }
+        // El panel de anotaciones entra plegado en cada libro; se abre a mano, al tocar un
+        // versículo o al pedir la introducción. Conserva el último capítulo cargado para
+        // quedarse quieto mientras llega el siguiente (nada de desaparecer y volver).
+        var panelAbierto by remember(ui.book) { mutableStateOf(false) }
+        var capituloPanel by remember { mutableStateOf(ui.data) }
+        LaunchedEffect(ui.data) { if (ui.data != null) capituloPanel = ui.data }
+        LaunchedEffect(ui.book) { if (capituloPanel != null && ui.data == null) capituloPanel = null }
+        LaunchedEffect(ui.selected) { if (wide && ui.selected != null) panelAbierto = true }
 
         val reader: @Composable (Modifier) -> Unit = { modifier ->
             Reader(
@@ -229,13 +239,19 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
                 info = info[ui.book],
                 onIrLibro = { b -> vm.open(b, 1) },
                 onIrCapitulo = { n -> vm.open(ui.book, n) },
+                onPanel = if (wide) ({ panelAbierto = !panelAbierto }) else null,
                 // En pantalla estrecha, al llegar desde una cita el versículo queda marcado pero
                 // sin abrir las notas, que lo taparían: se abren al tocarlo. En pantalla ancha,
                 // el enlace «Introducción y esquema» despliega la introducción del panel.
                 onVerse = { vs ->
-                    if (wide && vs != null && vs.endsWith("000")) introPedida++
-                    else if (!wide && ui.arrived && vs == ui.selected) vm.showNotes()
-                    else vm.select(vs)
+                    if (wide && vs != null && vs.endsWith("000")) {
+                        panelAbierto = true
+                        introPedida++
+                    } else if (!wide && ui.arrived && vs == ui.selected) {
+                        vm.showNotes()
+                    } else {
+                        vm.select(vs)
+                    }
                 },
                 onPrevious = vm::previous,
                 onNext = vm::next,
@@ -284,16 +300,28 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
                 reader(Modifier.weight(1f).fillMaxHeight())
                 // Las anotaciones de todo el capítulo viven fijas a la derecha, como los
                 // textos del día en Inicio: tocar un versículo en la lectura lleva a las suyas.
-                if (chapter != null) {
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    PanelAnotaciones(
-                        chapter = chapter,
-                        seleccionado = selected,
-                        introTick = introPedida,
-                        onOpenVerse = vm::openVerse,
-                        onIrVersiculo = vm::destacar,
-                        modifier = Modifier.width(380.dp).fillMaxHeight(),
-                    )
+                val datos = chapter ?: capituloPanel
+                AnimatedVisibility(
+                    visible = panelAbierto && datos != null,
+                    enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(200)),
+                    exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140)),
+                ) {
+                    val quieto = remember { mutableStateOf(datos) }
+                    if (datos != null) quieto.value = datos
+                    val mostrado = quieto.value
+                    if (mostrado != null) {
+                        Row {
+                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            PanelAnotaciones(
+                                chapter = mostrado,
+                                seleccionado = selected,
+                                introTick = introPedida,
+                                onOpenVerse = vm::openVerse,
+                                onIrVersiculo = vm::destacar,
+                                modifier = Modifier.width(380.dp).fillMaxHeight(),
+                            )
+                        }
+                    }
                 }
             }
         } else {
@@ -325,6 +353,7 @@ private fun Reader(
     info: BookInfo?,
     onIrLibro: (Int) -> Unit,
     onIrCapitulo: (Int) -> Unit,
+    onPanel: (() -> Unit)?,
     onVerse: (String?) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -428,6 +457,10 @@ private fun Reader(
                 Spacer(Modifier.width(6.dp))
                 BotonRedondo(R.drawable.ic_siguiente, T.capSiguiente, alSiguiente)
                 Spacer(Modifier.weight(1f))
+                if (onPanel != null) {
+                    BotonRedondo(R.drawable.ic_lista, T.anotaciones, onPanel)
+                    Spacer(Modifier.width(6.dp))
+                }
                 AjustesDeLectura(ui.fontSize, onFont)
             }
             HorizontalDivider(
@@ -2486,14 +2519,20 @@ private fun PanelAnotaciones(
             estado.animateScrollToItem(0)
         }
     }
+    // Al cambiar de capítulo con el panel abierto, la lista vuelve arriba sin animación.
+    LaunchedEffect(chapter) { if (seleccionado == null) estado.scrollToItem(0) }
     // Un tick por selección: mueve la lista y enciende el pulso aunque se repita el versículo.
     var tick by remember(chapter) { mutableIntStateOf(0) }
+    var abriendo by remember { mutableStateOf(true) }
     LaunchedEffect(seleccionado, grupos) {
         val indice = grupos.indexOf(seleccionado)
         if (indice >= 0) {
             tick++
+            // Si el panel se está abriendo ahora mismo, que termine de expandirse antes.
+            if (abriendo) delay(340)
             estado.animateScrollToItem(indice + delante)
         }
+        abriendo = false
     }
     val body = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = Literata,

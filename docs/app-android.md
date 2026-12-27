@@ -49,10 +49,13 @@ actualiza este documento en el mismo cambio.
   columna con scroll, el actual en círculo azul); nada de volver a la lista
   para cambiar de sitio. Saltar desde un desplegable despide el texto con un
   fundido sin dirección (las flechas y el deslizar sí empujan hacia su lado).
-- Panel de anotaciones (pantalla ancha, `PanelAnotaciones`): fijo a la derecha,
-  con la introducción del capítulo plegada al principio (se abre a mano o con
-  «Introducción y esquema» de la portada) y debajo las anotaciones de todos los
-  versículos de golpe. Bidireccional: tocar un versículo en la lectura desliza
+- Panel de anotaciones (pantalla ancha, `PanelAnotaciones`): a la derecha,
+  plegado al entrar en cada libro; se abre con el botón de la barra (ic_lista),
+  al tocar un versículo o al pedir la introducción, con la entrada/salida del
+  panel de Inicio. Mientras carga otro capítulo conserva el último (nada de
+  desaparecer y volver, que parpadeaba). Lleva la introducción del capítulo
+  plegada al principio (se abre a mano o con «Introducción y esquema» de la
+  portada) y debajo las anotaciones de todos los versículos de golpe. Bidireccional: tocar un versículo en la lectura desliza
   el panel hasta las suyas (pulso como en Inicio); tocar una cabecera
   «Versículo N» lleva la lectura allí y la realza ~1,2 s (`destacar`). En
   pantalla estrecha, hoja inferior con las notas del versículo tocado.
