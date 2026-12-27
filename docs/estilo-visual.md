@@ -53,3 +53,9 @@ recomposiciones puntuales de transición sí. Las que existen:
 - Pulso de cita: resalte que decae 2,4 s; la seleccionada conserva alfa 0,06.
 - Velos de fundido (FICHA, panel de info): gradiente `DstIn` dibujado, activo
   solo al scrollear.
+- Estudio (`ui/Movimiento.kt`): fundido cruzado de 300 ms entre vistas y al
+  abrir una ficha, con el título viajando de la lista a la ficha en 600 ms
+  (`ViajeTitulo.kt`). Al escribir en la ficha se desenfoca y atenúa el resto;
+  antes de Android 12 solo se atenúa.
+- Barra inferior: el icono tocado crece hasta un 70 % y vuelve con un muelle.
+  No se anima si el usuario ha quitado las animaciones en Android.

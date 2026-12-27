@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.frank.jwtablet.data.Almacen
 import es.frank.jwtablet.data.Api
+import es.frank.jwtablet.estudio.AjustesAvisos
+import es.frank.jwtablet.estudio.AjustesPerfil
 import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.Historial
 import es.frank.jwtablet.ui.Literata
@@ -59,7 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Ajustes de la aplicación: idioma, descargas y servidor. */
+/** Ajustes de la aplicación: perfil, avisos, idioma, descargas y servidor. */
 @Composable
 fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
     val contexto = LocalContext.current
@@ -99,6 +101,12 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     )
                 }
             }
+
+            Etiqueta(T.perfil, Modifier.padding(top = 28.dp))
+            Tarjeta { AjustesPerfil() }
+
+            Etiqueta(T.notificaciones, Modifier.padding(top = 28.dp))
+            Tarjeta { AjustesAvisos() }
 
             Etiqueta(T.idiomaDeLaApp, Modifier.padding(top = 28.dp))
             Tarjeta {

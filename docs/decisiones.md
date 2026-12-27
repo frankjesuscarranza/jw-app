@@ -48,3 +48,20 @@ ese trabajo solas.
 Se eligió la paleta «Alba» (lino/tinta/lapislázuli/dorado) para toda la app.
 El tema oscuro anterior queda en el código, sin usar, como base de un futuro
 conmutador claro/oscuro.
+
+## El estudio personal vive solo en el dispositivo (dic 2026)
+
+Las notas de estudio son privadas. No hay cuentas ni servidor: un perfil por
+dispositivo. De jw.org solo se guardan enlaces, nunca su contenido.
+
+## La constancia cuenta semanas, no días (dic 2026)
+
+El objetivo es estudiar una vez por semana. Una semana perdida es una pausa y la
+cuenta solo vuelve a empezar tras tres seguidas, para que un tropiezo no
+desanime. Por eso los estudios se guardan por semana y no por fecha: cambiar el
+día de estudio no mueve ninguno.
+
+## Los avisos usan una sola alarma, no exacta (dic 2026)
+
+Las alarmas exactas piden un permiso especial y gastan más batería, y aquí unos
+minutos de retraso no importan. Solo se programa el próximo aviso.

@@ -1,6 +1,8 @@
 package es.frank.jwtablet
 
 import androidx.compose.animation.ExitTransition
+import es.frank.jwtablet.estudio.Avisador
+import es.frank.jwtablet.estudio.EstudioScreen
 import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.BorderStroke
@@ -25,6 +27,7 @@ import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.EnBiblia
 import es.frank.jwtablet.navegacion.EnTextoDiario
 import es.frank.jwtablet.navegacion.Historial
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import coil.Coil
@@ -35,7 +38,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,7 +45,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -59,13 +60,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -104,15 +105,35 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        if (savedInstanceState == null) atender(intent)
         setContent {
-            JwTheme { App() }
+            JwTheme { App(abrirEstudio) { abrirEstudio = false } }
         }
+    }
+
+    /** Se ha pulsado un aviso del estudio: hay que entrar en su pestaña. */
+    private var abrirEstudio by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        atender(intent)
+    }
+
+    private fun atender(intent: Intent) {
+        if (intent.getBooleanExtra(Avisador.ABRIR_ESTUDIO, false)) abrirEstudio = true
     }
 }
 
 @Composable
-private fun App() {
+private fun App(abrirEstudio: Boolean, onEstudioAbierto: () -> Unit) {
     var seccion by rememberSaveable { mutableIntStateOf(INICIO) }
+    LaunchedEffect(abrirEstudio) {
+        if (abrirEstudio) {
+            Historial.vaciar()
+            seccion = ESTUDIO
+            onEstudioAbierto()
+        }
+    }
     // La misma Biblia para toda la app: así una cita del texto diario puede abrirla.
     val biblia: BibleViewModel = viewModel()
     val inicio: InicioViewModel = viewModel()
@@ -165,6 +186,7 @@ private fun App() {
                         )
                         BIBLIA -> BibleScreen(biblia)
                         PERFIL -> PerfilScreen(inicio, onPruebas = { seccion = PRUEBAS })
+                        ESTUDIO -> EstudioScreen()
                         REUNIONES -> ReunionesScreen()
                         else -> PruebasScreen()
                     }
@@ -182,6 +204,7 @@ private fun App() {
                 )
             }
             BarraInferior(
+                secciones = SECCIONES,
                 seccion = seccion,
                 onSeccion = {
                     // Entrar en «Biblia» (o volver a pulsarla) lleva a la lista de todos los
@@ -256,54 +279,18 @@ private fun AvisoVolver(texto: String, onVolver: () -> Unit, onCerrar: () -> Uni
     }
 }
 
-/** Barra de secciones: baja y con el nombre al lado del icono, para no quitar sitio al texto. */
-@Composable
-private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(color = scheme.surfaceContainer) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                )
-                .height(48.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SECCIONES.forEach { (id, nombre, icono) ->
-                val actual = id == seccion
-                Surface(
-                    onClick = { onSeccion(id) },
-                    shape = RoundedCornerShape(50),
-                    color = if (actual) scheme.primaryContainer else Color.Transparent,
-                    contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                ) {
-                    Row(
-                        Modifier.widthIn(min = 120.dp).padding(horizontal = 18.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(nombre, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
-        }
-    }
-}
-
 private const val INICIO = 0
 private const val BIBLIA = 1
 // Pruebas no está en la barra: se llega desde Ajustes → Servidor personalizado.
 private const val PRUEBAS = 2
 private const val PERFIL = 3
 private const val REUNIONES = 4
+private const val ESTUDIO = 5
 
 private val SECCIONES get() = listOf(
-    Triple(INICIO, T.inicio, R.drawable.ic_inicio),
-    Triple(BIBLIA, T.biblia, R.drawable.ic_libro),
-    Triple(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
-    Triple(PERFIL, T.ajustes, R.drawable.ic_ajustes),
+    Seccion(INICIO, T.inicio, R.drawable.ic_inicio),
+    Seccion(BIBLIA, T.biblia, R.drawable.ic_libro),
+    Seccion(ESTUDIO, T.estudio, R.drawable.ic_estudio),
+    Seccion(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
+    Seccion(PERFIL, T.ajustes, R.drawable.ic_ajustes),
 )

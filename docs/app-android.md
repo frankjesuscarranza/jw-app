@@ -5,7 +5,11 @@ actualiza este documento en el mismo cambio.
 
 ## Navegación (`MainActivity.kt`)
 
-- Barra inferior con cuatro secciones: **Inicio · Biblia · Reuniones · Ajustes**.
+- Barra inferior (`BarraInferior.kt`) con cinco secciones: **Inicio · Biblia ·
+  Estudio · Reuniones · Ajustes**. Por debajo de 680 dp de ancho (móvil) el
+  nombre va debajo del icono, porque las cinco no caben con el nombre al lado.
+  El icono tocado crece; también se puede deslizar el dedo y soltar en otra
+  sección. La barra no usa `Surface`: recortaría el icono al crecer.
   La pantalla de **Pruebas** no está en la barra: se abre desde Ajustes → Servidor
   personalizado → «Pruebas de la API» (el botón atrás vuelve a Ajustes).
 - El cambio de sección usa `AnimatedContent` con fundido solo de la pantalla
@@ -46,11 +50,19 @@ actualiza este documento en el mismo cambio.
 - Transiciones: capítulo anterior/siguiente con fundido de salida de 90 ms y
   entrada con empuje; libros ↔ libro con deslizamiento direccional suave.
 
+## Estudio (`estudio/`)
+
+El organizador del estudio personal semanal. Tiene su propio documento:
+[estudio.md](estudio.md).
+
 ## Ajustes (`perfil/PerfilScreen.kt`)
 
 Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída del
 PackageManager). Tarjetas: Idioma de la aplicación · Idioma de la Biblia ·
 Descargas · Servidor.
+
+Antes de ellas van **Perfil** y **Notificaciones**, las dos de la pestaña
+Estudio: ver [estudio.md](estudio.md).
 
 - **Idioma de la aplicación** (es/en): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`.
@@ -94,6 +106,7 @@ Descargas · Servidor.
 ## Tests (`app/src/test/`)
 
 Unitarios de lógica pura: formatos de era, descripciones de publicaciones,
-pesos humanos, grupos y abreviaturas de libros, subcarpetas de caché. En la JVM
+pesos humanos, grupos de libros, subcarpetas de caché, y el cuaderno, el
+almacén y los avisos de Estudio. En la JVM
 de tests la app está en español (`Api` sin instancia). Correr con
 `./gradlew testDebugUnitTest`.

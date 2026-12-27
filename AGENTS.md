@@ -21,6 +21,7 @@ Toda la documentación está dividida por áreas e indexada aquí:
 | Documento | Qué cuenta |
 |---|---|
 | [docs/app-android.md](docs/app-android.md) | Cómo está hecha la app: navegación, Inicio, Biblia, Ajustes, datos y caché, tests |
+| [docs/estudio.md](docs/estudio.md) | La pestaña Estudio, su perfil y sus avisos |
 | [docs/estilo-visual.md](docs/estilo-visual.md) | La paleta Alba, tipografía, tonos de los grupos de libros, movimiento |
 | [docs/decisiones.md](docs/decisiones.md) | Las decisiones de peso y su porqué |
 | [servidor/README.md](servidor/README.md) | El servidor jw-api de casa |
