@@ -321,4 +321,29 @@ object T {
     val estudiosNoGuardados get() =
         if (en) "The latest changes couldn't be saved. Check the free space on the device."
         else "No se han podido guardar los últimos cambios. Mira si queda espacio en el dispositivo."
+
+    // Avisos del estudio
+    val notificaciones get() = if (en) "Notifications" else "Notificaciones"
+    val ajusteElegir get() = if (en) "Choose the topic" else "Elegir el tema"
+    val ajusteElegirExplica get() =
+        if (en) "The day before, only if the week has no topic yet." else "La víspera, solo si la semana aún no tiene tema."
+    val ajusteDia get() = if (en) "Study day" else "Día de estudio"
+    fun ajusteDiaExplica(dia: Int) =
+        if (en) "On ${diaSemana(dia)}, or on the day you move it to." else "El ${diaSemana(dia)}, o el día al que lo pases."
+    val ajustePendiente get() = if (en) "Unfinished study" else "Estudio pendiente"
+    val ajustePendienteExplica get() =
+        if (en) "The day after, if you haven't finished it and the week isn't over."
+        else "Al día siguiente, si no lo has terminado y aún queda semana."
+    fun aLas(hora: String) = if (en) "At $hora · Change" else "Hora: $hora · Cambiar"
+    val horaDelAviso get() = if (en) "Reminder time" else "Hora del aviso"
+    val avisosBloqueados get() =
+        if (en) "Android is blocking this app's notifications, so reminders won't appear."
+        else "Android tiene bloqueadas las notificaciones de esta app, así que los avisos no saldrán."
+    val abrirPermisos get() = if (en) "Allow notifications" else "Permitir notificaciones"
+    val canalAvisos get() = if (en) "Study reminders" else "Avisos del estudio"
+    val avisoElegirTitulo get() = if (en) "Tomorrow is your study day" else "Mañana toca estudio personal"
+    val avisoElegirTexto get() = if (en) "Choose the topic so you're ready." else "Elige el tema para llegar con todo preparado."
+    val avisoDiaTitulo get() = if (en) "Today is your study day" else "Hoy toca estudio personal"
+    val avisoPendienteTitulo get() = if (en) "You can still study this week" else "Aún estás a tiempo de estudiar esta semana"
+    val avisoSinTema get() = if (en) "You haven't chosen a topic yet." else "Todavía no has elegido el tema."
 }

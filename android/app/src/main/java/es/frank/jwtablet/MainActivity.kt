@@ -1,6 +1,7 @@
 package es.frank.jwtablet
 
 import androidx.compose.animation.ExitTransition
+import es.frank.jwtablet.estudio.Avisador
 import es.frank.jwtablet.estudio.EstudioScreen
 import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.T
@@ -26,6 +27,7 @@ import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.EnBiblia
 import es.frank.jwtablet.navegacion.EnTextoDiario
 import es.frank.jwtablet.navegacion.Historial
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import coil.Coil
@@ -60,6 +62,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,15 +104,35 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        if (savedInstanceState == null) atender(intent)
         setContent {
-            JwTheme { App() }
+            JwTheme { App(abrirEstudio) { abrirEstudio = false } }
         }
+    }
+
+    /** Se ha pulsado un aviso del estudio: hay que entrar en su pestaña. */
+    private var abrirEstudio by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        atender(intent)
+    }
+
+    private fun atender(intent: Intent) {
+        if (intent.getBooleanExtra(Avisador.ABRIR_ESTUDIO, false)) abrirEstudio = true
     }
 }
 
 @Composable
-private fun App() {
+private fun App(abrirEstudio: Boolean, onEstudioAbierto: () -> Unit) {
     var seccion by rememberSaveable { mutableIntStateOf(INICIO) }
+    LaunchedEffect(abrirEstudio) {
+        if (abrirEstudio) {
+            Historial.vaciar()
+            seccion = ESTUDIO
+            onEstudioAbierto()
+        }
+    }
     // La misma Biblia para toda la app: así una cita del texto diario puede abrirla.
     val biblia: BibleViewModel = viewModel()
     val inicio: InicioViewModel = viewModel()

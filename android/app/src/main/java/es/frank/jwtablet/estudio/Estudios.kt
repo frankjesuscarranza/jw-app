@@ -50,6 +50,8 @@ data class Cuaderno(
     val movidas: Set<String> = emptySet(),
     /** Tareas de «También esta semana» ya hechas, por semana. */
     val tareas: Map<String, Set<Int>> = emptyMap(),
+    /** Avisos que se han tocado alguna vez; los demás están apagados. */
+    val avisos: Map<TipoAviso, AjusteAviso> = emptyMap(),
 ) {
     fun deSemana(lunes: LocalDate): Estudio? = lunes.toString().let { s -> estudios.find { it.semana == s } }
 

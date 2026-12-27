@@ -8,11 +8,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
+import java.time.LocalDateTime
 
 /**
  * Los estudios, guardados en un archivo del propio dispositivo: no pasan por ningún servidor.
@@ -58,16 +61,24 @@ class AlmacenEstudios internal constructor(private val archivo: File, alcance: C
     }
 
     companion object {
+        private fun crear(app: Context): AlmacenEstudios {
+            val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val almacen = AlmacenEstudios(File(app.filesDir, "estudios.json"), alcance)
+            // Cualquier cambio (terminar, mover, poner tema…) puede cambiar el próximo aviso.
+            alcance.launch {
+                almacen.cuaderno.map { it.proximoAviso(LocalDateTime.now()) }.distinctUntilChanged()
+                    .collect { Avisador.programar(app, it) }
+            }
+            return almacen
+        }
+
         private val JSON = Json { ignoreUnknownKeys = true }
 
         @Volatile
         private var instancia: AlmacenEstudios? = null
 
         fun get(context: Context): AlmacenEstudios = instancia ?: synchronized(this) {
-            instancia ?: AlmacenEstudios(
-                File(context.applicationContext.filesDir, "estudios.json"),
-                CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            ).also { instancia = it }
+            instancia ?: crear(context.applicationContext).also { instancia = it }
         }
     }
 }
