@@ -124,11 +124,27 @@ a…» (el botón atrás también vuelve). Cada sitio se guarda una sola vez, y
 saltar justo adonde se iba a volver cuenta como volver: un ping-pong de
 referencias (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes.
 
-## Estudio y Reuniones: secciones libres
+## Reuniones (`reuniones/`)
 
-Las pestañas Estudio y Reuniones existen en la barra pero el core no las
-desarrolla: muestran `ui/PorDesarrollar.kt` («Desarrolla tu propia versión»).
-Son lienzos para los forks (ver `docs/decisiones.md`).
+Arriba, la semana de lunes a domingo («21-27 de diciembre», con flechas para
+cambiar de semana y «Esta semana» para volver). Debajo, los dos apartados de
+la semana: **Vida y Ministerio** (la lectura bíblica y el programa entero de
+la Guía de actividades: bloques, puntos con su duración y canciones) y
+**Estudio de La Atalaya** (canción, título del artículo y su texto base). En
+pantalla ancha van lado a lado; en estrecha, uno debajo del otro.
+
+Los datos salen de la Biblioteca en línea con la ruta propia
+`/api/v1/meetings` (`FuentesDirectas.reuniones` + parser puro
+`data/ReunionesWol.kt`, con tests sobre HTML real): la página semanal de wol
+da los dos documentos y los títulos de sección ya en el idioma de la app, y
+cada documento se baja como JSON. Tres peticiones por semana, con caché de
+30 días y memoria LRU de semanas vistas en el ViewModel.
+
+## Estudio: sección libre
+
+La pestaña Estudio existe en la barra pero el core no la desarrolla: muestra
+`ui/PorDesarrollar.kt` («Desarrolla tu propia versión»). Es un lienzo para
+los forks (ver `docs/decisiones.md`).
 
 ## Ajustes (`perfil/PerfilScreen.kt`)
 

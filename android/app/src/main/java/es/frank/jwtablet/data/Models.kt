@@ -234,3 +234,35 @@ data class BookInfo(
     val facts: List<String> = emptyList(),
     val infoUrl: String? = null,
 )
+
+/** Una entrada del programa de Vida y Ministerio: bloque, punto o canción. */
+@Serializable
+data class MeetingPart(
+    /** «seccion» (TESOROS DE LA BIBLIA…), «punto» o «cancion». */
+    val type: String,
+    val text: String,
+    /** La duración tal como viene («10 mins.»), vacía si no hay. */
+    val detail: String = "",
+)
+
+/** La ficha del estudio de La Atalaya de la semana. */
+@Serializable
+data class WatchtowerStudy(
+    val title: String,
+    val theme: String = "",
+    val song: String = "",
+)
+
+/** La semana de reuniones (ruta propia /api/v1/meetings). */
+@Serializable
+data class MeetingsWeek(
+    /** «21-27 de diciembre», en el idioma de la app. */
+    val week: String,
+    /** La lectura bíblica de la semana («EZEQUIEL 7, 8»). */
+    val reading: String = "",
+    /** Título de cada sección, como los da la Biblioteca en línea. */
+    val vmTitle: String,
+    val wtTitle: String,
+    val vm: List<MeetingPart> = emptyList(),
+    val wt: WatchtowerStudy? = null,
+)

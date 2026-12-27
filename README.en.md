@@ -38,7 +38,7 @@ What the tablet app already does (boxes get ticked as things land):
 - [x] Settings: languages, optional server, storage
 - [x] In three languages: Spanish, English and Catalan (interface and content)
 - [ ] Study — open section: “Build your own version”
-- [ ] Meetings — open section: “Build your own version”
+- [x] Meetings: the week with its Life and Ministry program and the Watchtower Study
 
 ## What is in the repository
 

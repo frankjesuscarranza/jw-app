@@ -2,6 +2,7 @@ package es.frank.jwtablet
 
 import androidx.compose.animation.ExitTransition
 import es.frank.jwtablet.biblioteca.BibliotecaScreen
+import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.BorderStroke
@@ -174,7 +175,7 @@ private fun App() {
                         BIBLIOTECA -> BibliotecaScreen()
                         // Secciones libres: cada fork desarrolla aquí su versión.
                         ESTUDIO -> PorDesarrollar(T.estudio, R.drawable.ic_estudio)
-                        REUNIONES -> PorDesarrollar(T.reuniones, R.drawable.ic_reuniones)
+                        REUNIONES -> ReunionesScreen(viewModel())
                         else -> PruebasScreen()
                     }
                 }

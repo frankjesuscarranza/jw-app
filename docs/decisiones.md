@@ -78,7 +78,17 @@ clásicas del proyecto siguen vivas en el fork personal de Frank
 legibilidad (gradientes ligados al scroll) no se consideran animación y se
 quedan en el core.
 
-## Estudio y Reuniones son secciones libres: el core no las desarrolla (dic 2026)
+## Reuniones entra en el core con el programa semanal de wol (dic 2026)
+
+Reuniones deja de ser sección libre (revisa la decisión de abajo): la pestaña
+enseña la semana de lunes a domingo con sus dos apartados, Vida y Ministerio
+y el estudio de La Atalaya. El contenido sale de la Biblioteca en línea
+(wol.jw.org), el mismo camino que ya usa el texto diario catalán, así que no
+añade dependencias nuevas: la página semanal da los dos documentos con los
+títulos en el idioma de la app, y cada uno se baja como JSON y se parsea con
+regex constantes y tests sobre HTML real. Estudio sigue siendo lienzo libre.
+
+## Estudio y Reuniones son secciones libres: el core no las desarrolla (dic 2026, revisada)
 
 El core trae las cinco pestañas, pero Estudio y Reuniones muestran solo
 «Desarrolla tu propia versión» (`ui/PorDesarrollar.kt`): son lienzos para que

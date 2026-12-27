@@ -28,6 +28,14 @@ object T {
     val inicio get() = t("Inicio", "Home", "Inici")
     val biblia get() = t("Biblia", "Bible", "Bíblia")
     val reuniones get() = t("Reuniones", "Meetings", "Reunions")
+    val estaSemana get() = t("Esta semana", "This week", "Aquesta setmana")
+    val semanaAnterior get() = t("Semana anterior", "Previous week", "Setmana anterior")
+    val semanaSiguiente get() = t("Semana siguiente", "Next week", "Setmana següent")
+    val semanaNoDisponible get() = t(
+        "El programa de esa semana todavía no está disponible.",
+        "That week's program isn't available yet.",
+        "El programa d'aquesta setmana encara no està disponible.",
+    )
     val biblioteca get() = t("Biblioteca", "Library", "Biblioteca")
     val catLibros get() = t("Libros", "Books", "Llibres")
     val catRevistas get() = t("Revistas", "Magazines", "Revistes")

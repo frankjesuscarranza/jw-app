@@ -80,6 +80,9 @@ object FuentesDirectas {
         Regex("^/api/v1/pub-media/watchtower\\?langwritten=(\\w+)$") to { _, m ->
             atalaya(m.groupValues[1])
         },
+        Regex("^/api/v1/meetings\\?langwritten=(\\w+)&year=(\\d{4})&week=(\\d{1,2})$") to { _, m ->
+            reuniones(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        },
         Regex("^/api/v1/daily-text\\?langwritten=(\\w+)&date=(\\d{4})-(\\d{2})-(\\d{2})$") to { api, m ->
             textoDelDia(api, m.groupValues[1], "${m.groupValues[2]}-${m.groupValues[3]}-${m.groupValues[4]}")
         },
@@ -440,6 +443,41 @@ object FuentesDirectas {
      * Mismo camino que la ruta propia del servidor: el texto del día en WOL enlaza las
      * citas de publicaciones (/wol/pc/…), y la última es la fuente.
      */
+    /**
+     * La semana de reuniones pedida a la Biblioteca en línea: la página semanal da los
+     * dos documentos (Guía de actividades y artículo de La Atalaya) y los títulos de
+     * sección en el idioma de la app; cada documento se baja como JSON y se parsea con
+     * [ReunionesWol]. La caché de la ruta evita repetir las tres peticiones.
+     */
+    private fun reuniones(codigo: String, anio: Int, semana: Int): String {
+        val (host, locale, biblioteca) = wolPartes(codigo)
+        val pagina = bajar("$host/$locale/wol/meetings/$biblioteca/$anio/$semana")
+        val (idMwb, idW) = ReunionesWol.docIds(pagina)
+            ?: throw IllegalStateException(T.semanaNoDisponible)
+        val (tituloVm, tituloWt) = ReunionesWol.titulosDeSecciones(pagina)
+            ?: throw IllegalStateException(T.semanaNoDisponible)
+
+        fun documento(id: String): Pair<String, String> {
+            val doc = json.parseToJsonElement(bajar("$host/wol/d/$biblioteca/$id", json = true)).jsonObject
+            val titulo = doc["title"]?.jsonPrimitive?.content ?: ""
+            val contenido = doc["content"]?.jsonPrimitive?.content
+                ?: throw IllegalStateException(T.errorN(404, "wol/d/$id"))
+            return titulo to contenido
+        }
+
+        val (tituloSemana, mwb) = documento(idMwb)
+        val (tituloArticulo, w) = documento(idW)
+        val datos = MeetingsWeek(
+            week = Regex("<[^>]+>").replace(tituloSemana, "").trim(),
+            reading = ReunionesWol.lectura(mwb),
+            vmTitle = tituloVm,
+            wtTitle = tituloWt,
+            vm = ReunionesWol.programa(mwb),
+            wt = ReunionesWol.atalaya(w, tituloArticulo),
+        )
+        return """{"data":${json.encodeToString(MeetingsWeek.serializer(), datos)}}"""
+    }
+
     private fun wolPartes(codigo: String): Triple<String, String, String> {
         wolEnMemoria?.takeIf { it.first == codigo }?.let { return it.second }
         val portada = direccionFinal("https://wol.jw.org/wol/finder?wtlocale=$codigo")
