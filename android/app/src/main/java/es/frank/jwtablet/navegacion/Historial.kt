@@ -34,11 +34,13 @@ object Historial {
 
     fun apilar(lugar: Lugar) {
         _pila.update { pila ->
-            // Si se salta dos veces desde el mismo sitio, basta con recordarlo una vez.
-            if (pila.lastOrNull()?.aviso == lugar.aviso) pila.dropLast(1) + lugar
-            else (pila + lugar).takeLast(MAXIMO)
+            // Cada sitio una sola vez: saltar en círculo no alarga el camino de vuelta.
+            (pila.filterNot { it.aviso == lugar.aviso } + lugar).takeLast(MAXIMO)
         }
     }
+
+    /** El último sitio apilado, sin sacarlo. */
+    fun cima(): Lugar? = _pila.value.lastOrNull()
 
     fun sacar(): Lugar? {
         val ultimo = _pila.value.lastOrNull() ?: return null

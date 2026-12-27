@@ -4,6 +4,9 @@
 
 **Español** · [English](README.en.md)
 
+[![Última versión](https://img.shields.io/github/v/release/frankjesuscarranza/jw-app?label=versi%C3%B3n&color=4a6da7)](https://github.com/frankjesuscarranza/jw-app/releases)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
+
 Plataforma de aplicaciones no oficiales con el texto diario de «Examinemos las
 Escrituras todos los días» y la Biblia (Traducción del Nuevo Mundo) con notas de
 estudio, pensadas para leer cómodo y rápido. Hoy existe la app de **tablet**
@@ -13,6 +16,26 @@ estudio, pensadas para leer cómodo y rápido. Hoy existe la app de **tablet**
 > testigos de Jehová ni con Watch Tower Bible and Tract Society. El **código** de este
 > repositorio es libre (licencia MIT); el **contenido** que muestran las apps (textos,
 > imágenes, publicaciones) viene de jw.org y wol.jw.org y pertenece a sus titulares.
+
+## Estado del proyecto
+
+Esto, hoy, es una app **para tablets Android**. Las demás plataformas están sin hacer:
+
+| Plataforma | Progreso | Estado |
+|---|---|---|
+| **Tablet** (Android) | `████████░░` | En desarrollo activo: es lo que hay en *Releases* |
+| **Móvil** (Android) | `█░░░░░░░░░` | **Sin hacer.** Es el mismo APK y la interfaz se adapta a pantallas estrechas, pero nadie la ha probado ni pulido en un móvil |
+| **Escritorio** (PC) | `░░░░░░░░░░` | **Sin hacer.** Ni empezado |
+
+Lo que ya hace la app de tablet (las casillas se van marcando):
+
+- [x] Texto diario con sus citas, descargable por año
+- [x] Biblia (TNM) con notas de estudio, referencias cruzadas y favoritos
+- [x] Descarga de la Biblia entera por idioma, para leer sin conexión
+- [x] Biblioteca de publicaciones por categorías, con su PDF
+- [x] Ajustes: idiomas, servidor propio, almacenamiento
+- [ ] Estudio — sección libre: «Desarrolla tu propia versión»
+- [ ] Reuniones — sección libre: «Desarrolla tu propia versión»
 
 ## Qué hay en el repositorio
 
@@ -54,21 +77,17 @@ pantalla, así que carpetas `tablet/` y `mobile/` separadas duplicarían todo el
   compartir casi toda la interfaz y la lógica; ese será el momento de reorganizar en
   un módulo común más uno por plataforma, y no antes.
 
-## Colaborar: el core y los forks
+## Colaborar
 
 Las dos prioridades del proyecto son la **compatibilidad** (que funcione bien en
 dispositivos modestos y en cualquier pantalla) y el **rendimiento** (que vaya
 fino siempre). Cualquier cambio se mide primero contra esas dos varas.
 
-El **core** es la funcionalidad básica de la plataforma: el texto diario, la lectura
-de la Biblia con sus notas, las descargas y ajustes, el rendimiento y los arreglos de
-errores. Las mejoras del core se hacen **en una rama de este repositorio** y entran
-por *pull request*; nunca directo a `main`.
-
-Si quieres construir algo sustancial que **no** sea funcionalidad básica (una función
-grande nueva, otra estética, experimentos), hazlo en un **fork** tuyo. Mantén el fork
-al día con este repositorio y, cuando por el camino arregles o mejores algo del core,
-mándalo aquí como pull request: así todos los forks se benefician.
+Hay un solo repositorio y una sola rama de verdad: `main`, que lo lleva todo.
+Las mejoras (arreglos, rendimiento, funciones, UX) se hacen en una rama corta y
+entran por *pull request*. Las pestañas **Estudio** y **Reuniones** están libres
+a propósito: si quieres una versión muy tuya de algo, haz un fork de GitHub,
+como con cualquier proyecto, y construye ahí.
 
 Si trabajas con una IA (Claude Code u otra), las instrucciones que debe seguir están
 en [AGENTS.md](AGENTS.md). Díselo al empezar si no las lee sola.

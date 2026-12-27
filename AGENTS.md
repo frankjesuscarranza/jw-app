@@ -34,6 +34,10 @@ Reglas de la documentación, **obligatorias**:
    correspondiente en el mismo cambio**, no después.
 3. Si creas un área nueva, crea su documento (o apartado) y añade su línea al
    índice de arriba. Una decisión de peso va también a `docs/decisiones.md`.
+4. El `README.md` (y su espejo `README.en.md`) es la portada del repositorio y
+   tiene una sección **«Estado del proyecto»** con el progreso por plataforma y
+   las funcionalidades hechas. Si tu cambio completa una funcionalidad, empieza
+   una plataforma o altera ese estado, actualiza la sección en los dos idiomas.
 
 ## Compilar y probar
 

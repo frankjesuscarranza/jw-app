@@ -16,10 +16,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -137,6 +133,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -223,24 +222,37 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
+        // Cuántas veces se ha pedido la introducción desde la portada (despliega el panel).
+        var introPedida by remember { mutableIntStateOf(0) }
+        // El panel de anotaciones entra plegado en cada libro; se abre a mano, al tocar un
+        // versículo o al pedir la introducción. Conserva el último capítulo cargado para
+        // quedarse quieto mientras llega el siguiente (nada de desaparecer y volver).
+        var panelAbierto by remember(ui.book) { mutableStateOf(false) }
+        var capituloPanel by remember { mutableStateOf(ui.data) }
+        LaunchedEffect(ui.data) { if (ui.data != null) capituloPanel = ui.data }
+        LaunchedEffect(ui.book) { if (capituloPanel != null && ui.data == null) capituloPanel = null }
+        LaunchedEffect(ui.selected) { if (wide && ui.selected != null) panelAbierto = true }
 
         val reader: @Composable (Modifier) -> Unit = { modifier ->
             Reader(
                 ui = ui,
                 info = info[ui.book],
-                onBooks = {
-                    pickerBook = null
-                    pickerCerrable = true
-                    showPicker = true
-                },
-                onChapters = {
-                    pickerBook = ui.book
-                    pickerCerrable = true
-                    showPicker = true
-                },
+                onIrLibro = { b -> vm.open(b, 1) },
+                onIrCapitulo = { n -> vm.open(ui.book, n) },
+                onPanel = if (wide) ({ panelAbierto = !panelAbierto }) else null,
                 // En pantalla estrecha, al llegar desde una cita el versículo queda marcado pero
-                // sin abrir las notas, que lo taparían: se abren al tocarlo.
-                onVerse = { vs -> if (!wide && ui.arrived && vs == ui.selected) vm.showNotes() else vm.select(vs) },
+                // sin abrir las notas, que lo taparían: se abren al tocarlo. En pantalla ancha,
+                // el enlace «Introducción y esquema» despliega la introducción del panel.
+                onVerse = { vs ->
+                    if (wide && vs != null && vs.endsWith("000")) {
+                        panelAbierto = true
+                        introPedida++
+                    } else if (!wide && ui.arrived && vs == ui.selected) {
+                        vm.showNotes()
+                    } else {
+                        vm.select(vs)
+                    }
+                },
                 onPrevious = vm::previous,
                 onNext = vm::next,
                 onFont = vm::changeFont,
@@ -284,35 +296,28 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (wide) {
-            // Qué versículos del panel están desplegados: vive aquí para sobrevivir
-            // a la transición del panel cuando se marca otro versículo.
-            val desplegados = remember(chapter) { mutableStateListOf<String>() }
             Row(Modifier.fillMaxSize()) {
                 reader(Modifier.weight(1f).fillMaxHeight())
-                // El panel entra deslizándose un poco desde la derecha; al cambiar de versículo,
-                // fundido. Su ancho no se anima: la lectura se recoloca una sola vez.
-                AnimatedContent(
-                    targetState = if (chapter != null && selected != null) chapter to selected else null,
-                    transitionSpec = {
-                        val entrada = if (initialState == null) {
-                            fadeIn(tween(170)) + slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 6 }
-                        } else {
-                            fadeIn(tween(140))
-                        }
-                        (entrada togetherWith fadeOut(tween(90))).using(null)
-                    },
-                    label = "notas",
-                ) { abierto ->
-                    if (abierto != null) {
-                        Row(Modifier.fillMaxHeight()) {
+                // Las anotaciones de todo el capítulo viven fijas a la derecha, como los
+                // textos del día en Inicio: tocar un versículo en la lectura lleva a las suyas.
+                val datos = chapter ?: capituloPanel
+                AnimatedVisibility(
+                    visible = panelAbierto && datos != null,
+                    enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(200)),
+                    exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140)),
+                ) {
+                    val quieto = remember { mutableStateOf(datos) }
+                    if (datos != null) quieto.value = datos
+                    val mostrado = quieto.value
+                    if (mostrado != null) {
+                        Row {
                             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            NotesPanel(
-                                chapter = abierto.first,
-                                vs = abierto.second,
-                                marcados = ui.marcados,
-                                desplegados = desplegados,
-                                onClose = { vm.select(null) },
+                            PanelAnotaciones(
+                                chapter = mostrado,
+                                seleccionado = selected,
+                                introTick = introPedida,
                                 onOpenVerse = vm::openVerse,
+                                onIrVersiculo = vm::destacar,
                                 modifier = Modifier.width(380.dp).fillMaxHeight(),
                             )
                         }
@@ -346,8 +351,9 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
 private fun Reader(
     ui: BibleUi,
     info: BookInfo?,
-    onBooks: () -> Unit,
-    onChapters: () -> Unit,
+    onIrLibro: (Int) -> Unit,
+    onIrCapitulo: (Int) -> Unit,
+    onPanel: (() -> Unit)?,
     onVerse: (String?) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -388,6 +394,17 @@ private fun Reader(
         empuje.floatValue = 1f
         alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onNext() }
     }
+    // Los saltos desde los desplegables no tienen dirección ni despedida: como al abrir
+    // una cita, el texto nuevo entra con su único fundido (apagar antes hacía parpadear
+    // el esqueleto en medio y se veía un flash).
+    val alLibro: (Int) -> Unit = { b ->
+        empuje.floatValue = 0f
+        onIrLibro(b)
+    }
+    val alCapitulo: (Int) -> Unit = { n ->
+        empuje.floatValue = 0f
+        onIrCapitulo(n)
+    }
 
     Box(modifier) {
         Box(
@@ -426,18 +443,13 @@ private fun Reader(
                     .padding(start = 16.dp, end = 8.dp, top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Dos botones: el libro abre la lista de todos los libros; el número, sus capítulos.
-                NavChip(
-                    text = ui.currentBook?.book?.standardName ?: T.libroN(ui.book),
-                    description = T.verLibros,
-                    onClick = onBooks,
-                    modifier = Modifier.widthIn(max = 300.dp),
-                )
+                // El nombre del libro ya está en grande en la portada: aquí, el salto a otro.
+                ChipLibro(actual = ui.book, libros = ui.books, onIr = alLibro)
                 Spacer(Modifier.width(8.dp))
-                NavChip(
-                    text = T.capituloN(ui.chapter),
-                    description = T.verCapitulos,
-                    onClick = onChapters,
+                ChipCapitulo(
+                    capitulo = ui.chapter,
+                    total = ui.currentBook?.book?.chapters ?: 1,
+                    onIr = alCapitulo,
                 )
                 Spacer(Modifier.width(10.dp))
                 // Las flechas viven pegadas al capítulo, que es lo que cambian.
@@ -445,6 +457,10 @@ private fun Reader(
                 Spacer(Modifier.width(6.dp))
                 BotonRedondo(R.drawable.ic_siguiente, T.capSiguiente, alSiguiente)
                 Spacer(Modifier.weight(1f))
+                if (onPanel != null) {
+                    BotonRedondo(R.drawable.ic_lista, T.anotaciones, onPanel)
+                    Spacer(Modifier.width(6.dp))
+                }
                 AjustesDeLectura(ui.fontSize, onFont)
             }
             HorizontalDivider(
@@ -745,8 +761,8 @@ private fun ChapterText(
                     .graphicsLayer { alpha = aparicion.value },
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                OutlinedButton(onClick = onPrevious) { Text(T.anterior) }
-                OutlinedButton(onClick = onNext) { Text(T.siguiente) }
+                FilledTonalButton(onClick = onPrevious) { Text(T.anterior) }
+                FilledTonalButton(onClick = onNext) { Text(T.siguiente) }
             }
         }
     }
@@ -1082,6 +1098,121 @@ private fun ErrorBox(message: String, onRetry: () -> Unit) {
     }
 }
 
+/**
+ * El botón del capítulo: despliega los capítulos en una columna con scroll, ya colocada
+ * en el actual. En libros de un solo capítulo no hay nada que elegir y no despliega.
+ */
+@Composable
+private fun ChipCapitulo(capitulo: Int, total: Int, onIr: (Int) -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        NavChip(
+            text = T.capituloN(capitulo),
+            description = T.verCapitulos,
+            onClick = { if (total > 1) abierto = true },
+        )
+        DropdownMenu(
+            expanded = abierto,
+            onDismissRequest = { abierto = false },
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            val scheme = MaterialTheme.colorScheme
+            val lista = rememberLazyListState((capitulo - 2).coerceAtLeast(0))
+            LazyColumn(state = lista, modifier = Modifier.width(76.dp).height(312.dp)) {
+                items(total) { indice ->
+                    val n = indice + 1
+                    val actual = n == capitulo
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                abierto = false
+                                if (n != capitulo) onIr(n)
+                            }
+                            .padding(vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(if (actual) scheme.primary else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = n.toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = Literata,
+                                fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (actual) scheme.onPrimary else scheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * El botón de los libros: despliega sus nombres en una columna con scroll, ya colocada
+ * en el libro que se lee, que va resaltado. Tocar otro lo abre por su primer capítulo.
+ */
+@Composable
+private fun ChipLibro(actual: Int, libros: List<NumberedBook>, onIr: (Int) -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        NavChip(
+            text = T.libros,
+            description = T.verLibros,
+            onClick = { if (libros.isNotEmpty()) abierto = true },
+        )
+        DropdownMenu(
+            expanded = abierto,
+            onDismissRequest = { abierto = false },
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            val scheme = MaterialTheme.colorScheme
+            val indice = libros.indexOfFirst { it.number == actual }
+            val lista = rememberLazyListState((indice - 1).coerceAtLeast(0))
+            LazyColumn(state = lista, modifier = Modifier.width(248.dp).height(400.dp)) {
+                items(libros.size) { i ->
+                    val libro = libros[i]
+                    val es = libro.number == actual
+                    Column {
+                        Text(
+                            text = libro.book.standardName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = Literata,
+                            fontWeight = if (es) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (es) scheme.onPrimary else scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (es) scheme.primary else Color.Transparent)
+                                .clickable {
+                                    abierto = false
+                                    if (!es) onIr(libro.number)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                        )
+                        if (i < libros.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.75.dp,
+                                color = scheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Botón de la barra de lectura que abre el selector de libros o de capítulos. */
 @Composable
 private fun NavChip(text: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -1089,9 +1220,7 @@ private fun NavChip(text: String, description: String, onClick: () -> Unit, modi
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 2.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Row(
             Modifier.padding(start = 14.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
@@ -1521,7 +1650,6 @@ private fun CapitulosDelLibro(
     onPick: (book: Int, chapter: Int, verse: Int?) -> Unit,
     onCita: (book: Int, chapter: Int, verse: Int) -> Unit,
 ) {
-    val actual = ui.chapter.takeIf { libro.number == ui.book }
     val elegir: (Int) -> Unit = { n -> onPick(libro.number, n, null) }
     val alCitar: (Int, Int) -> Unit = { capitulo, versiculo ->
         if (capitulo in 1..libro.book.chapters) onCita(libro.number, capitulo, versiculo)
@@ -1617,7 +1745,7 @@ private fun CapitulosDelLibro(
                                 .padding(start = 24.dp, top = 8.dp, bottom = 32.dp),
                         ) {
                             SeccionTitulo(T.nCapitulos(libro.book.chapters))
-                            RejillaCapitulos(libro.book.chapters, actual, elegir)
+                            RejillaCapitulos(libro.book.chapters, elegir)
                         }
                         // El borde superior de la lista queda a la altura de «N CAPÍTULOS». Al
                         // llegar ahí el contenido se desvanece (fundido de alfa de verdad, nada de
@@ -1697,7 +1825,7 @@ private fun CapitulosDelLibro(
                         item {
                             Column {
                                 SeccionTitulo(T.nCapitulos(libro.book.chapters))
-                                RejillaCapitulos(libro.book.chapters, actual, elegir)
+                                RejillaCapitulos(libro.book.chapters, elegir)
                                 Spacer(Modifier.height(36.dp))
                             }
                         }
@@ -1762,9 +1890,7 @@ private fun BotonRedondo(icono: Int, descripcion: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 2.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.size(36.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1829,9 +1955,10 @@ private fun AjustesDeLectura(tamano: Float, onFont: (Float) -> Unit) {
     }
 }
 
-/** Números de capítulo en rejilla, tantas columnas como quepan. */
+/** Números de capítulo en rejilla, tantas columnas como quepan. Sin resaltar ninguno:
+ *  marcar el último visitado confunde (parece una selección pendiente). */
 @Composable
-private fun RejillaCapitulos(total: Int, actual: Int?, onElegir: (Int) -> Unit) {
+private fun RejillaCapitulos(total: Int, onElegir: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val hueco = 6.dp
         val columnas = ((maxWidth + hueco) / (60.dp + hueco)).toInt().coerceAtLeast(1)
@@ -1840,7 +1967,7 @@ private fun RejillaCapitulos(total: Int, actual: Int?, onElegir: (Int) -> Unit) 
                 Row(horizontalArrangement = Arrangement.spacedBy(hueco)) {
                     fila.forEach { n ->
                         Box(Modifier.weight(1f)) {
-                            Tile(label = n.toString(), current = n == actual, onClick = { onElegir(n) })
+                            Tile(label = n.toString(), current = false, onClick = { onElegir(n) })
                         }
                     }
                     repeat(columnas - fila.size) { Spacer(Modifier.weight(1f)) }
@@ -1953,72 +2080,49 @@ private fun LazyListScope.informacionDelLibro(
     }
 }
 
-/** La ficha del libro: tarjeta con el rótulo montado en el borde y los datos a dos columnas. */
+/** La ficha del libro: tarjeta con el rótulo dentro y los datos a dos columnas. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TarjetaFicha(filas: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val medidor = rememberTextMeasurer()
-    val estiloRotulo = MaterialTheme.typography.labelLarge.copy(
-        fontSize = 13.5.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 2.2.sp,
-        color = scheme.primary,
-    )
-    val rotuloTexto = T.ficha.uppercase()
-    val rotulo = remember(medidor, estiloRotulo, rotuloTexto) {
-        medidor.measure(AnnotatedString(rotuloTexto), estiloRotulo)
-    }
-    val borde = scheme.outlineVariant
-    val fondo = scheme.surfaceContainerLow
-    val altoRotulo = with(LocalDensity.current) { rotulo.size.height.toDp() }
-    FlowRow(
-        maxItemsInEachRow = 2,
-        modifier = modifier
+    val forma = RoundedCornerShape(16.dp)
+    Column(
+        modifier
             .fillMaxWidth()
-            .drawBehind {
-                val radio = 16.dp.toPx()
-                val arriba = rotulo.size.height / 2f
-                val inicioHueco = 22.dp.toPx()
-                val finHueco = inicioHueco + rotulo.size.width + 20.dp.toPx()
-                drawRoundRect(
-                    color = fondo,
-                    topLeft = Offset(0f, arriba),
-                    size = Size(size.width, size.height - arriba),
-                    cornerRadius = CornerRadius(radio, radio),
-                )
-                // El borde se dibuja con un hueco arriba, donde se monta el rótulo.
-                clipRect(inicioHueco, 0f, finHueco, rotulo.size.height.toFloat(), clipOp = ClipOp.Difference) {
-                    drawRoundRect(
-                        color = borde,
-                        topLeft = Offset(0f, arriba),
-                        size = Size(size.width - 1.dp.toPx(), size.height - arriba - 1.dp.toPx()),
-                        cornerRadius = CornerRadius(radio, radio),
-                        style = Stroke(1.dp.toPx()),
+            .clip(forma)
+            .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant, forma)
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+    ) {
+        Text(
+            text = T.ficha.uppercase(),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.2.sp,
+            ),
+            color = scheme.primary,
+        )
+        FlowRow(maxItemsInEachRow = 2, modifier = Modifier.fillMaxWidth()) {
+            filas.forEach { (etiqueta, valor) ->
+                Column(Modifier.weight(1f).padding(top = 12.dp, end = 12.dp)) {
+                    Text(
+                        text = etiqueta.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        letterSpacing = 1.2.sp,
+                    )
+                    Text(
+                        text = sinCortes(valor),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                        fontFamily = Literata,
+                        color = scheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                drawText(rotulo, topLeft = Offset(inicioHueco + 10.dp.toPx(), 0f))
             }
-            .padding(start = 24.dp, end = 24.dp, top = altoRotulo + 10.dp, bottom = 18.dp),
-    ) {
-        filas.forEach { (etiqueta, valor) ->
-            Column(Modifier.weight(1f).padding(top = 12.dp, end = 12.dp)) {
-                Text(
-                    text = etiqueta.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    letterSpacing = 1.2.sp,
-                )
-                Text(
-                    text = sinCortes(valor),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                    fontFamily = Literata,
-                    color = scheme.onSurface,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            if (filas.size % 2 == 1) Spacer(Modifier.weight(1f))
         }
-        if (filas.size % 2 == 1) Spacer(Modifier.weight(1f))
     }
 }
 
@@ -2338,7 +2442,7 @@ private fun NotesPanel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (lista.size == 1) {
-                seccionesDeNotas(chapter, lista.first(), body, onOpenVerse, scheme)
+                item { SeccionesDeNotas(chapter, lista.first(), body, onOpenVerse) }
             } else {
                 lista.forEach { v ->
                     val abiertoEste = v in desplegados
@@ -2369,7 +2473,7 @@ private fun NotesPanel(
                         }
                     }
                     if (abiertoEste) {
-                        seccionesDeNotas(chapter, v, body, onOpenVerse, scheme)
+                        item(key = "sec$v") { SeccionesDeNotas(chapter, v, body, onOpenVerse) }
                     }
                     item(key = "div$v") {
                         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
@@ -2380,15 +2484,222 @@ private fun NotesPanel(
     }
 }
 
-/** Las secciones de notas de UN versículo, como items de la lista del panel. */
+/**
+ * El panel fijo de la derecha en pantalla ancha: la introducción del capítulo plegada
+ * al principio y, debajo, las anotaciones de todos los versículos de golpe, como la
+ * columna de textos del día en Inicio. Funciona en los dos sentidos: tocar un versículo
+ * en la lectura desplaza la lista hasta las suyas, y tocar una cabecera del panel lleva
+ * la lectura a ese versículo y lo realza un instante.
+ */
+@Composable
+private fun PanelAnotaciones(
+    chapter: Chapter,
+    seleccionado: String?,
+    introTick: Int,
+    onOpenVerse: (String) -> Unit,
+    onIrVersiculo: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val grupos = remember(chapter) { versiculosAnotados(chapter) }
+    val introVs = remember(chapter) {
+        chapter.verses.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000) }
+            ?.takeIf { intro ->
+                chapter.chapterOutlines.any { !it.content.isNullOrBlank() } || tieneAnotaciones(chapter, intro)
+            }?.toString()
+    }
+    var introAbierta by remember(chapter) { mutableStateOf(false) }
+    val estado = rememberLazyListState()
+    // Los grupos de versículos van detrás de la introducción (si la hay) y del título.
+    val delante = (if (introVs != null) 1 else 0) + 1
+    // El enlace «Introducción y esquema» de la portada despliega la introducción.
+    LaunchedEffect(introTick) {
+        if (introTick > 0 && introVs != null) {
+            introAbierta = true
+            estado.animateScrollToItem(0)
+        }
+    }
+    // Al cambiar de capítulo con el panel abierto, la lista vuelve arriba sin animación.
+    LaunchedEffect(chapter) { if (seleccionado == null) estado.scrollToItem(0) }
+    // Un tick por selección: mueve la lista y enciende el pulso aunque se repita el versículo.
+    var tick by remember(chapter) { mutableIntStateOf(0) }
+    var abriendo by remember { mutableStateOf(true) }
+    LaunchedEffect(seleccionado, grupos) {
+        val indice = grupos.indexOf(seleccionado)
+        if (indice >= 0) {
+            tick++
+            // Si el panel se está abriendo ahora mismo, que termine de expandirse antes.
+            if (abriendo) delay(340)
+            estado.animateScrollToItem(indice + delante)
+        }
+        abriendo = false
+    }
+    val body = MaterialTheme.typography.bodyLarge.copy(
+        fontFamily = Literata,
+        fontSize = 17.5.sp,
+        lineHeight = 28.sp,
+        color = scheme.onSurface,
+    )
+    val titulo = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
+    LazyColumn(
+        state = estado,
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 32.dp),
+        modifier = modifier.background(scheme.surfaceContainerLow),
+    ) {
+        if (introVs != null) {
+            item(key = "intro") {
+                Column {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { introAbierta = !introAbierta }
+                            .padding(horizontal = 10.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = T.introduccion,
+                            style = titulo,
+                            fontFamily = Literata,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (introAbierta) scheme.primary else scheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_desplegar),
+                            contentDescription = null,
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.rotate(if (introAbierta) 180f else 0f),
+                        )
+                    }
+                    if (introAbierta) {
+                        Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            SeccionesDeNotas(chapter, introVs, body, onOpenVerse)
+                        }
+                    }
+                    HorizontalDivider(
+                        color = scheme.outlineVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    )
+                }
+            }
+        }
+        item(key = "titulo") {
+            Text(
+                text = T.anotaciones,
+                style = titulo,
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 6.dp),
+            )
+            if (grupos.isEmpty()) {
+                Text(
+                    T.sinNotas,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+            }
+        }
+        itemsIndexed(grupos, key = { _, v -> v }) { indice, v ->
+            GrupoDeAnotaciones(
+                chapter = chapter,
+                vs = v,
+                body = body,
+                seleccionado = v == seleccionado,
+                pulsoTick = if (v == seleccionado) tick else 0,
+                ultimo = indice == grupos.lastIndex,
+                onOpenVerse = onOpenVerse,
+                onIrVersiculo = onIrVersiculo,
+            )
+        }
+    }
+}
+
+/** Si un versículo (o la introducción, con su vsID acabado en 000) tiene anotaciones. */
+private fun tieneAnotaciones(chapter: Chapter, n: Long) =
+    chapter.commentaries.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) } ||
+        chapter.footnotes.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) } ||
+        chapter.crossReferences.any { sourceMatches(it.source, n) } ||
+        chapter.multimedia.any { sourceMatches(it.source, n) } ||
+        chapter.pubReferences.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
+
+/** Qué versículos del capítulo tienen anotaciones (la introducción va aparte). */
+private fun versiculosAnotados(chapter: Chapter): List<String> =
+    chapter.verses.filter { v ->
+        v.vsID.toLongOrNull()?.let { tieneAnotaciones(chapter, it) } == true
+    }.map { it.vsID }
+
+/** Las anotaciones de un versículo en el panel fijo: cabecera y secciones, con realce al llegar. */
+@Composable
+private fun GrupoDeAnotaciones(
+    chapter: Chapter,
+    vs: String,
+    body: TextStyle,
+    seleccionado: Boolean,
+    pulsoTick: Int,
+    ultimo: Boolean,
+    onOpenVerse: (String) -> Unit,
+    onIrVersiculo: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val realce = scheme.primary
+    val pulso = remember { Animatable(0f) }
+    LaunchedEffect(pulsoTick) {
+        if (pulsoTick > 0) {
+            pulso.snapTo(1f)
+            pulso.animateTo(0f, tween(2400, easing = LinearOutSlowInEasing))
+        }
+    }
+    // El grupo elegido conserva un realce suave; el pulso de llegada se le suma y se apaga.
+    val base = if (seleccionado) 0.06f else 0f
+    Column {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    drawRoundRect(
+                        color = realce,
+                        cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                        alpha = base + 0.10f * pulso.value,
+                    )
+                }
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+        ) {
+            // La cabecera lleva la lectura a su versículo (el panel funciona en los dos sentidos).
+            Text(
+                text = T.versiculoN(chapter.verses.firstOrNull { it.vsID == vs }?.verseNumber ?: 0),
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+                color = if (seleccionado) realce else scheme.onSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onIrVersiculo(vs) }
+                    .padding(bottom = 8.dp),
+            )
+            SeccionesDeNotas(chapter, vs, body, onOpenVerse)
+        }
+        if (!ultimo) {
+            HorizontalDivider(
+                color = scheme.outlineVariant.copy(alpha = 0.6f),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** Las secciones de notas de UN versículo: estudio, pies, referencias, multimedia, esquema. */
 @OptIn(ExperimentalLayoutApi::class)
-private fun LazyListScope.seccionesDeNotas(
+@Composable
+private fun SeccionesDeNotas(
     chapter: Chapter,
     vs: String,
     body: TextStyle,
     onOpenVerse: (String) -> Unit,
-    scheme: ColorScheme,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val n = vs.toLongOrNull() ?: 0L
     val isIntro = vs.endsWith("000")
     val notes = chapter.commentaries.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
@@ -2400,37 +2711,36 @@ private fun LazyListScope.seccionesDeNotas(
 
     val empty = notes.isEmpty() && footnotes.isEmpty() && targets.isEmpty() &&
         media.isEmpty() && pubs.isEmpty() && outlines.isEmpty()
-    if (empty) {
-        item {
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (empty) {
             Text(
                 T.sinNotas,
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )
         }
-    }
 
-    if (notes.isNotEmpty()) {
-        item { PanelLabel(T.notasEstudio) }
-        items(notes) { note ->
-            Column {
-                val label = note.label?.plainCitation().orEmpty()
-                if (label.isNotBlank()) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+        if (notes.isNotEmpty()) {
+            PanelLabel(T.notasEstudio)
+            notes.forEach { note ->
+                Column {
+                    val label = note.label?.plainCitation().orEmpty()
+                    if (label.isNotBlank()) {
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                    }
+                    HtmlText(note.content.orEmpty(), body, onOpenVerse)
                 }
-                HtmlText(note.content.orEmpty(), body, onOpenVerse)
             }
         }
-    }
 
-    if (footnotes.isNotEmpty()) {
-        item { PanelLabel(T.notasPie) }
-        items(footnotes) { f -> HtmlText(f.content.orEmpty(), body, onOpenVerse) }
-    }
+        if (footnotes.isNotEmpty()) {
+            PanelLabel(T.notasPie)
+            footnotes.forEach { f -> HtmlText(f.content.orEmpty(), body, onOpenVerse) }
+        }
 
-    if (targets.isNotEmpty()) {
-        item { PanelLabel(T.referencias) }
-        item {
+        if (targets.isNotEmpty()) {
+            PanelLabel(T.referencias)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 targets.forEach { t ->
                     SuggestionChip(
@@ -2445,28 +2755,26 @@ private fun LazyListScope.seccionesDeNotas(
                 }
             }
         }
-    }
 
-    if (media.isNotEmpty() || pubs.isNotEmpty()) {
-        item { PanelLabel(T.multimedia) }
-        items(media) { m ->
-            MediaRow(
-                thumbnail = thumbnailUrl(m.thumbnail),
-                text = m.label?.plainCitation().orEmpty(),
-                video = m.type == "video",
-            )
+        if (media.isNotEmpty() || pubs.isNotEmpty()) {
+            PanelLabel(T.multimedia)
+            media.forEach { m ->
+                MediaRow(
+                    thumbnail = thumbnailUrl(m.thumbnail),
+                    text = m.label?.plainCitation().orEmpty(),
+                    video = m.type == "video",
+                )
+            }
+            pubs.forEach { p ->
+                MediaRow(
+                    thumbnail = thumbnailUrl(p.thumbnail),
+                    text = p.content?.plainCitation().orEmpty(),
+                    video = p.type == "video",
+                )
+            }
         }
-        items(pubs) { p ->
-            MediaRow(
-                thumbnail = thumbnailUrl(p.thumbnail),
-                text = p.content?.plainCitation().orEmpty(),
-                video = p.type == "video",
-            )
-        }
-    }
 
-    if (outlines.isNotEmpty()) {
-        items(outlines) { o ->
+        outlines.forEach { o ->
             Column {
                 PanelLabel(o.title?.plainCitation()?.ifBlank { null } ?: T.esquema)
                 val entradas = remember(o) { parseEsquema(o.content.orEmpty()) }

@@ -38,11 +38,27 @@ actualiza este documento en el mismo cambio.
   horizontal, `LibrosDeUnVistazo` (9 columnas fijas, todo en pantalla sin
   scroll). Los libros se tintan por grupo clásico (`GruposLibros.kt`: Ley,
   Históricos, Poéticos, Proféticos, Evangelios, Hechos, Cartas, Revelación) y
-  cada sección lleva su leyenda. El libro actual NO se resalta: confundía.
+  cada sección lleva su leyenda. Ni el libro actual ni el último capítulo
+  visitado se resaltan: confundía. La ficha lleva su rótulo dentro del recuadro.
 - Lector (`ChapterText` + `VerseHtml.kt`): el HTML del capítulo se trocea en
   bloques una vez y se guarda en `BLOQUES_GUARDADOS` (LRU por identidad del
   capítulo): volver a la pestaña no re-parsea. Números de versículo a 0,68 em,
   todos del mismo color (`onSurfaceVariant`).
+- Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
+  píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
+  columna con scroll, el actual en círculo azul); nada de volver a la lista
+  para cambiar de sitio. Saltar desde un desplegable despide el texto con un
+  fundido sin dirección (las flechas y el deslizar sí empujan hacia su lado).
+- Panel de anotaciones (pantalla ancha, `PanelAnotaciones`): a la derecha,
+  plegado al entrar en cada libro; se abre con el botón de la barra (ic_lista),
+  al tocar un versículo o al pedir la introducción, con la entrada/salida del
+  panel de Inicio. Mientras carga otro capítulo conserva el último (nada de
+  desaparecer y volver, que parpadeaba). Lleva la introducción del capítulo
+  plegada al principio (se abre a mano o con «Introducción y esquema» de la
+  portada) y debajo las anotaciones de todos los versículos de golpe. Bidireccional: tocar un versículo en la lectura desliza
+  el panel hasta las suyas (pulso como en Inicio); tocar una cabecera
+  «Versículo N» lleva la lectura allí y la realza ~1,2 s (`destacar`). En
+  pantalla estrecha, hoja inferior con las notas del versículo tocado.
 - El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
 
@@ -63,6 +79,13 @@ PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
   FileProvider (`@xml/rutas_compartidas`). Mantenerla pulsada permite
   eliminar la descarga.
 - Mientras llega el catálogo se pintan esqueletos; sin servidor, un aviso.
+
+## Volver de las citas (`navegacion/Historial.kt`)
+
+Saltar a una cita o referencia apila el sitio de partida y enseña «Volver
+a…» (el botón atrás también vuelve). Cada sitio se guarda una sola vez, y
+saltar justo adonde se iba a volver cuenta como volver: un ping-pong de
+referencias (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes.
 
 ## Estudio y Reuniones: secciones libres
 

@@ -16,6 +16,7 @@ import es.frank.jwtablet.navegacion.EnBiblia
 import es.frank.jwtablet.navegacion.Historial
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,8 +57,8 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _ui = MutableStateFlow(
         BibleUi(
-            book = prefs.getInt("libro", 1),
-            chapter = prefs.getInt("capitulo", 1),
+            book = 1,
+            chapter = 1,
             fontSize = prefs.getFloat("letra", 20f),
             favoritos = prefs.getStringSet("favoritos", emptySet()).orEmpty().toSet(),
         )
@@ -116,8 +117,32 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
                 restaurar = null,
             )
         }
-        prefs.edit().putInt("libro", book).putInt("capitulo", chapter).apply()
         load()
+    }
+
+    private var apagarRealce: Job? = null
+
+    /** Lleva la lectura a un versículo del capítulo abierto y lo realza un instante. */
+    fun destacar(vs: String) {
+        _ui.update {
+            it.copy(
+                selected = vs,
+                marcados = emptyList(),
+                arrived = true,
+                scrollTo = vs,
+                scrollTick = it.scrollTick + 1,
+                restaurar = null,
+            )
+        }
+        apagarRealce?.cancel()
+        apagarRealce = viewModelScope.launch {
+            delay(1200)
+            _ui.update { s ->
+                if (s.selected == vs && s.arrived) {
+                    s.copy(selected = null, marcados = emptyList(), arrived = false)
+                } else s
+            }
+        }
     }
 
     /** Abre la referencia de un vsID (referencia cruzada, enlace de una nota): se puede volver. */
@@ -129,6 +154,14 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Abre una cita recordando dónde se estaba, para el aviso «Volver a…». */
     fun saltar(book: Int, chapter: Int, verse: Int?) {
+        // Saltar justo adonde se iba a volver es volver: un ping-pong de referencias
+        // (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes.
+        val cima = Historial.cima()
+        if (cima is EnBiblia && cima.libro == book && cima.capitulo == chapter) {
+            Historial.sacar()
+            volverA(cima)
+            return
+        }
         lugarActual()?.let(Historial::apilar)
         open(book, chapter, verse)
     }
@@ -148,7 +181,6 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
                 restaurar = lugar.indice to lugar.desplazamiento,
             )
         }
-        prefs.edit().putInt("libro", lugar.libro).putInt("capitulo", lugar.capitulo).apply()
         load()
     }
 
@@ -248,7 +280,8 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val _askBooks = MutableStateFlow(false)
+    // Arranca pidiendo la lista de libros: la app no recuerda el último capítulo visitado.
+    private val _askBooks = MutableStateFlow(true)
 
     /** true cuando se ha pedido ver la lista de todos los libros (volver a pulsar «Biblia»). */
     val askBooks: StateFlow<Boolean> = _askBooks.asStateFlow()
