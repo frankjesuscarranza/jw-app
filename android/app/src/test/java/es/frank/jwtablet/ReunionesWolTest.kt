@@ -69,6 +69,20 @@ class ReunionesWolTest {
         assertTrue(programa.none { it.text.contains("<") })
     }
 
+    @Test
+    fun `cada punto trae sus parrafos de desarrollo sin la duracion ni formularios`() {
+        val programa = ReunionesWol.programa(fixture("wol-mwb.html"))
+        val primero = programa.first { it.text.startsWith("1.") }
+        assertTrue(primero.body.toString(), primero.body.any { it.startsWith("Jehová siempre actúa") })
+        assertTrue(primero.body.none { it.contains("(10 mins.)") })
+        val perlas = programa.first { it.text.startsWith("2.") }
+        assertTrue(perlas.body.toString(), perlas.body.any { it.contains("perlas espirituales") })
+        assertTrue(programa.filter { it.type == "cancion" }.all { it.body.isEmpty() })
+        // La duración no se repite al principio del párrafo («(4 mins.) Eze 8:7-18…»).
+        val lectura = programa.first { it.text.startsWith("3.") }
+        assertTrue(lectura.body.toString(), lectura.body.none { it.startsWith("(") })
+    }
+
     // ── El estudio de La Atalaya ──
 
     @Test
@@ -81,5 +95,23 @@ class ReunionesWolTest {
         assertTrue(ficha.theme, ficha.theme.contains("ECL. 4:12"))
         assertFalse(ficha.theme.contains("<"))
         assertTrue(ficha.song, ficha.song.startsWith("CANCIÓN 135"))
+    }
+
+    @Test
+    fun `el articulo entero sale en orden con secciones preguntas y parrafos`() {
+        val cuerpo = ReunionesWol.articulo(fixture("wol-w.html"))
+        assertEquals("pregunta", cuerpo.first().type)
+        assertTrue(cuerpo.first().text, cuerpo.first().text.startsWith("1."))
+        assertEquals("parrafo", cuerpo[1].type)
+        assertTrue(cuerpo[1].text, cuerpo[1].text.startsWith("LOS siervos de Dios"))
+        val secciones = cuerpo.filter { it.type == "seccion" }.map { it.text }
+        assertTrue(secciones.toString(), secciones.contains("LOS BUENOS AMIGOS NOS APOYAN PARA RECHAZAR LAS TENTACIONES"))
+        // Ni el tema ni la etiqueta TEMA ni restos de HTML.
+        assertTrue(cuerpo.none { it.text == "TEMA" })
+        assertTrue(cuerpo.none { it.text.contains("ECL. 4:12”") && it.type == "parrafo" && cuerpo.indexOf(it) == 0 })
+        assertTrue(cuerpo.none { it.text.contains("<") })
+        // Sin el numerito de párrafo pegado al texto.
+        assertTrue(cuerpo.none { it.type == "parrafo" && it.text.startsWith("2 Jehová") })
+        assertTrue(cuerpo.any { it.text.startsWith("Jehová quiere que tengamos amigos") })
     }
 }

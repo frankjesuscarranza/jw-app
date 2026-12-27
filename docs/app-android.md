@@ -53,9 +53,12 @@ actualiza este documento en el mismo cambio.
   siguiente, cruzando de libro) en cuanto se asienta uno. Números de versículo
   a 0,68 em, todos del mismo color (`onSurfaceVariant`).
 - En la cabecera de «Libros de la Biblia», a la derecha, el botón de la
-  Biblia en uso (`SelectorBiblia`): despliega las disponibles (es/en/cat),
+  Biblia en uso (`SelectorBiblia`, contorno con el iconito del libro):
+  despliega las disponibles (es/en/cat) con el mismo ancho que el botón,
   marca la elegida y cada una lleva su botoncito de descargar o eliminar
-  (papelera); elegir otra cambia el idioma de la Biblia como el ajuste.
+  (papelera). Elegir otra cambia la Biblia **sin reiniciar la app**
+  (`BibleViewModel.cambiarBiblia`): la lista vieja queda en pantalla y los
+  nombres funden suavemente a los nuevos (`Crossfade`).
 - Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
   píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
   columna con scroll, el actual en círculo azul); nada de volver a la lista
@@ -127,11 +130,19 @@ referencias (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes.
 ## Reuniones (`reuniones/`)
 
 Arriba, la semana de lunes a domingo («21-27 de diciembre», con flechas para
-cambiar de semana y «Esta semana» para volver). Debajo, los dos apartados de
-la semana: **Vida y Ministerio** (la lectura bíblica y el programa entero de
-la Guía de actividades: bloques, puntos con su duración y canciones) y
-**Estudio de La Atalaya** (canción, título del artículo y su texto base). En
-pantalla ancha van lado a lado; en estrecha, uno debajo del otro.
+cambiar de semana y «Esta semana» para volver). Debajo, la portada: dos
+tarjetas, una encima de otra, **Vida y Ministerio** (lectura bíblica y
+canción) y **Estudio de La Atalaya** (título del artículo y su texto base),
+y cada una abre su propia pantalla:
+
+- **Vida y Ministerio**: el programa entero al estilo de la Guía de
+  actividades, con sus tres bloques teñidos como en jw.org (Tesoros en verde
+  azulado, Maestros en dorado, Nuestra Vida Cristiana en rojo), cada punto
+  con su duración y sus párrafos de desarrollo, y las canciones con su icono.
+- **Estudio de La Atalaya**: el artículo completo, con la canción, el tema,
+  los subtítulos, cada pregunta sobre su párrafo y el repaso final.
+
+El botón atrás (y «‹ Reuniones») vuelve a la portada.
 
 Los datos salen de la Biblioteca en línea con la ruta propia
 `/api/v1/meetings` (`FuentesDirectas.reuniones` + parser puro

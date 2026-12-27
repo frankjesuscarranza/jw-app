@@ -243,6 +243,8 @@ data class MeetingPart(
     val text: String,
     /** La duración tal como viene («10 mins.»), vacía si no hay. */
     val detail: String = "",
+    /** Los párrafos de desarrollo del punto, si los hay. */
+    val body: List<String> = emptyList(),
 )
 
 /** La ficha del estudio de La Atalaya de la semana. */
@@ -251,6 +253,8 @@ data class WatchtowerStudy(
     val title: String,
     val theme: String = "",
     val song: String = "",
+    /** El artículo entero: subtítulos, preguntas y párrafos, en orden. */
+    val body: List<MeetingPart> = emptyList(),
 )
 
 /** La semana de reuniones (ruta propia /api/v1/meetings). */

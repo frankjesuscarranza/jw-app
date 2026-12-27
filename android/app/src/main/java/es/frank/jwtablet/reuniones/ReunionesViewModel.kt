@@ -24,6 +24,8 @@ data class ReunionesUi(
     val semana: MeetingsWeek? = null,
     val cargando: Boolean = false,
     val error: String? = null,
+    /** Apartado abierto a pantalla completa, o null en la portada. */
+    val pantalla: String? = null,
 ) {
     val esEstaSemana: Boolean get() = lunes == lunesDeHoy
 }
@@ -36,6 +38,11 @@ internal fun lunesDe(fecha: LocalDate): LocalDate = fecha.with(DayOfWeek.MONDAY)
  * y las ya vistas quedan en memoria para que ir y volver sea inmediato.
  */
 class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
+
+    companion object {
+        const val VIDA_Y_MINISTERIO = "vym"
+        const val ATALAYA = "atalaya"
+    }
 
     private val api = Api.get(app)
     private val _ui = MutableStateFlow(ReunionesUi())
@@ -50,6 +57,9 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
     init {
         mostrar(_ui.value.lunes)
     }
+
+    fun abrir(pantalla: String) = _ui.update { it.copy(pantalla = pantalla) }
+    fun volver() = _ui.update { it.copy(pantalla = null) }
 
     fun estaSemana() = mostrar(lunesDe(LocalDate.now()))
     fun anterior() = mostrar(_ui.value.lunes.minusWeeks(1))
@@ -68,7 +78,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
             val anio = lunes.get(campos.weekBasedYear())
             val numero = lunes.get(campos.weekOfWeekBasedYear())
             val r = api.getCached(
-                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero",
+                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=2",
                 30 * Api.DIA,
             )
             val semana = if (r.ok) {

@@ -28,6 +28,10 @@ object ReunionesWol {
     private val PARRAFO = Regex("<p[^>]*>([\\s\\S]*?)</p>")
     private val CANCION = Regex("(?iu)^(canci[oó]n|song|can[çc][oó]) ?\\d+") // (?u): que la Ó mayúscula también cuente
     private val ETIQUETAS = Regex("<[^>]+>")
+    private val FIGURA = Regex("<figure[\\s\\S]*?</figure>")
+    private val NUMERO_DE_PARRAFO = Regex("<span [^>]*class=\"[^\"]*parNum[^\"]*\"[^>]*>[\\s\\S]*?</span>")
+    private val CAMPO_DE_FORMULARIO = Regex("gen-field|screenReaderText")
+    private val BLOQUE_O_PARRAFO = Regex("<(h2|p)([^>]*)>([\\s\\S]*?)</\\1>")
     private val ESPACIOS = Regex("[\\s\\u00a0]+")
 
     private fun limpiar(html: String): String =
@@ -74,16 +78,16 @@ object ReunionesWol {
                 partes += MeetingPart(tipo, texto)
             } else {
                 var (limpio, duracion) = sinDuracion(texto)
+                val hasta = if (i + 1 < elementos.size) elementos[i + 1].range.first else cuerpo.length
+                val trozo = cuerpo.substring(m.range.last + 1, hasta)
                 if (duracion.isEmpty()) {
                     // La duración suele venir justo después del título, en el bloque
                     // que sigue: «(10 mins.)». Solo vale si aparece ahí al principio.
-                    val hasta = if (i + 1 < elementos.size) elementos[i + 1].range.first else cuerpo.length
-                    val resto = limpiar(cuerpo.substring(m.range.last + 1, hasta))
-                    DURACION_SUELTA.find(resto)?.takeIf { it.range.first < 20 }?.let {
+                    DURACION_SUELTA.find(limpiar(trozo))?.takeIf { it.range.first < 20 }?.let {
                         duracion = it.groupValues[1].trim()
                     }
                 }
-                partes += MeetingPart(tipo, limpio, duracion)
+                partes += MeetingPart(tipo, limpio, duracion, parrafos(trozo, duracion))
             }
         }
         return partes
@@ -97,6 +101,43 @@ object ReunionesWol {
             .firstOrNull { CANCION.containsMatchIn(it) } ?: ""
         val tema = TEMA.find(contenidoW)?.let { limpiar(it.groupValues[1]) } ?: ""
         return WatchtowerStudy(title = limpiar(titulo), theme = tema, song = cancion)
+    }
+
+    /** Los párrafos de desarrollo de un punto, sin la duración ya extraída ni los campos de respuesta. */
+    private fun parrafos(trozo: String, duracion: String): List<String> =
+        PARRAFO.findAll(trozo)
+            .filter { !CAMPO_DE_FORMULARIO.containsMatchIn(it.groupValues[0]) }
+            .map { limpiar(it.groupValues[1]) }
+            .map { texto ->
+                // La duración ya se enseña aparte: fuera también cuando abre el párrafo.
+                DURACION_SUELTA.find(texto)?.takeIf { it.range.first == 0 }
+                    ?.let { texto.removeRange(it.range).trim() } ?: texto
+            }
+            .filter { it.isNotEmpty() && !DURACION_SUELTA.matches(it) }
+            .toList()
+
+    /**
+     * El artículo de estudio entero, en orden: subtítulos («seccion»), preguntas
+     * («pregunta») y párrafos («parrafo»). Fuera las figuras con sus pies, el
+     * encabezado (tema y canción van aparte) y las referencias de publicación.
+     */
+    fun articulo(contenidoW: String): List<MeetingPart> {
+        val cuerpo = NUMERO_DE_PARRAFO.replace(FIGURA.replace(CABECERA.replace(contenidoW, ""), ""), "")
+        val partes = mutableListOf<MeetingPart>()
+        for (m in BLOQUE_O_PARRAFO.findAll(cuerpo)) {
+            val (etiqueta, atributos, interior) = m.destructured
+            if (CAMPO_DE_FORMULARIO.containsMatchIn(m.value)) continue
+            val clase = Regex("class=\"([^\"]*)\"").find(atributos)?.groupValues?.get(1) ?: ""
+            if ("themeScrp" in clase || "pubRefs" in clase || "contextTtl" in clase) continue
+            val texto = limpiar(interior)
+            if (texto.isEmpty()) continue
+            partes += when {
+                etiqueta == "h2" -> MeetingPart("seccion", texto)
+                "qu" in clase.split(" ") -> MeetingPart("pregunta", texto)
+                else -> MeetingPart("parrafo", texto)
+            }
+        }
+        return partes
     }
 
     /** «Lectura de la Biblia (4 mins.)» → el texto sin la duración, y la duración aparte. */

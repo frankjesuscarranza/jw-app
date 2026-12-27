@@ -80,7 +80,8 @@ object FuentesDirectas {
         Regex("^/api/v1/pub-media/watchtower\\?langwritten=(\\w+)$") to { _, m ->
             atalaya(m.groupValues[1])
         },
-        Regex("^/api/v1/meetings\\?langwritten=(\\w+)&year=(\\d{4})&week=(\\d{1,2})$") to { _, m ->
+        // La v de la ruta sube cuando cambia la forma del JSON: así la caché vieja no estorba.
+        Regex("^/api/v1/meetings\\?langwritten=(\\w+)&year=(\\d{4})&week=(\\d{1,2})(?:&v=\\d+)?$") to { _, m ->
             reuniones(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3].toInt())
         },
         Regex("^/api/v1/daily-text\\?langwritten=(\\w+)&date=(\\d{4})-(\\d{2})-(\\d{2})$") to { api, m ->
@@ -473,7 +474,8 @@ object FuentesDirectas {
             vmTitle = tituloVm,
             wtTitle = tituloWt,
             vm = ReunionesWol.programa(mwb),
-            wt = ReunionesWol.atalaya(w, tituloArticulo),
+            wt = ReunionesWol.atalaya(w, tituloArticulo)
+                .copy(body = ReunionesWol.articulo(w)),
         )
         return """{"data":${json.encodeToString(MeetingsWeek.serializer(), datos)}}"""
     }
