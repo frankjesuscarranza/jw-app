@@ -1,11 +1,13 @@
 package es.frank.jwtablet.ui
 
 import es.frank.jwtablet.data.Api
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
-/**
+ /**
  * Todos los textos de la interfaz, en el idioma elegido en Perfil.
  * Cambiar de idioma recrea la pantalla entera, así que basta con leerlos al componer.
  */
@@ -16,7 +18,11 @@ object T {
     val inicio get() = if (en) "Home" else "Inicio"
     val biblia get() = if (en) "Bible" else "Biblia"
     val reuniones get() = if (en) "Meetings" else "Reuniones"
-    val pendienteDesarrollo get() = if (en) "Under development" else "Pendiente de desarrollo"
+    val desarrollaTuVersion get() = if (en) {
+        "Build your own version: this section is left open on purpose. Fork the app and shape it."
+    } else {
+        "Desarrolla tu propia versión: esta sección queda libre a propósito. Haz un fork y dale tu forma."
+    }
     val pruebasDeLaApi get() = if (en) "API tests" else "Pruebas de la API"
     val olvidar get() = if (en) "Dismiss" else "Olvidar"
     val reintentar get() = if (en) "Try again" else "Reintentar"
@@ -192,4 +198,17 @@ object T {
     fun libroNoGuardado(anio: Int) =
         if (en) "The $anio book isn't saved on the tablet. It can be downloaded from Home."
         else "El libro de $anio no está guardado en la tablet. Se descarga desde Inicio."
+
+    // Estudio
+    val estudio get() = if (en) "Study" else "Estudio"
+    val semana get() = if (en) "Week" else "Semana"
+    /** «sábado» → «sábados»; de lunes a viernes no cambia en español. */
+    /** Tareas de la semana y su duración. Se marcan por posición: añadir solo al final. */
+    val tema get() = if (en) "Topic" else "Tema"
+    val todos get() = if (en) "All" else "Todos"
+
+    // Avisos del estudio
+
+    // Perfil de quien estudia
+    val nombre get() = if (en) "Name" else "Nombre"
 }

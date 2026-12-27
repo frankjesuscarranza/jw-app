@@ -59,7 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Ajustes de la aplicación: idioma, descargas y servidor. */
+/** Ajustes de la aplicación: perfil, avisos, idioma, descargas y servidor. */
 @Composable
 fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
     val contexto = LocalContext.current

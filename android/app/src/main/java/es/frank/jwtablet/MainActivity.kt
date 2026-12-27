@@ -1,19 +1,16 @@
 package es.frank.jwtablet
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import es.frank.jwtablet.reuniones.ReunionesScreen
+import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.IconButton
@@ -25,6 +22,7 @@ import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.EnBiblia
 import es.frank.jwtablet.navegacion.EnTextoDiario
 import es.frank.jwtablet.navegacion.Historial
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import coil.Coil
@@ -37,6 +35,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -59,15 +58,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.frank.jwtablet.bible.BibleScreen
 import es.frank.jwtablet.bible.BibleViewModel
@@ -146,12 +145,10 @@ private fun App() {
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                     ),
             ) {
-                // Cambiar de sección es un fundido rápido.
+                // El core cambia de sección en seco: las transiciones son cosa de cada fork.
                 AnimatedContent(
                     targetState = seccion,
-                    // Solo funde la pantalla entrante: la saliente se suelta al instante
-                    // y no se compone ni pinta en paralelo durante el cambio.
-                    transitionSpec = { (fadeIn(tween(170)) togetherWith ExitTransition.None).using(null) },
+                    transitionSpec = { (EnterTransition.None togetherWith ExitTransition.None).using(null) },
                     label = "seccion",
                 ) { actual ->
                     when (actual) {
@@ -165,7 +162,9 @@ private fun App() {
                         )
                         BIBLIA -> BibleScreen(biblia)
                         PERFIL -> PerfilScreen(inicio, onPruebas = { seccion = PRUEBAS })
-                        REUNIONES -> ReunionesScreen()
+                        // Secciones libres: cada fork desarrolla aquí su versión.
+                        ESTUDIO -> PorDesarrollar(T.estudio, R.drawable.ic_estudio)
+                        REUNIONES -> PorDesarrollar(T.reuniones, R.drawable.ic_reuniones)
                         else -> PruebasScreen()
                     }
                 }
@@ -207,8 +206,8 @@ private fun AvisoVolverAnimado(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(160)) + slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 2 },
-        exit = fadeOut(tween(110)) + slideOutVertically(tween(140)) { it / 2 },
+        enter = EnterTransition.None,
+        exit = ExitTransition.None,
         modifier = modifier,
     ) {
         AvisoVolver(texto = texto, onVolver = onVolver, onCerrar = onCerrar)
@@ -256,37 +255,55 @@ private fun AvisoVolver(texto: String, onVolver: () -> Unit, onCerrar: () -> Uni
     }
 }
 
-/** Barra de secciones: baja y con el nombre al lado del icono, para no quitar sitio al texto. */
+/**
+ * Barra de secciones: baja y con el nombre al lado del icono, para no quitar sitio al texto.
+ * En pantallas estrechas (móvil) no caben así: el nombre va debajo del icono.
+ */
 @Composable
 private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surfaceContainer) {
-        Row(
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                )
-                .height(48.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
+                ),
         ) {
-            SECCIONES.forEach { (id, nombre, icono) ->
-                val actual = id == seccion
-                Surface(
-                    onClick = { onSeccion(id) },
-                    shape = RoundedCornerShape(50),
-                    color = if (actual) scheme.primaryContainer else Color.Transparent,
-                    contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                ) {
-                    Row(
-                        Modifier.widthIn(min = 120.dp).padding(horizontal = 18.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+            val estrecha = maxWidth < 680.dp
+            Row(
+                Modifier.fillMaxWidth().height(if (estrecha) 58.dp else 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (estrecha) 0.dp else 8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SECCIONES.forEach { (id, nombre, icono) ->
+                    val actual = id == seccion
+                    Surface(
+                        onClick = { onSeccion(id) },
+                        shape = RoundedCornerShape(if (estrecha) 14.dp else 50.dp),
+                        color = if (actual) scheme.primaryContainer else Color.Transparent,
+                        contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        modifier = if (estrecha) Modifier.weight(1f) else Modifier,
                     ) {
-                        Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(nombre, style = MaterialTheme.typography.labelLarge)
+                        if (estrecha) {
+                            Column(
+                                Modifier.padding(vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(22.dp))
+                                Text(nombre, style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, maxLines = 1, softWrap = false)
+                            }
+                        } else {
+                            Row(
+                                Modifier.widthIn(min = 120.dp).padding(horizontal = 18.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(nombre, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }
@@ -300,10 +317,12 @@ private const val BIBLIA = 1
 private const val PRUEBAS = 2
 private const val PERFIL = 3
 private const val REUNIONES = 4
+private const val ESTUDIO = 5
 
 private val SECCIONES get() = listOf(
     Triple(INICIO, T.inicio, R.drawable.ic_inicio),
     Triple(BIBLIA, T.biblia, R.drawable.ic_libro),
+    Triple(ESTUDIO, T.estudio, R.drawable.ic_estudio),
     Triple(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
     Triple(PERFIL, T.ajustes, R.drawable.ic_ajustes),
 )

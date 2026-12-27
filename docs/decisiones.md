@@ -48,3 +48,42 @@ ese trabajo solas.
 Se eligió la paleta «Alba» (lino/tinta/lapislázuli/dorado) para toda la app.
 El tema oscuro anterior queda en el código, sin usar, como base de un futuro
 conmutador claro/oscuro.
+
+## El estudio personal vive solo en el dispositivo (dic 2026)
+
+Las notas de estudio son privadas. No hay cuentas ni servidor: un perfil por
+dispositivo. De jw.org solo se guardan enlaces, nunca su contenido.
+
+## La constancia cuenta semanas, no días (dic 2026)
+
+El objetivo es estudiar una vez por semana. Una semana perdida es una pausa y la
+cuenta solo vuelve a empezar tras tres seguidas, para que un tropiezo no
+desanime. Por eso los estudios se guardan por semana y no por fecha: cambiar el
+día de estudio no mueve ninguno.
+
+## Los avisos usan una sola alarma, no exacta (dic 2026)
+
+Las alarmas exactas piden un permiso especial y gastan más batería, y aquí unos
+minutos de retraso no importan. Solo se programa el próximo aviso.
+
+## El core no lleva animaciones; el movimiento es de cada fork (dic 2026)
+
+El core pone la función: pantallas, datos, descargas y rendimiento. Todo
+movimiento (fundidos, empujes, pulsos, scroll suave, iconos que crecen,
+títulos que viajan, desenfoques) se quitó del core para que cada fork le dé
+su propia personalidad sin pelearse con la del repositorio. Las animaciones
+clásicas del proyecto siguen vivas en el fork personal de Frank
+(`frankjesuscarranza/jw-app`), restauradas con un revert del commit
+`refactor(ui): strip the classic motion from the core`. Los velos de
+legibilidad (gradientes ligados al scroll) no se consideran animación y se
+quedan en el core.
+
+## Estudio y Reuniones son secciones libres: el core no las desarrolla (dic 2026)
+
+El core trae las cinco pestañas, pero Estudio y Reuniones muestran solo
+«Desarrolla tu propia versión» (`ui/PorDesarrollar.kt`): son lienzos para que
+cada fork construya ahí lo suyo. La pestaña Estudio que llegó con el PR #1
+(organizador semanal, perfil, avisos) salió del core junto con sus permisos
+de notificaciones, su receiver y sus textos; quien la quiera, que la
+desarrolle en su fork. Así el core se mantiene pequeño: texto diario,
+Biblia, descargas y ajustes.

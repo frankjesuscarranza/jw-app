@@ -1,11 +1,7 @@
 package es.frank.jwtablet.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,17 +17,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Pulso suave de los esqueletos de carga. Uno por pantalla basta: todos los bloques lo leen
- * al dibujar, así que no recomponen nada mientras late.
+ * Alfa de los esqueletos de carga. El core no anima: es un valor fijo. Un fork que quiera
+ * que los esqueletos latan puede devolver aquí una animación infinita, leída al dibujar.
  */
 @Composable
-fun rememberPulso(): State<Float> =
-    rememberInfiniteTransition(label = "pulso").animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(750, easing = LinearEasing), RepeatMode.Reverse),
-        label = "pulso",
-    )
+fun rememberPulso(): State<Float> = remember { mutableStateOf(0.78f) }
 
 /** Bloque gris redondeado que ocupa el sitio de algo que aún no ha llegado. */
 @Composable

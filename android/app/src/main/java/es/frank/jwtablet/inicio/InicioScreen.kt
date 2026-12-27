@@ -1,13 +1,11 @@
 package es.frank.jwtablet.inicio
 
-import es.frank.jwtablet.ui.asentarEn
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.material3.ButtonDefaults
-import kotlinx.coroutines.delay
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.expandHorizontally
 import es.frank.jwtablet.ui.T
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.rotate
@@ -30,21 +28,6 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.BorderStroke
@@ -58,7 +41,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -74,19 +56,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -95,13 +71,9 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
-import androidx.compose.ui.text.style.BaselineShift
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -136,25 +108,12 @@ fun InicioScreen(
     val scrollPagina = rememberScrollState(vm.scroll)
     LaunchedEffect(scrollPagina) { snapshotFlow { scrollPagina.value }.collect { vm.scroll = it } }
 
-    // Al cambiar de día la página sube al principio y entra con un fundido y un empujoncito
-    // hacia el lado del cambio; al llegar el texto, con un fundido. Solo toca la fase de dibujo.
-    val aparicion = remember { Animatable(1f) }
-    var empuje by remember { mutableFloatStateOf(0f) }
+    // Al cambiar de día la página sube al principio. El core no anima la entrada.
     var fechaVista by remember { mutableStateOf(ui.fecha) }
-    LaunchedEffect(ui.fecha, texto == null) {
-        val salto = ui.fecha.compareTo(fechaVista)
-        fechaVista = ui.fecha
-        if (salto != 0) {
-            // Cambio de día: lo nuevo entra deslizándose un poco desde el lado del gesto.
+    LaunchedEffect(ui.fecha) {
+        if (ui.fecha != fechaVista) {
+            fechaVista = ui.fecha
             scrollPagina.scrollTo(0)
-            empuje = salto.coerceIn(-1, 1).toFloat()
-            aparicion.snapTo(0f)
-            aparicion.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
-        } else if (texto != null) {
-            // El texto sustituye al esqueleto del mismo día: solo un fundido, sin saltos.
-            empuje = 0f
-            aparicion.snapTo(0.35f)
-            aparicion.animateTo(1f, tween(320, easing = LinearOutSlowInEasing))
         }
     }
 
@@ -194,7 +153,6 @@ fun InicioScreen(
         // El panel de textos citados acompaña al texto en las dos orientaciones; se puede
         // recoger para leer a toda pantalla y volver a abrirse desde la cabecera.
         var panelAbierto by rememberSaveable { mutableStateOf(true) }
-        val tramoCitas = with(LocalDensity.current) { 160.dp.toPx() }
 
         // Tocar una cita del texto la resalta y desliza el panel hasta ella (abriéndolo si
         // estaba recogido); si no tenemos su texto a mano, a la Biblia.
@@ -204,12 +162,7 @@ fun InicioScreen(
                 val estabaCerrado = !panelAbierto
                 panelAbierto = true
                 citaResaltada = indice to (citaResaltada.second + 1)
-                scope.launch {
-                    // Si el panel estaba recogido, que termine de abrirse antes de deslizarlo.
-                    if (estabaCerrado) delay(320)
-                    // Un solo gesto suave hasta la cita, también cuando queda hacia arriba.
-                    estadoCitas.asentarEn(indice, 0, tramoCitas)
-                }
+                scope.launch { estadoCitas.scrollToItem(indice, 0) }
             } else {
                 onAbrirVersiculo(libro, capitulo, versiculo)
             }
@@ -231,12 +184,7 @@ fun InicioScreen(
                     onHoy = vm::irAHoy,
                     onPanel = if (panelAbierto) null else ({ panelAbierto = true }),
                 )
-                Column(
-                    Modifier.graphicsLayer {
-                        alpha = aparicion.value
-                        translationX = empuje * (1f - aparicion.value) * 24.dp.toPx()
-                    }
-                ) {
+                Column {
                     ContenidoDelDia(texto, ui.error, vm::reintentar, alTocarCita, onFuente = null)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -273,12 +221,7 @@ fun InicioScreen(
                 LazyColumn(
                     state = estadoCitas,
                     contentPadding = PaddingValues(start = 28.dp, end = 32.dp, top = 0.dp, bottom = 24.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = aparicion.value
-                            translationX = empuje * (1f - aparicion.value) * 24.dp.toPx()
-                        },
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     if (texto == null && ui.error == null) {
                         item { CitasEsqueleto() }
@@ -322,8 +265,8 @@ fun InicioScreen(
                 }
                 AnimatedVisibility(
                     visible = panelAbierto,
-                    enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(200)),
-                    exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140)),
+                    enter = EnterTransition.None,
+                    exit = ExitTransition.None,
                 ) {
                     Row {
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -338,8 +281,8 @@ fun InicioScreen(
                 }
                 AnimatedVisibility(
                     visible = panelAbierto,
-                    enter = expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(200)),
-                    exit = shrinkVertically(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(140)),
+                    enter = EnterTransition.None,
+                    exit = ExitTransition.None,
                 ) {
                     Column {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -450,14 +393,7 @@ private fun CitaDelDia(
     modifier: Modifier = Modifier,
 ) {
     val realce = MaterialTheme.colorScheme.primary
-    val pulso = remember { Animatable(0f) }
-    LaunchedEffect(pulsoTick) {
-        if (pulsoTick > 0) {
-            pulso.snapTo(1f)
-            pulso.animateTo(0f, tween(2400, easing = LinearOutSlowInEasing))
-        }
-    }
-    // La cita elegida conserva un realce suave; el pulso de llegada se le suma y se apaga.
+    // La cita elegida conserva un realce suave. El pulso de llegada era animación: fuera del core.
     val base = if (seleccionada) 0.06f else 0f
     Column(
         modifier
@@ -468,7 +404,7 @@ private fun CitaDelDia(
                 drawRoundRect(
                     color = realce,
                     cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
-                    alpha = base + 0.10f * pulso.value,
+                    alpha = base,
                 )
             }
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -537,7 +473,7 @@ private fun ExtractoCompleto(
                 modifier = Modifier.padding(start = 8.dp).rotate(if (abierto) 180f else 0f),
             )
         }
-        AnimatedVisibility(visible = abierto) {
+        AnimatedVisibility(visible = abierto, enter = EnterTransition.None, exit = ExitTransition.None) {
             Column {
                 TextoHtml(
                     html = fuente.text,

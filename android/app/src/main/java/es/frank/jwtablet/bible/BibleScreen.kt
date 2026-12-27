@@ -1,18 +1,15 @@
 package es.frank.jwtablet.bible
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
-import es.frank.jwtablet.ui.asentarEn
-import androidx.compose.animation.scaleIn
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,8 +30,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.mutableIntStateOf
 import android.content.Intent
 import android.widget.Toast
@@ -54,22 +49,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.input.pointer.pointerInput
 import es.frank.jwtablet.ui.Literata
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.ui.unit.Velocity
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.activity.compose.BackHandler
 import es.frank.jwtablet.ui.Esqueleto
 import es.frank.jwtablet.ui.ParrafoEsqueleto
@@ -77,7 +62,6 @@ import es.frank.jwtablet.ui.rememberPulso
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import kotlin.math.roundToInt
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -94,9 +78,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.IntrinsicSize
 import es.frank.jwtablet.data.BookInfo
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.graphics.Brush
@@ -147,12 +128,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -258,8 +237,7 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
         AnimatedContent(
             targetState = showPicker,
             transitionSpec = {
-                (fadeIn(tween(180)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
-                    fadeOut(tween(90))
+                EnterTransition.None togetherWith ExitTransition.None
             },
             label = "selector",
         ) { picker ->
@@ -295,11 +273,11 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
                     targetState = if (chapter != null && selected != null) chapter to selected else null,
                     transitionSpec = {
                         val entrada = if (initialState == null) {
-                            fadeIn(tween(170)) + slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 6 }
+                            EnterTransition.None
                         } else {
-                            fadeIn(tween(140))
+                            EnterTransition.None
                         }
-                        (entrada togetherWith fadeOut(tween(90))).using(null)
+                        (entrada togetherWith ExitTransition.None).using(null)
                     },
                     label = "notas",
                 ) { abierto ->
@@ -372,22 +350,11 @@ private fun Reader(
     val tapada by remember(listState, umbral) {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > umbral }
     }
-    val opacidadAnimada = animateFloatAsState(if (!conPortada || tapada) 1f else 0f, tween(150), label = "barra")
-    val opacidad = { opacidadAnimada.value }
+    val opacidad = { if (!conPortada || tapada) 1f else 0f }
 
-    // Dirección del último cambio de capítulo: lo que se lee se despide con un fundido breve
-    // y el texto nuevo entra empujado desde ese lado. Solo alfa y desplazamiento, al dibujar.
-    val empuje = remember { mutableFloatStateOf(0f) }
-    val aparicion = remember { Animatable(1f) }
-    val alcanceCambios = rememberCoroutineScope()
-    val alAnterior: () -> Unit = {
-        empuje.floatValue = -1f
-        alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onPrevious() }
-    }
-    val alSiguiente: () -> Unit = {
-        empuje.floatValue = 1f
-        alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onNext() }
-    }
+    // El core cambia de capítulo en seco: los fundidos y empujes son cosa de cada fork.
+    val alAnterior: () -> Unit = onPrevious
+    val alSiguiente: () -> Unit = onNext
 
     Box(modifier) {
         Box(
@@ -412,7 +379,7 @@ private fun Reader(
                 ui.loading || chapter != null ->
                     ChapterText(
                         ui, info, chapter.takeUnless { ui.loading }, listState, onVerse, alAnterior, alSiguiente,
-                        scrollAtendido, onScrollAtendido, onPosicion, empuje, aparicion,
+                        scrollAtendido, onScrollAtendido, onPosicion,
                     )
             }
         }
@@ -501,8 +468,8 @@ private fun BarraSeleccion(
     if (cuantos > 0) ultimos = cuantos
     AnimatedVisibility(
         visible = cuantos > 0,
-        enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { it / 2 },
-        exit = fadeOut(tween(110)) + slideOutVertically(tween(140)) { it / 2 },
+        enter = EnterTransition.None,
+        exit = ExitTransition.None,
         modifier = modifier,
     ) {
         val scheme = MaterialTheme.colorScheme
@@ -608,12 +575,9 @@ private fun ChapterText(
     scrollAtendido: () -> Int,
     onScrollAtendido: (Int) -> Unit,
     onPosicion: (Int, Int) -> Unit,
-    empuje: MutableFloatState,
-    aparicion: Animatable<Float, AnimationVector1D>,
 ) {
     val scheme = MaterialTheme.colorScheme
     val margenArriba = with(LocalDensity.current) { (BARRA_LECTURA + 20.dp).toPx() }
-    val tramoAsentar = with(LocalDensity.current) { 160.dp.toPx() }
     // Todos los números de versículo del mismo color: la nota ya se anuncia por su marca.
     val colors = ReaderColors(
         number = scheme.onSurfaceVariant,
@@ -655,28 +619,12 @@ private fun ChapterText(
         val index = if (target != null) blocks.indexOfFirst { b -> b.ranges.any { it.vs == target } } else -1
         when {
             // Un solo gesto suave hasta el destino; el tope deja el versículo bajo la barra.
-            volver != null -> {
-                empuje.floatValue = 0f
-                listState.asentarEn(volver.first, -volver.second, tramoAsentar)
-            }
-            index >= 0 -> {
-                empuje.floatValue = 0f
-                listState.asentarEn(index + 1, margenArriba.roundToInt(), tramoAsentar)
-            }
+            volver != null -> listState.scrollToItem(volver.first, -volver.second)
+            index >= 0 -> listState.scrollToItem(index + 1, margenArriba.roundToInt())
             else -> listState.scrollToItem(0)
         }
     }
 
-    // El texto entra con un fundido corto cuando llega un capítulo, y el esqueleto también,
-    // para que nada aparezca de golpe. Solo cambia el alfa en la fase de dibujo.
-    LaunchedEffect(chapter) {
-        if (chapter == null) {
-            aparicion.animateTo(1f, tween(200, easing = LinearOutSlowInEasing))
-        } else {
-            aparicion.snapTo(0f)
-            aparicion.animateTo(1f, tween(260, easing = LinearOutSlowInEasing))
-        }
-    }
     // Dónde está la lectura, para volver a ella. Solo apunta números: no recompone nada.
     LaunchedEffect(listState, chapter) {
         if (chapter == null) return@LaunchedEffect
@@ -727,22 +675,14 @@ private fun ChapterText(
             return@LazyColumn
         }
         items(blocks.size) { i ->
-            Box(
-                Modifier.graphicsLayer {
-                    alpha = aparicion.value
-                    translationX = empuje.floatValue * (1f - aparicion.value) * 22.dp.toPx()
-                },
-            ) {
-                BlockText(blocks[i], ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerse)
-            }
+            BlockText(blocks[i], ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerse)
         }
         item(key = "pie") {
             Row(
                 Modifier
                     .widthIn(max = ANCHO_LECTURA)
                     .fillMaxWidth()
-                    .padding(top = 40.dp)
-                    .graphicsLayer { alpha = aparicion.value },
+                    .padding(top = 40.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 OutlinedButton(onClick = onPrevious) { Text(T.anterior) }
@@ -784,13 +724,6 @@ private fun BlockText(
     val resaltar = remember(block, selected, marcados) {
         val activos = (marcados + listOfNotNull(selected)).toSet()
         block.ranges.filter { it.vs in activos }
-    }
-    val aparicionSel = remember { Animatable(1f) }
-    LaunchedEffect(selected) {
-        if (selected != null && resaltar.any { it.vs == selected }) {
-            aparicionSel.snapTo(0f)
-            aparicionSel.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
-        }
     }
 
     // Medidas antiguas: subrayadas; al tocarlas, una burbuja sobre la palabra con la conversión.
@@ -894,21 +827,6 @@ private fun BlockText(
                 }
             }
         }
-        // Al desmarcar, la franja no se esfuma de golpe: se desvanece en su sitio.
-        var salientes by remember(block) { mutableStateOf(emptyList<Rect>()) }
-        val fuga = remember(block) { Animatable(0f) }
-        var previas by remember(block) { mutableStateOf(emptyList<Triple<String, List<Rect>, Boolean>>()) }
-        LaunchedEffect(franjas) {
-            val ahora = franjas.map { it.first }.toSet()
-            val fuera = previas.filter { it.first !in ahora }.flatMap { it.second }
-            previas = franjas
-            if (fuera.isNotEmpty()) {
-                salientes = fuera
-                fuga.snapTo(1f)
-                fuga.animateTo(0f, tween(240, easing = LinearOutSlowInEasing))
-                salientes = emptyList()
-            }
-        }
         BasicText(
             text = shown,
             style = style,
@@ -956,16 +874,9 @@ private fun BlockText(
                 }
                 .drawBehind {
                     val radio = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                    franjas.forEach { (_, rects, ultimo) ->
-                        val a = if (ultimo) aparicionSel.value else 1f
-                        if (a <= 0f) return@forEach
+                    franjas.forEach { (_, rects, _) ->
                         rects.forEach { r ->
-                            drawRoundRect(tinte, topLeft = r.topLeft, size = r.size, cornerRadius = radio, alpha = a)
-                        }
-                    }
-                    if (fuga.value > 0f) {
-                        salientes.forEach { r ->
-                            drawRoundRect(tinte, topLeft = r.topLeft, size = r.size, cornerRadius = radio, alpha = fuga.value)
+                            drawRoundRect(tinte, topLeft = r.topLeft, size = r.size, cornerRadius = radio)
                         }
                     }
                 },
@@ -1190,8 +1101,7 @@ private fun Picker(
                 targetState = picked,
                 transitionSpec = {
                     val alLibro = targetState != null
-                    (fadeIn(tween(200)) + slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { if (alLibro) it / 24 else -it / 24 }) togetherWith
-                        fadeOut(tween(90))
+                    EnterTransition.None togetherWith ExitTransition.None
                 },
                 label = "libros-capitulos",
             ) { libro ->
@@ -1554,17 +1464,6 @@ private fun CapitulosDelLibro(
                 return Offset(0f, antes - nuevo)
             }
 
-            // Si la portada queda a medias al soltar, se asienta sola hacia el borde más cercano.
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val actual = encogido.floatValue
-                if (actual > 0f && actual < rango) {
-                    val objetivo = if (actual > rango / 2f) rango else 0f
-                    animate(actual, objetivo, animationSpec = tween(180, easing = FastOutSlowInEasing)) { valor, _ ->
-                        encogido.floatValue = valor
-                    }
-                }
-                return Velocity.Zero
-            }
         }
     }
 
@@ -1686,9 +1585,7 @@ private fun CapitulosDelLibro(
                             ) {
                                 informacionDelLibro(libro, info, infoFallida, alCitar, pegajosos = false)
                             }
-                            Crossfade(activo, label = "tituloFlotante") { titulo ->
-                                if (titulo != null) TituloFlotante(titulo, Modifier.padding(start = 24.dp))
-                            }
+                            activo?.let { TituloFlotante(it, Modifier.padding(start = 24.dp)) }
                         }
                     }
                 } else {

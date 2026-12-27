@@ -43,13 +43,18 @@ libro se resalta por ser el actual: inducía a confusión.
 
 ## Movimiento
 
-Regla de oro (ver AGENTS.md): animación continua solo en fase de dibujo;
-recomposiciones puntuales de transición sí. Las que existen:
+**El core no lleva animaciones**: los cambios de sección, capítulo, día y vista
+van en seco, los saltos de scroll son directos y nada late ni crece. Es una
+decisión (ver `docs/decisiones.md`): el core pone la función y cada fork le da
+su propio movimiento.
 
-- Cambio de sección: fundido de la entrante (170 ms), la saliente se suelta.
-- Cambio de capítulo: fundido de salida 90 ms + entrada con empuje lateral.
-- Panel de citas: despliegue con `expandHorizontally`/`expandVertically`;
-  deslizamiento a la cita con `asentarEn` (un solo gesto, `FrenadaSuave`).
-- Pulso de cita: resalte que decae 2,4 s; la seleccionada conserva alfa 0,06.
-- Velos de fundido (FICHA, panel de info): gradiente `DstIn` dibujado, activo
-  solo al scrollear.
+Los velos de legibilidad se quedan: no son animación sino dibujo ligado al
+scroll (el fundido `DstIn` de la FICHA y el panel de información, el velo de
+la portada, el alfa del título del lector al cruzar la barra).
+
+Para un fork que añada movimiento, las reglas de oro de AGENTS.md: animación
+continua solo en fase de dibujo (`graphicsLayer`, `Animatable` leído en draw,
+`drawBehind`); recomposiciones puntuales de transición sí; estados que cambian
+con el scroll se leen en draw o con `derivedStateOf`. Las animaciones clásicas
+del proyecto viven en el fork personal de Frank, restauradas con un revert del
+commit que las quitó del core.
