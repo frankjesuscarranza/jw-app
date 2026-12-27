@@ -9,6 +9,10 @@ que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.
   - `GET /api/v1/daily-text/year?langwritten=S&year=AAAA`: todos los textos de un año.
   - `GET /api/v1/daily-text/source?langwritten=S&date=AAAA-MM-DD`: enlace al artículo de la
     Biblioteca en línea del que sale el comentario de ese día (se lo pregunta a wol.jw.org).
+  - `GET /api/v1/bible-pack/:symbol/:book`: un libro de la Biblia entero —todos sus
+    capítulos y su ficha— en una sola respuesta, para descargas masivas sin una
+    petición por capítulo. El clon ya cachea cada capítulo 30 días, así que
+    empaquetar no repite trabajo contra jw.org.
 
 Los textos salen del EPUB oficial de «Examinemos las Escrituras todos los días» de ese año.
 Las citas bíblicas llegan como enlaces `bible://libro/capítulo/versículo#n`; n es la posición

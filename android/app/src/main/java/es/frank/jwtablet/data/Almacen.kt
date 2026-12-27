@@ -34,13 +34,16 @@ object Almacen {
             (adicional(context)?.let { peso(File(it, CARPETA)) } ?: 0L)
 
     /** Lo que ocupa la Biblia guardada en la tablet (los capítulos y datos ya leídos). */
-    /** Idiomas de la Biblia con contenido descargado, cada uno con su peso. */
-    fun bibliasDescargadas(context: Context): List<Pair<String, Long>> =
+    /** Una Biblia descargada: su idioma, lo que ocupa y si está entera. */
+    data class BibliaDescargada(val simbolo: String, val peso: Long, val completa: Boolean)
+
+    /** Idiomas de la Biblia con contenido descargado. */
+    fun bibliasDescargadas(context: Context): List<BibliaDescargada> =
         File(context.cacheDir, "api2").listFiles().orEmpty()
             .filter { it.isDirectory && it.name.startsWith("biblia-") }
-            .map { it.name.removePrefix("biblia-") to peso(it) }
-            .filter { it.second > 0 }
-            .sortedBy { it.first }
+            .map { BibliaDescargada(it.name.removePrefix("biblia-"), peso(it), File(it, ".completa").isFile) }
+            .filter { it.peso > 0 }
+            .sortedBy { it.simbolo }
 
     /** Borra la Biblia guardada; lo leído se volverá a pedir al servidor. */
     /** Borra la Biblia descargada de un idioma. */

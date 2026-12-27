@@ -1,0 +1,65 @@
+# Decisiones del proyecto
+
+Por qué las cosas son como son. Añade aquí cada decisión de peso (una sección
+corta: qué se decidió y por qué) para que nadie la deshaga sin saberlo.
+
+## El repo se divide por tecnología, no por dispositivo (dic 2026)
+
+Tablet y móvil Android son la misma app: Compose se adapta al tamaño de
+pantalla. Carpetas `tablet/` y `mobile/` duplicarían todo. Cuando llegue el PC
+tendrá su carpeta, idealmente con Compose Multiplatform, y ese será el momento
+de reorganizar en módulo común + uno por plataforma.
+
+## Compatibilidad y rendimiento son las dos prioridades (dic 2026)
+
+Toda decisión técnica se mide primero contra ellas. Nada de trabajo repetido:
+los parseos caros se guardan (bloques de capítulo, HTML del texto diario) y las
+animaciones continuas van en fase de dibujo.
+
+## Commits: Conventional Commits en inglés (dic 2026)
+
+`tipo(ámbito): resumen` (`feat`, `fix`, `perf`, `refactor`, `style`, `docs`,
+`test`, `chore`); el cuerpo puede ir en español. El resto del proyecto, código
+y textos incluidos, sigue en español.
+
+## La app es una plataforma privada con colaboradores de solo lectura (dic 2026)
+
+El repo vive en la organización gratuita `jw-app-platform` para poder invitar
+lectores que abren pull requests desde forks privados pero no pueden pushear.
+La release v0.5 es la única: cada APK nuevo **reemplaza** su archivo
+(`gh release upload v0.5 … --clobber`), sin crear versiones nuevas.
+
+## La Biblia se descarga por idioma, sustituyendo lo suelto (dic 2026)
+
+La caché va en `cacheDir/api2/biblia-<idioma>` para medirla y borrarla por
+idioma desde Descargas. «Descargar la Biblia entera» borra antes la carpeta del
+idioma: la copia completa sustituye a los capítulos sueltos. La descarga pide
+libros empaquetados (ruta propia `bible-pack` del servidor) en vez de capítulo
+a capítulo: 67 peticiones en lugar de 1255, que además chocaban con el límite
+de peticiones del servidor (150 por ventana, el motivo de la primera descarga
+fallida). El servidor por
+defecto es el de casa; la URL es configurable y a medio plazo las apps harán
+ese trabajo solas.
+
+## Tema: Alba, claro, único (dic 2026)
+
+Se eligió la paleta «Alba» (lino/tinta/lapislázuli/dorado) para toda la app.
+El tema oscuro anterior queda en el código, sin usar, como base de un futuro
+conmutador claro/oscuro.
+
+## El estudio personal vive solo en el dispositivo (dic 2026)
+
+Las notas de estudio son privadas. No hay cuentas ni servidor: un perfil por
+dispositivo. De jw.org solo se guardan enlaces, nunca su contenido.
+
+## La constancia cuenta semanas, no días (dic 2026)
+
+El objetivo es estudiar una vez por semana. Una semana perdida es una pausa y la
+cuenta solo vuelve a empezar tras tres seguidas, para que un tropiezo no
+desanime. Por eso los estudios se guardan por semana y no por fecha: cambiar el
+día de estudio no mueve ninguno.
+
+## Los avisos usan una sola alarma, no exacta (dic 2026)
+
+Las alarmas exactas piden un permiso especial y gastan más batería, y aquí unos
+minutos de retraso no importan. Solo se programa el próximo aviso.

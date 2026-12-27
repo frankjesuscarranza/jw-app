@@ -1,5 +1,12 @@
 package es.frank.jwtablet.perfil
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.collectAsState
+import es.frank.jwtablet.data.DescargadorBiblia
+import androidx.compose.material3.LinearProgressIndicator
 import es.frank.jwtablet.R
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -107,25 +114,129 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
             }
 
             Etiqueta(T.idiomaBiblia, Modifier.padding(top = 28.dp))
+            // Los pesos y estados de descarga se refrescan con este contador compartido
+            // entre la tarjeta del idioma y la de Descargas.
+            var refresco by remember { mutableIntStateOf(0) }
+            val alcance = rememberCoroutineScope()
+            val progresoBiblia by DescargadorBiblia.progreso.collectAsState()
             Tarjeta {
                 Text(
                     text = T.idiomaBibliaExplica,
                     style = MaterialTheme.typography.bodyMedium,
                     color = tenue,
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
-                Api.IDIOMAS_BIBLIA.forEach { (simbolo, nombre) ->
-                    val esElDeLaApp = simbolo == api.simbolo
-                    FilaElegible(
-                        nombre = if (esElDeLaApp) nombre + T.porDefectoSufijo else nombre,
-                        elegido = api.bibliaSimbolo == simbolo,
-                    ) {
-                        api.cambiarIdiomaBiblia(if (esElDeLaApp) null else simbolo)
-                        // El contenido de la Biblia cambia de idioma: se empieza de cero.
-                        (contexto as? ComponentActivity)?.let {
-                            it.viewModelStore.clear()
-                            it.recreate()
+                val descargando = progresoBiblia?.let { it.error == null && !it.terminada } == true
+                val completa = remember(api.bibliaSimbolo, refresco, progresoBiblia?.terminada) {
+                    DescargadorBiblia.marcaCompleta(contexto, api.bibliaSimbolo).isFile
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    var abierto by remember { mutableStateOf(false) }
+                    Box {
+                        TextButton(
+                            onClick = { abierto = true },
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                        ) {
+                            val elegido = Api.IDIOMAS_BIBLIA.firstOrNull { it.first == api.bibliaSimbolo }
+                            Text(
+                                (elegido?.second ?: api.bibliaSimbolo) +
+                                    if (api.bibliaSimbolo == api.simbolo) T.porDefectoSufijo else ""
+                            )
+                            Icon(
+                                painterResource(R.drawable.ic_desplegar),
+                                contentDescription = null,
+                                modifier = Modifier.padding(start = 4.dp).size(18.dp),
+                            )
                         }
+                        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+                            Api.IDIOMAS_BIBLIA.forEach { (simbolo, nombre) ->
+                                val esElDeLaApp = simbolo == api.simbolo
+                                DropdownMenuItem(
+                                    text = { Text(if (esElDeLaApp) nombre + T.porDefectoSufijo else nombre) },
+                                    trailingIcon = if (api.bibliaSimbolo == simbolo) {
+                                        {
+                                            Icon(
+                                                painterResource(R.drawable.ic_hecho),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        abierto = false
+                                        if (api.bibliaSimbolo != simbolo) {
+                                            api.cambiarIdiomaBiblia(if (esElDeLaApp) null else simbolo)
+                                            // El contenido de la Biblia cambia de idioma: se empieza de cero.
+                                            (contexto as? ComponentActivity)?.let {
+                                                it.viewModelStore.clear()
+                                                it.recreate()
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!descargando) {
+                        if (completa) {
+                            TextButton(onClick = {
+                                DescargadorBiblia.despedir()
+                                alcance.launch {
+                                    Almacen.borrarBiblia(contexto, api.bibliaSimbolo)
+                                    refresco++
+                                }
+                            }) { Text(T.eliminar) }
+                        } else {
+                            TextButton(onClick = {
+                                DescargadorBiblia.despedir()
+                                DescargadorBiblia.descargar(contexto, api.bibliaSimbolo)
+                            }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_descargar),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(T.descargar)
+                            }
+                        }
+                    }
+                }
+                val enMarcha = progresoBiblia
+                when {
+                    enMarcha == null -> {}
+                    enMarcha.error != null -> Text(
+                        text = enMarcha.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    enMarcha.terminada -> Text(
+                        text = T.descargaTerminada,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tenue,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    else -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = T.descargandoBiblia(enMarcha.hechos, enMarcha.total),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tenue,
+                            )
+                            LinearProgressIndicator(
+                                progress = {
+                                    if (enMarcha.total == 0) 0f
+                                    else enMarcha.hechos.toFloat() / enMarcha.total
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            )
+                        }
+                        TextButton(onClick = { DescargadorBiblia.cancelar() }) { Text(T.cancelar) }
                     }
                 }
             }
@@ -133,14 +244,12 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
             Etiqueta(T.descargas, Modifier.padding(top = 28.dp))
             // Los pesos se miran fuera del hilo de interfaz y se repiten al descargar,
             // eliminar o mover algo.
-            var refresco by remember { mutableIntStateOf(0) }
-            val alcance = rememberCoroutineScope()
-            val pesos by produceState<Triple<String, List<Pair<String, Long>>, String>?>(null, ui.libroGuardado, ui.descargando, refresco) {
+            val pesos by produceState<Triple<String, List<Almacen.BibliaDescargada>, String>?>(null, ui.libroGuardado, ui.descargando, refresco, progresoBiblia?.terminada) {
                 value = withContext(Dispatchers.IO) {
                     runCatching {
                         Triple(
                             Almacen.humano(Almacen.pesoTextoDiario(contexto)),
-                            Almacen.bibliasDescargadas(contexto),
+                            Almacen.bibliasDescargadas(contexto).filter { it.completa },
                             Almacen.humano(Almacen.libre(Almacen.carpetaTextoDiario(contexto).parentFile!!)),
                         )
                     }.getOrNull()
@@ -161,12 +270,13 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-                pesos?.second.orEmpty().forEach { (simbolo, peso) ->
+                pesos?.second.orEmpty().forEach { biblia ->
                     Separador()
+                    val nombre = Api.IDIOMAS_BIBLIA.firstOrNull { it.first == biblia.simbolo }?.second ?: biblia.simbolo
                     FilaDescarga(
-                        nombre = T.bibliaEn(Api.IDIOMAS_BIBLIA.firstOrNull { it.first == simbolo }?.second ?: simbolo),
-                        peso = Almacen.humano(peso),
-                        onEliminar = { alcance.launch { Almacen.borrarBiblia(contexto, simbolo); refresco++ } },
+                        nombre = T.bibliaEn(nombre),
+                        peso = Almacen.humano(biblia.peso),
+                        onEliminar = { alcance.launch { Almacen.borrarBiblia(contexto, biblia.simbolo); refresco++ } },
                     )
                 }
                 pesos?.third?.let {
