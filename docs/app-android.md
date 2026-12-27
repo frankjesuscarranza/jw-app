@@ -136,14 +136,21 @@ canción) y **Estudio de La Atalaya** (título del artículo y su texto base),
 y cada una abre su propia pantalla:
 
 - **Vida y Ministerio**: el programa entero al estilo de la Guía de
-  actividades, con sus tres bloques teñidos como en jw.org (Tesoros en verde
-  azulado, Maestros en dorado, Nuestra Vida Cristiana en rojo) y su icono
-  propio (gema, espiga, ovejas: vectores en `res/drawable/`), cada punto
-  con su duración, sus párrafos de desarrollo y su ilustración con pie
-  (`AsyncImage` de Coil), y las canciones con su icono.
-- **Estudio de La Atalaya**: el artículo completo, con la canción, el tema,
-  los subtítulos, cada pregunta sobre su párrafo, las ilustraciones con su
-  pie en el punto del texto que las cita, y el repaso final.
+  actividades, con sus tres bloques como **secciones plegables** (cabecera
+  teñida como en jw.org —Tesoros en verde azulado, Maestros en dorado,
+  Nuestra Vida Cristiana en rojo— con su icono propio —gema, espiga, ovejas:
+  vectores en `res/drawable/`—, contador de entradas y chevron). Cada punto
+  va centrado con su duración, sus párrafos de desarrollo, su ilustración
+  con pie (`AsyncImage` de Coil, ancho contenido y centrada) y sus **citas
+  de publicación tocables** (lmd, th, rr, w, it…): chips que abren un
+  diálogo con el extracto citado (título y párrafos limpios). Una cita
+  partida en varios enlaces seguidos del mismo pasaje se fusiona en un chip;
+  sus rutas van separadas por comas y el diálogo las encadena.
+- **Estudio de La Atalaya**: título, tema y canción centrados; los
+  subtítulos son secciones plegables (granate, con contador) y dentro van
+  cada pregunta sobre su párrafo y las ilustraciones con su pie en el punto
+  del texto que las cita. Las llamadas de nota («a», «b») se quitan del
+  texto corrido.
 
 El botón atrás (y «‹ Reuniones») vuelve a la portada.
 
@@ -156,7 +163,11 @@ cada documento se baja como JSON. Tres peticiones por semana, con caché de
 configurado, la misma ruta la sirve el servidor (ver `servidor/README.md`),
 que devuelve un JSON idéntico: el parser vive portado en los dos sitios, y
 un cambio de formato exige tocar ambos y subir la `v` de la petición
-(`ReunionesViewModel`) y de la clave de caché del servidor.
+(`ReunionesViewModel`) y de la clave de caché del servidor. Los extractos de
+las citas van por la ruta propia `/api/v1/wol-extract?langwritten&path`
+(integrada en `FuentesDirectas` reutilizando `TextoDiarioWol.extracto`, y en
+el servidor en `wolExtract.ts`), con caché de 30 días: las publicaciones no
+cambian.
 
 ## Estudio: sección libre
 
