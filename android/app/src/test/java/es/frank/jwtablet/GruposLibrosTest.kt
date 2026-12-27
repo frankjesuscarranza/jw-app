@@ -2,7 +2,6 @@ package es.frank.jwtablet
 
 import es.frank.jwtablet.bible.GRUPOS_GRIEGAS
 import es.frank.jwtablet.bible.GRUPOS_HEBREAS
-import es.frank.jwtablet.bible.abreviaturaDeLibro
 import es.frank.jwtablet.bible.tinteDeLibro
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,17 +15,6 @@ class GruposLibrosTest {
         val cubiertos = grupos.flatMap { it.desde..it.hasta }
         assertEquals((1..66).toList(), cubiertos.sorted())
         assertEquals(66, cubiertos.size)
-    }
-
-    @Test
-    fun `cada libro tiene abreviatura propia`() {
-        val abreviaturas = (1..66).map { abreviaturaDeLibro(it) }
-        assertEquals(66, abreviaturas.toSet().size)
-        assertTrue(abreviaturas.none { it.isBlank() || it.length > 4 })
-        // En la JVM de tests la app está en español.
-        assertEquals("Gé", abreviaturaDeLibro(1))
-        assertEquals("Mt", abreviaturaDeLibro(40))
-        assertEquals("Rev", abreviaturaDeLibro(66))
     }
 
     @Test

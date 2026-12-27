@@ -33,7 +33,11 @@ La release v0.5 es la única: cada APK nuevo **reemplaza** su archivo
 
 La caché va en `cacheDir/api2/biblia-<idioma>` para medirla y borrarla por
 idioma desde Descargas. «Descargar la Biblia entera» borra antes la carpeta del
-idioma: la copia completa sustituye a los capítulos sueltos. El servidor por
+idioma: la copia completa sustituye a los capítulos sueltos. La descarga pide
+libros empaquetados (ruta propia `bible-pack` del servidor) en vez de capítulo
+a capítulo: 67 peticiones en lugar de 1255, que además chocaban con el límite
+de peticiones del servidor (150 por ventana, el motivo de la primera descarga
+fallida). El servidor por
 defecto es el de casa; la URL es configurable y a medio plazo las apps harán
 ese trabajo solas.
 

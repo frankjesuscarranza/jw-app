@@ -15,11 +15,9 @@ object T {
     // Barra inferior y avisos generales
     val inicio get() = if (en) "Home" else "Inicio"
     val biblia get() = if (en) "Bible" else "Biblia"
-    val pruebas get() = if (en) "Tests" else "Pruebas"
     val reuniones get() = if (en) "Meetings" else "Reuniones"
     val pendienteDesarrollo get() = if (en) "Under development" else "Pendiente de desarrollo"
     val pruebasDeLaApi get() = if (en) "API tests" else "Pruebas de la API"
-    val perfil get() = if (en) "Profile" else "Perfil"
     val olvidar get() = if (en) "Dismiss" else "Olvidar"
     val reintentar get() = if (en) "Try again" else "Reintentar"
     val cerrar get() = if (en) "Close" else "Cerrar"
@@ -34,10 +32,8 @@ object T {
     val basadoEn get() = if (en) "Based on " else "Basado en "
     val textosYFuentes get() = if (en) "Cited texts and sources" else "Textos citados y fuentes"
     val extractoDe get() = if (en) "EXCERPT FROM" else "EXTRACTO DE"
-    val extracto get() = if (en) "Excerpt" else "Extracto"
     val verArticulo get() = if (en) "See the article" else "Ver el artículo"
     val abriendo get() = if (en) "Opening…" else "Abriendo…"
-    val abrirEnBiblia get() = if (en) "Open in the Bible" else "Abrir en la Biblia"
     val noCargaDia get() = if (en) "Couldn't load this day's text" else "No se pudo cargar el texto de este día"
     fun descargando(anio: Int) =
         if (en) "Downloading “Examining the Scriptures Daily $anio”…"
@@ -108,12 +104,19 @@ object T {
     val librosBiblia get() = if (en) "Books of the Bible" else "Libros de la Biblia"
     val idiomaBiblia get() = if (en) "Bible language" else "Idioma de la Biblia"
     val idiomaBibliaExplica get() = if (en) {
-        "The Bible is read in this language. Chapters download as you open them and show up under Downloads."
+        "The Bible is read in this language. Download it whole to read it offline."
     } else {
-        "La Biblia se lee en este idioma. Los capítulos se descargan al abrirlos y aparecen en Descargas."
+        "La Biblia se lee en este idioma. Descárgala entera para leerla sin conexión."
     }
     val porDefectoSufijo get() = if (en) " · default" else " · por defecto"
     fun bibliaEn(nombre: String) = if (en) "Bible ($nombre)" else "Biblia ($nombre)"
+    val descargar get() = if (en) "Download" else "Descargar"
+    fun descargandoBiblia(hechos: Int, total: Int) =
+        if (en) "Downloading… $hechos of $total books" else "Descargando… $hechos de $total libros"
+    fun noSeDescargaron(n: Int) =
+        if (en) "$n books could not be downloaded. Try again." else "No se pudieron descargar $n libros. Prueba otra vez."
+    val descargaTerminada get() = if (en) "Whole Bible downloaded." else "Biblia entera descargada."
+    val cancelar get() = if (en) "Cancel" else "Cancelar"
     val grupoLey get() = if (en) "Law" else "Ley"
     val grupoHistoricos get() = if (en) "Historical" else "Históricos"
     val grupoPoeticos get() = if (en) "Poetic" else "Poéticos"
@@ -167,7 +170,6 @@ object T {
     // Perfil
     val idiomaDeLaApp get() = if (en) "App language" else "Idioma de la aplicación"
     val idiomaExplica get() = if (en) "The whole app is shown in this language." else "Toda la aplicación se muestra en este idioma."
-    val libroDelAnio get() = if (en) "Yearly book" else "Libro del año"
     val ajustes get() = if (en) "Settings" else "Ajustes"
     val descargas get() = if (en) "Downloads" else "Descargas"
     fun textoDiarioNombre(anio: Int) = if (en) "Daily Text $anio" else "Texto Diario $anio"
@@ -187,10 +189,6 @@ object T {
         if (en) "The jw-api server the app reads its content from."
         else "El servidor jw-api del que la aplicación saca el contenido."
     val guardar get() = if (en) "Save" else "Guardar"
-    fun libroGuardado(anio: Int) =
-        if (en) "The $anio book is saved: the daily text can be read offline."
-        else "Libro de $anio guardado: el texto diario se lee sin conexión."
-    val quitar get() = if (en) "Remove" else "Quitar"
     fun libroNoGuardado(anio: Int) =
         if (en) "The $anio book isn't saved on the tablet. It can be downloaded from Home."
         else "El libro de $anio no está guardado en la tablet. Se descarga desde Inicio."

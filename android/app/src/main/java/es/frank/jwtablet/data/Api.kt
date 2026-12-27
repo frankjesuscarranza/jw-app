@@ -123,17 +123,25 @@ class Api private constructor(context: Context) {
         }
         val r = get(url)
         if (r.ok && r.body.isNotEmpty()) {
-            runCatching {
-                archivo.parentFile?.mkdirs()
-                // Se escribe aparte y se renombra: nunca queda un archivo a medias.
-                val temporal = File(carpetaCache, archivo.name + ".tmp")
-                temporal.writeText(r.body)
-                temporal.renameTo(archivo)
-            }
+            runCatching { guardar(archivo, r.body) }
             r
         } else {
             guardado?.let { viejo -> runCatching { HttpResult(url, 200, 0, viejo.readText()) }.getOrNull() } ?: r
         }
+    }
+
+    /** Guarda a mano una respuesta en la caché, como si [getCached] la hubiera pedido. */
+    fun sembrar(path: String, body: String) {
+        val url = if (path.startsWith("http")) path else baseUrl + path
+        runCatching { guardar(File(File(carpetaCache, carpetaDeCache(url)), clave(url)), body) }
+    }
+
+    private fun guardar(archivo: File, body: String) {
+        archivo.parentFile?.mkdirs()
+        // Se escribe aparte y se renombra: nunca queda un archivo a medias.
+        val temporal = File(carpetaCache, archivo.name + ".tmp")
+        temporal.writeText(body)
+        temporal.renameTo(archivo)
     }
 
     private fun clave(url: String): String =

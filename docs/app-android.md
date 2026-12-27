@@ -36,7 +36,7 @@ actualiza este documento en el mismo cambio.
   horizontal, `LibrosDeUnVistazo` (9 columnas fijas, todo en pantalla sin
   scroll). Los libros se tintan por grupo clásico (`GruposLibros.kt`: Ley,
   Históricos, Poéticos, Proféticos, Evangelios, Hechos, Cartas, Revelación) y
-  cada sección lleva su leyenda. Las abreviaturas oficiales están ahí también.
+  cada sección lleva su leyenda. El libro actual NO se resalta: confundía.
 - Lector (`ChapterText` + `VerseHtml.kt`): el HTML del capítulo se trocea en
   bloques una vez y se guarda en `BLOQUES_GUARDADOS` (LRU por identidad del
   capítulo): volver a la pestaña no re-parsea. Números de versículo a 0,68 em,
@@ -52,13 +52,19 @@ Tarjetas: Idioma de la aplicación · Idioma de la Biblia · Descargas · Servid
 
 - **Idioma de la aplicación** (es/en): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`.
-- **Idioma de la Biblia**: por defecto el de la app; se puede leer en es, en,
-  pt, fr, it, de (`Api.IDIOMAS_BIBLIA`). Debajo, «Descargar la Biblia entera»
-  (`DescargadorBiblia`): borra lo suelto de ese idioma y baja los 66 libros
-  (fichas y capítulos, 3 peticiones a la vez) con barra de progreso y Cancelar;
-  al acabar deja la marca `.completa`.
+- **Idioma de la Biblia**: por defecto el de la app; desplegable con es, en,
+  pt, fr, it, de (`Api.IDIOMAS_BIBLIA`) y, al lado, un botón según el estado:
+  «Descargar» si ese idioma no está descargado entero, «Eliminar» si lo está.
+  La Biblia se descarga **entera o nada** (`DescargadorBiblia`): se borra lo
+  suelto de ese idioma y se pide cada libro EMPAQUETADO al servidor (ruta
+  `bible-pack`: capítulos y ficha en una respuesta; 67 peticiones en total,
+  2 a la vez, esperando si el servidor pide calma con un 429), se reparte el
+  paquete en la caché como si cada pieza se hubiera pedido suelta y al acabar
+  queda la marca `.completa`. Durante la descarga: barra de progreso por
+  libros y Cancelar.
 - **Descargas**: fila del Texto Diario del año y una fila por cada Biblia
-  descargada («Biblia (Español) · completa — 12 MB») con Eliminar; espacio libre
+  descargada ENTERA («Biblia (Español) — 62 MB») con Eliminar; los capítulos
+  sueltos que se leen online son caché interna y no se listan. Espacio libre
   y, si hay tarjeta SD/USB, dónde guardar (`Almacen.mover`).
 - **Servidor**: radios por defecto/personalizado; el personalizado muestra URL,
   Guardar y el enlace a las pruebas de la API.

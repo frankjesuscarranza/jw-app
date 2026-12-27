@@ -38,8 +38,8 @@ Cada grupo clásico de libros se pinta mezclando `surfaceContainerHighest` con
 Ley 0,06 · Históricos 0,18 · Poéticos 0,34 · Proféticos 0,10 ·
 Evangelios 0,18 · Hechos 0,34 · Cartas 0,06 · Revelación 0,26.
 
-El libro actual va en `primary` pleno. La leyenda de cada sección repite estos
-tonos con el nombre del grupo.
+La leyenda de cada sección repite estos tonos con el nombre del grupo. Ningún
+libro se resalta por ser el actual: inducía a confusión.
 
 ## Movimiento
 
