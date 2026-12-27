@@ -16,10 +16,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -1521,7 +1517,6 @@ private fun CapitulosDelLibro(
     onPick: (book: Int, chapter: Int, verse: Int?) -> Unit,
     onCita: (book: Int, chapter: Int, verse: Int) -> Unit,
 ) {
-    val actual = ui.chapter.takeIf { libro.number == ui.book }
     val elegir: (Int) -> Unit = { n -> onPick(libro.number, n, null) }
     val alCitar: (Int, Int) -> Unit = { capitulo, versiculo ->
         if (capitulo in 1..libro.book.chapters) onCita(libro.number, capitulo, versiculo)
@@ -1617,7 +1612,7 @@ private fun CapitulosDelLibro(
                                 .padding(start = 24.dp, top = 8.dp, bottom = 32.dp),
                         ) {
                             SeccionTitulo(T.nCapitulos(libro.book.chapters))
-                            RejillaCapitulos(libro.book.chapters, actual, elegir)
+                            RejillaCapitulos(libro.book.chapters, elegir)
                         }
                         // El borde superior de la lista queda a la altura de «N CAPÍTULOS». Al
                         // llegar ahí el contenido se desvanece (fundido de alfa de verdad, nada de
@@ -1697,7 +1692,7 @@ private fun CapitulosDelLibro(
                         item {
                             Column {
                                 SeccionTitulo(T.nCapitulos(libro.book.chapters))
-                                RejillaCapitulos(libro.book.chapters, actual, elegir)
+                                RejillaCapitulos(libro.book.chapters, elegir)
                                 Spacer(Modifier.height(36.dp))
                             }
                         }
@@ -1829,9 +1824,10 @@ private fun AjustesDeLectura(tamano: Float, onFont: (Float) -> Unit) {
     }
 }
 
-/** Números de capítulo en rejilla, tantas columnas como quepan. */
+/** Números de capítulo en rejilla, tantas columnas como quepan. Sin resaltar ninguno:
+ *  marcar el último visitado confunde (parece una selección pendiente). */
 @Composable
-private fun RejillaCapitulos(total: Int, actual: Int?, onElegir: (Int) -> Unit) {
+private fun RejillaCapitulos(total: Int, onElegir: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val hueco = 6.dp
         val columnas = ((maxWidth + hueco) / (60.dp + hueco)).toInt().coerceAtLeast(1)
@@ -1840,7 +1836,7 @@ private fun RejillaCapitulos(total: Int, actual: Int?, onElegir: (Int) -> Unit) 
                 Row(horizontalArrangement = Arrangement.spacedBy(hueco)) {
                     fila.forEach { n ->
                         Box(Modifier.weight(1f)) {
-                            Tile(label = n.toString(), current = n == actual, onClick = { onElegir(n) })
+                            Tile(label = n.toString(), current = false, onClick = { onElegir(n) })
                         }
                     }
                     repeat(columnas - fila.size) { Spacer(Modifier.weight(1f)) }
@@ -1953,72 +1949,49 @@ private fun LazyListScope.informacionDelLibro(
     }
 }
 
-/** La ficha del libro: tarjeta con el rótulo montado en el borde y los datos a dos columnas. */
+/** La ficha del libro: tarjeta con el rótulo dentro y los datos a dos columnas. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TarjetaFicha(filas: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val medidor = rememberTextMeasurer()
-    val estiloRotulo = MaterialTheme.typography.labelLarge.copy(
-        fontSize = 13.5.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 2.2.sp,
-        color = scheme.primary,
-    )
-    val rotuloTexto = T.ficha.uppercase()
-    val rotulo = remember(medidor, estiloRotulo, rotuloTexto) {
-        medidor.measure(AnnotatedString(rotuloTexto), estiloRotulo)
-    }
-    val borde = scheme.outlineVariant
-    val fondo = scheme.surfaceContainerLow
-    val altoRotulo = with(LocalDensity.current) { rotulo.size.height.toDp() }
-    FlowRow(
-        maxItemsInEachRow = 2,
-        modifier = modifier
+    val forma = RoundedCornerShape(16.dp)
+    Column(
+        modifier
             .fillMaxWidth()
-            .drawBehind {
-                val radio = 16.dp.toPx()
-                val arriba = rotulo.size.height / 2f
-                val inicioHueco = 22.dp.toPx()
-                val finHueco = inicioHueco + rotulo.size.width + 20.dp.toPx()
-                drawRoundRect(
-                    color = fondo,
-                    topLeft = Offset(0f, arriba),
-                    size = Size(size.width, size.height - arriba),
-                    cornerRadius = CornerRadius(radio, radio),
-                )
-                // El borde se dibuja con un hueco arriba, donde se monta el rótulo.
-                clipRect(inicioHueco, 0f, finHueco, rotulo.size.height.toFloat(), clipOp = ClipOp.Difference) {
-                    drawRoundRect(
-                        color = borde,
-                        topLeft = Offset(0f, arriba),
-                        size = Size(size.width - 1.dp.toPx(), size.height - arriba - 1.dp.toPx()),
-                        cornerRadius = CornerRadius(radio, radio),
-                        style = Stroke(1.dp.toPx()),
+            .clip(forma)
+            .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant, forma)
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+    ) {
+        Text(
+            text = T.ficha.uppercase(),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.2.sp,
+            ),
+            color = scheme.primary,
+        )
+        FlowRow(maxItemsInEachRow = 2, modifier = Modifier.fillMaxWidth()) {
+            filas.forEach { (etiqueta, valor) ->
+                Column(Modifier.weight(1f).padding(top = 12.dp, end = 12.dp)) {
+                    Text(
+                        text = etiqueta.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        letterSpacing = 1.2.sp,
+                    )
+                    Text(
+                        text = sinCortes(valor),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                        fontFamily = Literata,
+                        color = scheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                drawText(rotulo, topLeft = Offset(inicioHueco + 10.dp.toPx(), 0f))
             }
-            .padding(start = 24.dp, end = 24.dp, top = altoRotulo + 10.dp, bottom = 18.dp),
-    ) {
-        filas.forEach { (etiqueta, valor) ->
-            Column(Modifier.weight(1f).padding(top = 12.dp, end = 12.dp)) {
-                Text(
-                    text = etiqueta.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    letterSpacing = 1.2.sp,
-                )
-                Text(
-                    text = sinCortes(valor),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                    fontFamily = Literata,
-                    color = scheme.onSurface,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            if (filas.size % 2 == 1) Spacer(Modifier.weight(1f))
         }
-        if (filas.size % 2 == 1) Spacer(Modifier.weight(1f))
     }
 }
 
