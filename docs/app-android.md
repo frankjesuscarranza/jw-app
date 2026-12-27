@@ -10,8 +10,8 @@ actualiza este documento en el mismo cambio.
   icono, porque las cinco no caben con el nombre al lado.
   La pantalla de **Pruebas** no está en la barra: se abre desde Ajustes → Servidor
   personalizado → «Pruebas de la API» (el botón atrás vuelve a Ajustes).
-- El cambio de sección usa `AnimatedContent` con fundido solo de la pantalla
-  entrante (`ExitTransition.None`): la saliente no se pinta en paralelo.
+- El cambio de sección va en seco: el core no anima (cada fork pone su
+  movimiento; ver `docs/decisiones.md`).
 - Entrar a la pestaña Biblia siempre abre la lista de libros (`requestBooks`).
 
 ## Inicio (`inicio/`)
@@ -20,9 +20,8 @@ actualiza este documento en el mismo cambio.
   (horizontal, 420 dp) o debajo (vertical, 400 dp). El panel se puede recoger y
   reabrir desde la cabecera («Textos citados y fuentes»).
 - La cita del tema se presenta como «Basado en 1 Cor. 6:18», en una línea.
-- Tocar una cita del texto desliza el panel hasta ella (`asentarEn`), le da un
-  pulso y la deja con un resalte suave persistente; entre textos hay separadores
-  finos (`SeparadorDeTextos`).
+- Tocar una cita del texto salta el panel hasta ella y la deja con un resalte
+  suave persistente; entre textos hay separadores finos (`SeparadorDeTextos`).
 - `TextoHtml` parsea el HTML una sola vez por cadena y lo guarda en
   `HTML_GUARDADO` (LRU global); cada pantalla solo engancha su oyente de enlaces
   con `mapAnnotations` (barato). Los enlaces de cita usan `bible://libro/cap/vers#índice`.
@@ -43,10 +42,8 @@ actualiza este documento en el mismo cambio.
   bloques una vez y se guarda en `BLOQUES_GUARDADOS` (LRU por identidad del
   capítulo): volver a la pestaña no re-parsea. Números de versículo a 0,68 em,
   todos del mismo color (`onSurfaceVariant`).
-- El título flotante del panel de información espera a que el fundido borre el
+- El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
-- Transiciones: capítulo anterior/siguiente con fundido de salida de 90 ms y
-  entrada con empuje; libros ↔ libro con deslizamiento direccional suave.
 
 ## Estudio (`estudio/`)
 
@@ -99,7 +96,6 @@ Estudio: ver [estudio.md](estudio.md).
   Nada de cadenas sueltas en las pantallas.
 - `Theme.kt`: paleta **Alba** (ver [estilo-visual.md](estilo-visual.md)); el
   tema oscuro anterior queda definido sin usar.
-- `Desplazamiento.kt`: `asentarEn` (scroll suave en un gesto) y `FrenadaSuave`.
 
 ## Tests (`app/src/test/`)
 

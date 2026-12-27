@@ -65,3 +65,15 @@ día de estudio no mueve ninguno.
 
 Las alarmas exactas piden un permiso especial y gastan más batería, y aquí unos
 minutos de retraso no importan. Solo se programa el próximo aviso.
+
+## El core no lleva animaciones; el movimiento es de cada fork (dic 2026)
+
+El core pone la función: pantallas, datos, descargas y rendimiento. Todo
+movimiento (fundidos, empujes, pulsos, scroll suave, iconos que crecen,
+títulos que viajan, desenfoques) se quitó del core para que cada fork le dé
+su propia personalidad sin pelearse con la del repositorio. Las animaciones
+clásicas del proyecto siguen vivas en el fork personal de Frank
+(`frankjesuscarranza/jw-app`), restauradas con un revert del commit
+`refactor(ui): strip the classic motion from the core`. Los velos de
+legibilidad (gradientes ligados al scroll) no se consideran animación y se
+quedan en el core.

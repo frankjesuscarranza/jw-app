@@ -83,7 +83,9 @@ Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empe
     potente o de APIs por encima del mínimo soportado sin comprobación.
   - *Rendimiento*: nada de trabajo repetido —parsear, medir o componer lo mismo
     dos veces—; cachea resultados caros y evita recomposiciones innecesarias.
-- **Rendimiento en animaciones** (la app debe ir fina):
+- **El core no lleva animaciones.** Los cambios de pantalla y los saltos van en
+  seco: el movimiento es cosa de cada fork (ver `docs/decisiones.md`). No añadas
+  animaciones al core. Si trabajas en un fork que las tenga, las reglas de oro:
   - Las animaciones continuas solo en fase de dibujo: `graphicsLayer`, `Animatable`
     leído en draw, `drawBehind`/`drawWithContent`. Nunca animar recomponiendo cada
     fotograma.
