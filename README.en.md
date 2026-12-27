@@ -36,6 +36,7 @@ What the tablet app already does (boxes get ticked as things land):
 - [x] Full Bible download per language, for offline reading
 - [x] Library of publications by category, with their PDFs
 - [x] Settings: languages, optional server, storage
+- [x] In three languages: Spanish, English and Catalan (interface and content)
 - [ ] Study — open section: “Build your own version”
 - [ ] Meetings — open section: “Build your own version”
 

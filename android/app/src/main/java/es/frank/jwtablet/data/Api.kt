@@ -198,12 +198,14 @@ class Api private constructor(context: Context) {
         val IDIOMAS = listOf(
             Triple("es", "S", "Español"),
             Triple("en", "E", "English"),
+            Triple("cat", "AN", "Català"),
         )
 
         /** Idiomas en que se puede leer la Biblia (símbolo de jw.org y nombre propio). */
         val IDIOMAS_BIBLIA = listOf(
             "es" to "Español",
             "en" to "English",
+            "cat" to "Català",
             "pt" to "Português",
             "fr" to "Français",
             "it" to "Italiano",

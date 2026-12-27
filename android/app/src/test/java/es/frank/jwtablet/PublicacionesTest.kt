@@ -1,6 +1,8 @@
 package es.frank.jwtablet
 
 import es.frank.jwtablet.data.Publicaciones
+import es.frank.jwtablet.ui.T
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,6 +12,29 @@ import org.junit.Test
  * palabras. Sin contexto Android la app está en español, que es lo que se prueba.
  */
 class PublicacionesTest {
+
+    @After
+    fun restaurar() {
+        T.forzarIdioma = null
+    }
+
+    @Test
+    fun `la referencia de wol con seccion tambien se entiende`() {
+        val r = Publicaciones.describir("w24.06 30 § 14, 15")
+        assertTrue("publicación: ${r.publicacion}", r.publicacion.contains("junio"))
+        assertEquals("página 30, párrafos 14 y 15", r.detalle)
+    }
+
+    @Test
+    fun `en catalan la torre de guaita con la preposicion del mes`() {
+        T.forzarIdioma = "cat"
+        val mayo = Publicaciones.describir("w24.05 29 § 10, 11")
+        assertEquals("La Torre de Guaita de maig de 2024", mayo.publicacion)
+        assertEquals("pàgina 29, paràgrafs 10 i 11", mayo.detalle)
+        val abril = Publicaciones.describir("w24.04 12 § 3")
+        assertEquals("La Torre de Guaita d'abril de 2024", abril.publicacion)
+        assertEquals("pàgina 12, paràgraf 3", abril.detalle)
+    }
 
     @Test
     fun `atalaya mensual con pagina y parrafos`() {

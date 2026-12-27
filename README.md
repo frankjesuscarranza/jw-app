@@ -35,6 +35,7 @@ Lo que ya hace la app de tablet (las casillas se van marcando):
 - [x] Descarga de la Biblia entera por idioma, para leer sin conexión
 - [x] Biblioteca de publicaciones por categorías, con su PDF
 - [x] Ajustes: idiomas, servidor opcional, almacenamiento
+- [x] En tres idiomas: español, inglés y catalán (interfaz y contenido)
 - [ ] Estudio — sección libre: «Desarrolla tu propia versión»
 - [ ] Reuniones — sección libre: «Desarrolla tu propia versión»
 

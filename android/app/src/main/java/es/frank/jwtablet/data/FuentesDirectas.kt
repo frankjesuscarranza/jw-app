@@ -39,7 +39,12 @@ object FuentesDirectas {
     private val candadoAnio = Mutex()
     @Volatile private var resumenEnMemoria: Triple<String, List<FilaDeLaTabla>, List<GrupoDeLibros>>? = null
     @Volatile private var anioEnMemoria: Pair<String, JsonObject>? = null
+    /** Idioma-año cuyo libro no se publica en EPUB: el día se pide a WOL y no se reintenta. */
+    private val sinEpub = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** Las partes de la dirección de WOL de un idioma (host, locale, biblioteca). */
+    @Volatile private var wolEnMemoria: Pair<String, Triple<String, String, String>>? = null
     private val UN_NUMERO = Regex("\\d+")
+    private val PORTADA_WOL = Regex("^(https://[^/]+)/([^/]+)/wol/h/(.+)$")
 
     /**
      * Resuelve una ruta de la API como lo haría el servidor: devuelve `{"data": …}`.
@@ -399,17 +404,25 @@ object FuentesDirectas {
     private suspend fun textoDelDia(api: Api, codigo: String, fecha: String): String {
         val anio = fecha.take(4).toInt()
         val claveAnio = "$codigo-$anio"
+        if (claveAnio in sinEpub) return diaPorWol(api, codigo, fecha)
         // El libro de un año no cambia: caché de disco de un año y árbol parseado en memoria.
         val datos = candadoAnio.withLock {
             anioEnMemoria?.takeIf { it.first == claveAnio }?.second ?: run {
                 val r = api.getCached("/api/v1/daily-text/year?langwritten=$codigo&year=$anio", 365 * Api.DIA)
-                if (!r.ok) throw IllegalStateException(r.error ?: T.errorN(r.code, "daily-text/year"))
+                if (!r.ok) {
+                    // Idiomas sin EPUB del libro del año (p. ej. catalán): el día sale de WOL.
+                    if (r.error == T.sinLibroDelAnio(anio)) {
+                        sinEpub.add(claveAnio)
+                        return@withLock null
+                    }
+                    throw IllegalStateException(r.error ?: T.errorN(r.code, "daily-text/year"))
+                }
                 val d = json.parseToJsonElement(r.body).jsonObject["data"]?.jsonObject
                     ?: throw IllegalStateException(T.sinLibroDelAnio(anio))
                 anioEnMemoria = claveAnio to d
                 d
             }
-        }
+        } ?: return diaPorWol(api, codigo, fecha)
         val dia = datos["days"]?.jsonArray?.map { it.jsonObject }
             ?.firstOrNull { it["date"]?.jsonPrimitive?.content == fecha }
             ?: throw IllegalStateException(T.errorN(404, fecha))
@@ -427,13 +440,72 @@ object FuentesDirectas {
      * Mismo camino que la ruta propia del servidor: el texto del día en WOL enlaza las
      * citas de publicaciones (/wol/pc/…), y la última es la fuente.
      */
-    private fun fuenteDelDia(codigo: String, fecha: String): String {
+    private fun wolPartes(codigo: String): Triple<String, String, String> {
+        wolEnMemoria?.takeIf { it.first == codigo }?.let { return it.second }
         val portada = direccionFinal("https://wol.jw.org/wol/finder?wtlocale=$codigo")
-        val partes = Regex("^(https://[^/]+)/([^/]+)/wol/h/(.+)$").find(portada)
+        val partes = PORTADA_WOL.find(portada)
             ?: throw IllegalStateException(T.errorN(404, portada))
-        val (host, locale, biblioteca) = Triple(
-            partes.groupValues[1], partes.groupValues[2], partes.groupValues[3],
-        )
+        val t = Triple(partes.groupValues[1], partes.groupValues[2], partes.groupValues[3])
+        wolEnMemoria = codigo to t
+        return t
+    }
+
+    /**
+     * El texto de un día pedido a la Biblioteca en línea, para los idiomas cuyo libro del
+     * año no sale en EPUB: `wol/dt` da el día, `wol/bc` cada cita con su texto y `wol/pc`
+     * el extracto de la fuente. El resultado es el mismo JSON que produce el EPUB, y la
+     * caché de la ruta del día evita repetir estas peticiones.
+     */
+    private fun diaPorWol(api: Api, codigo: String, fecha: String): String {
+        val (host, _, biblioteca) = wolPartes(codigo)
+        val dia = LocalDate.parse(fecha)
+        val texto = json.parseToJsonElement(
+            bajar("$host/wol/dt/$biblioteca/${dia.year}/${dia.monthValue}/${dia.dayOfMonth}", json = true)
+        ).jsonObject
+        val contenido = texto["items"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("content")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException(T.errorN(404, fecha))
+
+        val citas = LinkedHashMap<String, CitaDiaria>()
+        for (href in TextoDiarioWol.enlacesDeCitas(contenido)) {
+            val item = json.parseToJsonElement(bajar("$host$href", json = true)).jsonObject
+                .get("items")?.jsonArray?.firstOrNull()?.jsonObject ?: continue
+            fun numero(clave: String) = item[clave]?.jsonPrimitive?.content?.toIntOrNull()
+            citas[href] = CitaDiaria(
+                book = numero("book") ?: continue,
+                chapter = numero("first_chapter") ?: continue,
+                citation = item["title"]?.jsonPrimitive?.content.orEmpty(),
+                text = TextoDiarioWol.textoDeCita(item["content"]?.jsonPrimitive?.content.orEmpty()),
+                verse = numero("first_verse") ?: continue,
+            )
+        }
+
+        val fuente = TextoDiarioWol.enlaceDeFuente(contenido)?.let { enlace ->
+            runCatching {
+                val item = json.parseToJsonElement(bajar("$host$enlace", json = true)).jsonObject
+                    .get("items")?.jsonArray?.firstOrNull()?.jsonObject
+                    ?: return@runCatching null
+                FuenteDiaria(
+                    reference = TextoDiarioWol.referenciaDeFuente(contenido),
+                    text = TextoDiarioWol.extracto(item["content"]?.jsonPrimitive?.content.orEmpty()),
+                    title = item["title"]?.jsonPrimitive?.content.orEmpty(),
+                )
+            }.getOrNull()
+        }
+
+        val pagina = TextoDiarioWol.parse(contenido, citas, fuente)
+            ?: throw IllegalStateException(T.errorN(404, fecha))
+        val cuerpo = buildJsonObject {
+            jsonDePagina(pagina, fecha).forEach { (clave, valor) -> put(clave, valor) }
+            put("langwritten", codigo)
+            put("pub", "es${"%02d".format(dia.year % 100)}")
+            put("pubName", "")
+        }
+        return """{"data":$cuerpo}"""
+    }
+
+    private fun fuenteDelDia(codigo: String, fecha: String): String {
+        val (host, locale, biblioteca) = wolPartes(codigo)
 
         val dia = LocalDate.parse(fecha)
         // Sin el idioma en la ruta, WOL responde en JSON; con él devuelve la página entera.

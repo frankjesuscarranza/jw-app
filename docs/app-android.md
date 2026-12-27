@@ -55,7 +55,9 @@ actualiza este documento en el mismo cambio.
 - Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
   píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
   columna con scroll, el actual en círculo azul); nada de volver a la lista
-  para cambiar de sitio. Saltar desde un desplegable despide el texto con un
+  para cambiar de sitio. En libros de un solo capítulo (Abdías, Filemón,
+  Judas…) el desplegable de capítulo no se pinta, y la pantalla del libro
+  muestra «Leer el libro» en vez de la rejilla de capítulos. Saltar desde un desplegable despide el texto con un
   fundido sin dirección (las flechas y el deslizar sí empujan hacia su lado).
 - Relevo sin blancos (`VistaLector`): el lector guarda lo último mostrado
   (libro, ficha y capítulo a la par) y nunca queda un fotograma vacío. Lo
@@ -130,10 +132,13 @@ Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída
 PackageManager). Tarjetas: Idioma de la aplicación · Idioma de la Biblia ·
 Descargas · Servidor.
 
-- **Idioma de la aplicación** (es/en): cambia textos y contenido; aplica con
-  `viewModelStore.clear()` + `recreate()`.
+- **Idioma de la aplicación** (es/en/cat): cambia textos y contenido; aplica con
+  `viewModelStore.clear()` + `recreate()`. Los textos viven en `ui/Idioma.kt`
+  (`T`), cada uno declarado con `t(español, inglés, catalán)`; las referencias
+  de publicaciones (`data/Publicaciones.kt`) también hablan los tres idiomas.
+  El catalán usa el símbolo `cat` de jw.org y el código MEPS `AN`.
 - **Idioma de la Biblia**: por defecto el de la app; desplegable con es, en,
-  pt, fr, it, de (`Api.IDIOMAS_BIBLIA`) y, al lado, un botón según el estado:
+  cat, pt, fr, it, de (`Api.IDIOMAS_BIBLIA`) y, al lado, un botón según el estado:
   «Descargar» si ese idioma no está descargado entero, «Eliminar» si lo está.
   La Biblia se descarga **entera o nada** (`DescargadorBiblia`): se borra lo
   suelto de ese idioma y se baja libro a libro (2 a la vez, esperando si la
@@ -176,8 +181,15 @@ Descargas · Servidor.
   Lo caro ya parseado se memoriza en RAM con candado: el resumen de libros
   (tabla + grupos) y el JSON del año del texto diario se parsean una vez por
   proceso, y el EPUB del año se guarda en disco 365 días (el año publicado no
-  cambia). Todos los regex de los parsers (`TextoDiarioEpub`, `InfoLibros`)
-  son constantes compiladas una vez, no por llamada.
+  cambia). Todos los regex de los parsers (`TextoDiarioEpub`, `InfoLibros`,
+  `TextoDiarioWol`) son constantes compiladas una vez, no por llamada.
+- **Texto diario sin EPUB** (`TextoDiarioWol`): algunos idiomas (el catalán)
+  no publican el libro del año en EPUB. Al detectarlo (y solo entonces), el
+  día se pide a la Biblioteca en línea: `wol/dt` da el día, `wol/bc` cada cita
+  con su texto (prosa con `<a class="vl">` y poéticos con `<span class="vl">`)
+  y `wol/pc` el extracto de la fuente; se monta el mismo JSON que produce el
+  EPUB y la caché de la ruta del día evita repetir las peticiones. «Guardar el
+  libro del año» no existe en esos idiomas y el botón lo dice con su aviso.
 - `Almacen`: pesos y borrado de descargas (`bibliasDescargadas`, `borrarBiblia`,
   `pesoTextoDiario`, `mover`, `humano`).
 - `DescargadorBiblia`: objeto con su propio scope; la descarga sigue aunque se
