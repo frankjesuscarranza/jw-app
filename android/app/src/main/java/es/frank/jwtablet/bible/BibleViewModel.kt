@@ -16,6 +16,7 @@ import es.frank.jwtablet.navegacion.EnBiblia
 import es.frank.jwtablet.navegacion.Historial
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,6 +118,31 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         load()
+    }
+
+    private var apagarRealce: Job? = null
+
+    /** Lleva la lectura a un versículo del capítulo abierto y lo realza un instante. */
+    fun destacar(vs: String) {
+        _ui.update {
+            it.copy(
+                selected = vs,
+                marcados = emptyList(),
+                arrived = true,
+                scrollTo = vs,
+                scrollTick = it.scrollTick + 1,
+                restaurar = null,
+            )
+        }
+        apagarRealce?.cancel()
+        apagarRealce = viewModelScope.launch {
+            delay(1200)
+            _ui.update { s ->
+                if (s.selected == vs && s.arrived) {
+                    s.copy(selected = null, marcados = emptyList(), arrived = false)
+                } else s
+            }
+        }
     }
 
     /** Abre la referencia de un vsID (referencia cruzada, enlace de una nota): se puede volver. */

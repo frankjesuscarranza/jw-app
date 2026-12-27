@@ -140,6 +140,8 @@ object T {
         if (en) "$n books could not be downloaded. Try again." else "No se pudieron descargar $n libros. Prueba otra vez."
     val descargaTerminada get() = if (en) "Whole Bible downloaded." else "Biblia entera descargada."
     val cancelar get() = if (en) "Cancel" else "Cancelar"
+    val libros get() = if (en) "Books" else "Libros"
+    val anotaciones get() = if (en) "Annotations" else "Anotaciones"
     val grupoLey get() = if (en) "Law" else "Ley"
     val grupoHistoricos get() = if (en) "Historical" else "Históricos"
     val grupoPoeticos get() = if (en) "Poetic" else "Poéticos"

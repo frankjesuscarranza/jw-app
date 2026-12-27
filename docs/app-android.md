@@ -44,6 +44,18 @@ actualiza este documento en el mismo cambio.
   bloques una vez y se guarda en `BLOQUES_GUARDADOS` (LRU por identidad del
   capítulo): volver a la pestaña no re-parsea. Números de versículo a 0,68 em,
   todos del mismo color (`onSurfaceVariant`).
+- Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
+  píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
+  columna con scroll, el actual en círculo azul); nada de volver a la lista
+  para cambiar de sitio. Saltar desde un desplegable despide el texto con un
+  fundido sin dirección (las flechas y el deslizar sí empujan hacia su lado).
+- Panel de anotaciones (pantalla ancha, `PanelAnotaciones`): fijo a la derecha,
+  con la introducción del capítulo plegada al principio (se abre a mano o con
+  «Introducción y esquema» de la portada) y debajo las anotaciones de todos los
+  versículos de golpe. Bidireccional: tocar un versículo en la lectura desliza
+  el panel hasta las suyas (pulso como en Inicio); tocar una cabecera
+  «Versículo N» lleva la lectura allí y la realza ~1,2 s (`destacar`). En
+  pantalla estrecha, hoja inferior con las notas del versículo tocado.
 - El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
 
