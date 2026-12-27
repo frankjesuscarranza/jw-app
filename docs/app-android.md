@@ -64,6 +64,13 @@ PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
   eliminar la descarga.
 - Mientras llega el catálogo se pintan esqueletos; sin servidor, un aviso.
 
+## Volver de las citas (`navegacion/Historial.kt`)
+
+Saltar a una cita o referencia apila el sitio de partida y enseña «Volver
+a…» (el botón atrás también vuelve). Cada sitio se guarda una sola vez, y
+saltar justo adonde se iba a volver cuenta como volver: un ping-pong de
+referencias (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes.
+
 ## Estudio y Reuniones: secciones libres
 
 Las pestañas Estudio y Reuniones existen en la barra pero el core no las

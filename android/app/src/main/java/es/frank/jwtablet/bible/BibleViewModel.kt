@@ -128,6 +128,14 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Abre una cita recordando dónde se estaba, para el aviso «Volver a…». */
     fun saltar(book: Int, chapter: Int, verse: Int?) {
+        // Saltar justo adonde se iba a volver es volver: un ping-pong de referencias
+        // (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes.
+        val cima = Historial.cima()
+        if (cima is EnBiblia && cima.libro == book && cima.capitulo == chapter) {
+            Historial.sacar()
+            volverA(cima)
+            return
+        }
         lugarActual()?.let(Historial::apilar)
         open(book, chapter, verse)
     }
