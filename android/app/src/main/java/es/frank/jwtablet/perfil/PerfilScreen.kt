@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.frank.jwtablet.data.Actualizador
 import es.frank.jwtablet.data.Almacen
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.inicio.InicioViewModel
@@ -379,6 +381,51 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         Spacer(Modifier.width(8.dp))
                         Text(T.pruebasDeLaApi)
                     }
+                }
+            }
+            Etiqueta(T.actualizaciones, Modifier.padding(top = 28.dp))
+            val actualizador by Actualizador.estado.collectAsState()
+            // Al abrir Ajustes se comprueba sola, como mucho una vez cada seis horas.
+            LaunchedEffect(Unit) { Actualizador.comprobar(contexto) }
+            Tarjeta {
+                Text(
+                    text = T.actualizacionesExplica,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                )
+                if (actualizador.nueva.isNotEmpty()) {
+                    Text(
+                        text = T.hayVersionNueva(actualizador.nueva),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    TextButton(
+                        onClick = { Actualizador.descargarEInstalar(contexto) },
+                        enabled = !actualizador.descargando,
+                    ) { Text(if (actualizador.descargando) T.descargandoApk else T.descargarEInstalar) }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { Actualizador.comprobar(contexto, aMano = true) },
+                            enabled = !actualizador.comprobando,
+                        ) { Text(if (actualizador.comprobando) T.comprobando else T.buscarActualizacion) }
+                        if (actualizador.alDia) {
+                            Text(
+                                text = T.estasAlDia,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tenue,
+                            )
+                        }
+                    }
+                }
+                actualizador.error?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
             Spacer(Modifier.height(16.dp))

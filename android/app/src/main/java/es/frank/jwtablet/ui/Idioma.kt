@@ -332,5 +332,23 @@ object T {
     // Estudio
     val estudio get() = t("Estudio", "Study", "Estudi")
 
+    // Actualizaciones
+    val actualizaciones get() = t("Actualizaciones", "Updates", "Actualitzacions")
+    val actualizacionesExplica get() = t(
+        "La app comprueba en GitHub si hay una versión nueva al abrir Ajustes.",
+        "The app checks GitHub for a new version when you open Settings.",
+        "L'aplicació comprova a GitHub si hi ha una versió nova en obrir Ajustos.",
+    )
+    val buscarActualizacion get() = t("Buscar actualización", "Check for updates", "Cerca actualització")
+    val comprobando get() = t("Comprobando…", "Checking…", "Comprovant…")
+    val estasAlDia get() = t("Estás en la última versión.", "You are on the latest version.", "Ja tens l'última versió.")
+    fun hayVersionNueva(version: String) = t(
+        "Hay una versión nueva: v$version",
+        "A new version is available: v$version",
+        "Hi ha una versió nova: v$version",
+    )
+    val descargarEInstalar get() = t("Descargar e instalar", "Download and install", "Baixa i instal·la")
+    val descargandoApk get() = t("Descargando…", "Downloading…", "Baixant…")
+
     private val LOCALE_CA: Locale = Locale.forLanguageTag("ca-ES")
 }
