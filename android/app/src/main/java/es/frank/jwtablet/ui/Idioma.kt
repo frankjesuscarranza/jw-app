@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
- /**
+/**
  * Todos los textos de la interfaz, en el idioma elegido en Perfil.
  * Cambiar de idioma recrea la pantalla entera, así que basta con leerlos al componer.
  */
@@ -65,12 +65,13 @@ object T {
     val paraLeerSinConexion get() = if (en) "To read the daily text offline" else "Para leer el texto diario sin conexión"
     val respuestaInesperada get() = if (en) "Unexpected server response" else "Respuesta inesperada del servidor"
     fun noConecta(base: String, motivo: String?) =
-        (if (en) "Couldn't reach $base" else "No se pudo conectar con $base") + "\n" + motivo.orEmpty()
+        (if (en) "Couldn't reach $base" else "No se pudo conectar con $base") +
+            (motivo?.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty())
     val servidorLimitando get() =
         if (en) "The server is rate-limiting requests (429). Wait a moment."
         else "El servidor está limitando las peticiones (429). Espera un momento."
     fun errorN(codigo: Int, detalle: String) =
-        (if (en) "Error $codigo" else "Error $codigo") + (if (detalle.isNotBlank()) ": $detalle" else "")
+        "Error $codigo" + (if (detalle.isNotBlank()) ": $detalle" else "")
     fun respuestaInesperada(motivo: String?) =
         (if (en) "Unexpected response" else "Respuesta inesperada") + (motivo?.let { ": $it" }.orEmpty())
     fun noSeGuardoLibro(motivo: String?) =
@@ -158,7 +159,12 @@ object T {
     /** «c. 41 e. c.» → «Hacia el año 41 de nuestra era»: las fechas de la ficha, sin siglas. */
     fun era(valor: String): String {
         val texto = if (en) {
-            valor.replace("c. ", "about ")
+            // Los datos de la ficha vienen en español («c. 41 e. c.»): siglas inglesas.
+            valor
+                .replace("a. e. c.", "B.C.E.")
+                .replace("e. c.", "C.E.")
+                .replace(Regex("^c\\. "), "about ")
+                .replace("-", " to ")
         } else {
             valor
                 .replace("a. e. c.", "antes de nuestra era")
@@ -231,14 +237,4 @@ object T {
 
     // Estudio
     val estudio get() = if (en) "Study" else "Estudio"
-    val semana get() = if (en) "Week" else "Semana"
-    /** «sábado» → «sábados»; de lunes a viernes no cambia en español. */
-    /** Tareas de la semana y su duración. Se marcan por posición: añadir solo al final. */
-    val tema get() = if (en) "Topic" else "Tema"
-    val todos get() = if (en) "All" else "Todos"
-
-    // Avisos del estudio
-
-    // Perfil de quien estudia
-    val nombre get() = if (en) "Name" else "Nombre"
 }

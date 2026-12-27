@@ -224,13 +224,13 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
         val wide = maxWidth >= 840.dp
         // Cuántas veces se ha pedido la introducción desde la portada (despliega el panel).
         var introPedida by remember { mutableIntStateOf(0) }
-        // El panel de anotaciones entra plegado en cada libro; se abre a mano, al tocar un
-        // versículo o al pedir la introducción. Conserva el último capítulo cargado para
-        // quedarse quieto mientras llega el siguiente (nada de desaparecer y volver).
-        var panelAbierto by remember(ui.book) { mutableStateOf(false) }
+        // El panel de anotaciones entra plegado al abrir un libro desde el selector; se abre
+        // a mano, al tocar un versículo o al pedir la introducción. Si está abierto cuando se
+        // cambia de libro o de capítulo, se queda abierto y quieto: conserva el último
+        // capítulo cargado mientras llega el siguiente (nada de desaparecer y volver).
+        var panelAbierto by remember { mutableStateOf(false) }
         var capituloPanel by remember { mutableStateOf(ui.data) }
         LaunchedEffect(ui.data) { if (ui.data != null) capituloPanel = ui.data }
-        LaunchedEffect(ui.book) { if (capituloPanel != null && ui.data == null) capituloPanel = null }
         LaunchedEffect(ui.selected) { if (wide && ui.selected != null) panelAbierto = true }
 
         val reader: @Composable (Modifier) -> Unit = { modifier ->
@@ -283,10 +283,12 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
                 info = info,
                 infoFallida = infoFallida,
                 onPick = { book, chapterNumber, verse ->
+                    panelAbierto = false
                     vm.open(book, chapterNumber, verse)
                     showPicker = false
                 },
                 onCita = { book, chapterNumber, verse ->
+                    panelAbierto = false
                     vm.saltar(book, chapterNumber, verse)
                     showPicker = false
                 },
@@ -739,7 +741,13 @@ private fun ChapterText(
             }
         }
         if (chapter == null) {
-            item(key = "esqueleto") { TextoEsqueleto(ui.fontSize) }
+            // Con un pequeño retardo: si el capítulo llega enseguida (de la caché) no se ve
+            // ningún esqueleto, solo el fundido del texto nuevo. Si tarda, aparece fundiéndose.
+            item(key = "esqueleto") {
+                var visible by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { delay(220); visible = true }
+                AnimatedVisibility(visible, enter = fadeIn(tween(200))) { TextoEsqueleto(ui.fontSize) }
+            }
             return@LazyColumn
         }
         items(blocks.size) { i ->
