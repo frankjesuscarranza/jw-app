@@ -4,6 +4,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import es.frank.jwtablet.biblioteca.BibliotecaScreen
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.BorderStroke
@@ -162,6 +163,7 @@ private fun App() {
                         )
                         BIBLIA -> BibleScreen(biblia)
                         PERFIL -> PerfilScreen(inicio, onPruebas = { seccion = PRUEBAS })
+                        BIBLIOTECA -> BibliotecaScreen()
                         // Secciones libres: cada fork desarrolla aquí su versión.
                         ESTUDIO -> PorDesarrollar(T.estudio, R.drawable.ic_estudio)
                         REUNIONES -> PorDesarrollar(T.reuniones, R.drawable.ic_reuniones)
@@ -318,10 +320,12 @@ private const val PRUEBAS = 2
 private const val PERFIL = 3
 private const val REUNIONES = 4
 private const val ESTUDIO = 5
+private const val BIBLIOTECA = 6
 
 private val SECCIONES get() = listOf(
     Triple(INICIO, T.inicio, R.drawable.ic_inicio),
     Triple(BIBLIA, T.biblia, R.drawable.ic_libro),
+    Triple(BIBLIOTECA, T.biblioteca, R.drawable.ic_biblioteca),
     Triple(ESTUDIO, T.estudio, R.drawable.ic_estudio),
     Triple(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
     Triple(PERFIL, T.ajustes, R.drawable.ic_ajustes),

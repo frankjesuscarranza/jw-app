@@ -18,6 +18,23 @@ object T {
     val inicio get() = if (en) "Home" else "Inicio"
     val biblia get() = if (en) "Bible" else "Biblia"
     val reuniones get() = if (en) "Meetings" else "Reuniones"
+    val biblioteca get() = if (en) "Library" else "Biblioteca"
+    val catLibros get() = if (en) "Books" else "Libros"
+    val catRevistas get() = if (en) "Magazines" else "Revistas"
+    val catFolletos get() = if (en) "Brochures" else "Folletos"
+    val catCancionero get() = if (en) "Songbook" else "Cancionero"
+    val descargado get() = if (en) "Downloaded" else "Descargado"
+    fun nPublicaciones(n: Int) =
+        if (en) (if (n == 1) "1 publication" else "$n publications")
+        else (if (n == 1) "1 publicación" else "$n publicaciones")
+    val noSeDescargo get() = if (en) "Couldn't download. Try again." else "No se pudo descargar. Prueba otra vez."
+    val sinVisorPdf get() = if (en) "No PDF viewer on this device." else "No hay visor de PDF en la tablet."
+    val eliminarDescarga get() = if (en) "Delete this download?" else "¿Eliminar esta descarga?"
+    val bibliotecaSinRed get() = if (en) {
+        "The catalog couldn't be loaded. Check the server and try again."
+    } else {
+        "No se pudo cargar el catálogo. Revisa el servidor y prueba otra vez."
+    }
     val desarrollaTuVersion get() = if (en) {
         "Build your own version: this section is left open on purpose. Fork the app and shape it."
     } else {

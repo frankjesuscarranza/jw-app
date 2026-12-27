@@ -87,3 +87,13 @@ cada fork construya ahí lo suyo. La pestaña Estudio que llegó con el PR #1
 de notificaciones, su receiver y sus textos; quien la quiera, que la
 desarrolle en su fork. Así el core se mantiene pequeño: texto diario,
 Biblia, descargas y ajustes.
+
+## La Biblioteca va en el core, con catálogo curado (dic 2026)
+
+La pestaña Biblioteca (publicaciones con portada y PDF descargable) es
+funcionalidad básica, así que vive en el core. El catálogo es una lista fija
+de símbolos en el código, no un catálogo navegable de jw.org: lo segundo
+exigiría el catalog.db de JW Library y se descartó por peso y complejidad.
+Los datos de cada símbolo vienen del servidor (`pub-media/publication`), y
+el PDF se descarga directo de jw.org: el repositorio y el servidor siguen
+sin redistribuir contenido.
