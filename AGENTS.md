@@ -50,6 +50,8 @@ Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empe
 ## Normas del proyecto
 
 - **Todo en español**: código (nombres y comentarios), textos y conversación.
+  La única excepción son los mensajes de commit, que van en inglés (ver «Al
+  terminar»).
 - **Textos de la interfaz**: siempre en `android/.../ui/Idioma.kt`, con versión en
   español y en inglés. Nada de cadenas sueltas en las pantallas.
 - **Compatibilidad y rendimiento son las dos prioridades del proyecto.** Toda
@@ -74,7 +76,12 @@ Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empe
 ## Al terminar
 
 1. Revisa lo que cambiaste (`git diff`) y quita restos de pruebas.
-2. Commit en tu rama con un mensaje claro de qué y por qué.
+2. Commit en tu rama siguiendo **Conventional Commits, en inglés**: la primera
+   línea es `tipo(ámbito): resumen en imperativo` — tipos: `feat` (función
+   nueva), `fix` (arreglo), `perf` (rendimiento), `refactor`, `style` (solo
+   apariencia), `docs`, `test`, `chore` (mantenimiento). Ejemplo:
+   `feat(inicio): highlight the selected scripture in the panel`. En el cuerpo
+   explica el qué y el porqué (ahí puedes usar español).
 3. Pasa los tests (`./gradlew testDebugUnitTest` dentro de `android/`) y añade
    tests unitarios si tu cambio toca lógica pura (parsers, formatos, textos).
 4. `git push` de la rama y abre un **pull request** describiendo: qué se cambió,
