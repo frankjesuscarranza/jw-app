@@ -74,7 +74,7 @@ fun buildBlocks(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderCo
         fontSize = 0.7.em,
     )
     fun numberStyle(color: Color) = SpanStyle(
-        fontSize = 0.6.em,
+        fontSize = 0.68.em,
         fontWeight = FontWeight.Bold,
         fontFamily = FontFamily.SansSerif,
         baselineShift = BaselineShift.Superscript,
