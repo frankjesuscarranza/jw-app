@@ -37,7 +37,8 @@ Lo que ya hace la app de tablet (las casillas se van marcando):
 - [x] Ajustes: idiomas, servidor opcional, almacenamiento
 - [x] En tres idiomas: español, inglés y catalán (interfaz y contenido)
 - [ ] Estudio — sección libre: «Desarrolla tu propia versión»
-- [x] Reuniones: la semana con su programa de Vida y Ministerio y el estudio de La Atalaya
+- [x] Reuniones: la semana con su programa de Vida y Ministerio y el estudio de La Atalaya, con sus ilustraciones
+- [x] Actualizaciones: la app avisa si hay versión nueva y la instala desde las releases
 
 ## Qué hay en el repositorio
 

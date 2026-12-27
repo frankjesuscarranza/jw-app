@@ -137,10 +137,13 @@ y cada una abre su propia pantalla:
 
 - **Vida y Ministerio**: el programa entero al estilo de la Guía de
   actividades, con sus tres bloques teñidos como en jw.org (Tesoros en verde
-  azulado, Maestros en dorado, Nuestra Vida Cristiana en rojo), cada punto
-  con su duración y sus párrafos de desarrollo, y las canciones con su icono.
+  azulado, Maestros en dorado, Nuestra Vida Cristiana en rojo) y su icono
+  propio (gema, espiga, ovejas: vectores en `res/drawable/`), cada punto
+  con su duración, sus párrafos de desarrollo y su ilustración con pie
+  (`AsyncImage` de Coil), y las canciones con su icono.
 - **Estudio de La Atalaya**: el artículo completo, con la canción, el tema,
-  los subtítulos, cada pregunta sobre su párrafo y el repaso final.
+  los subtítulos, cada pregunta sobre su párrafo, las ilustraciones con su
+  pie en el punto del texto que las cita, y el repaso final.
 
 El botón atrás (y «‹ Reuniones») vuelve a la portada.
 
@@ -149,7 +152,11 @@ Los datos salen de la Biblioteca en línea con la ruta propia
 `data/ReunionesWol.kt`, con tests sobre HTML real): la página semanal de wol
 da los dos documentos y los títulos de sección ya en el idioma de la app, y
 cada documento se baja como JSON. Tres peticiones por semana, con caché de
-30 días y memoria LRU de semanas vistas en el ViewModel.
+30 días y memoria LRU de semanas vistas en el ViewModel. Con servidor
+configurado, la misma ruta la sirve el servidor (ver `servidor/README.md`),
+que devuelve un JSON idéntico: el parser vive portado en los dos sitios, y
+un cambio de formato exige tocar ambos y subir la `v` de la petición
+(`ReunionesViewModel`) y de la clave de caché del servidor.
 
 ## Estudio: sección libre
 
@@ -161,7 +168,15 @@ los forks (ver `docs/decisiones.md`).
 
 Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída del
 PackageManager). Tarjetas: Idioma de la aplicación · Idioma de la Biblia ·
-Descargas · Servidor.
+Descargas · Servidor · Actualizaciones.
+
+La tarjeta **Actualizaciones** (`data/Actualizador.kt`) compara la versión
+instalada con la última release de GitHub (API pública, sin credenciales) al
+abrir Ajustes —como mucho una vez cada seis horas— o al pulsar «Buscar
+actualización». Si hay una más nueva (comparación numérica, nunca avisa de
+versiones viejas), descarga el APK de la release a la caché y abre el
+instalador del sistema (FileProvider + `REQUEST_INSTALL_PACKAGES`; Android
+pide una vez el permiso de instalar desde esta app).
 
 - **Idioma de la aplicación** (es/en/cat): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`. Los textos viven en `ui/Idioma.kt`
