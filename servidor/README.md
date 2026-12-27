@@ -35,7 +35,25 @@ de la cita en `scriptures`, que trae también el texto de los versículos citado
 a la publicación de origen («w24.07 25 párrs. 18, 19») va aparte, en `sources`, con el título
 del artículo y los párrafos citados.
 
-## Subir cambios
+## Desplegar desde cero (en cualquier máquina con Docker)
+
+```bash
+# 1. Llévate esta carpeta (servidor/) a la máquina, por ejemplo a ~/jw-api
+# 2. Dentro, clona la API en src/ (es lo único que no va en el repositorio):
+cd ~/jw-api
+git clone https://github.com/mtdvlpr-org/jw-api src
+# 3. Opcional: atender solo en una IP concreta (si no, atiende en todas):
+echo "JW_API_BIND=192.168.1.40" > .env
+# 4. Construir y arrancar:
+docker compose up -d --build
+# 5. Probar:
+curl http://localhost:3000/api/v1/daily-text?langwritten=S
+```
+
+Actualizar la API más adelante: `cd src && git pull && cd .. && docker compose up -d --build`.
+La caché vive en el volumen `datos`, así que reconstruir no la pierde.
+
+## Subir cambios al servidor de casa
 
 ```bash
 scp -r Dockerfile compose.yaml .dockerignore extra frank-server:jw-api/

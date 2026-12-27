@@ -1,6 +1,7 @@
 # API de JW (github.com/mtdvlpr-org/jw-api) más las rutas propias de extra/.
-# Solo accesible en la red local.
 # Actualizar: cd src && git pull && cd .. && docker compose up -d --build
+# Para atender solo en una interfaz (p. ej. la IP de red local del servidor),
+# crea un .env al lado con: JW_API_BIND=192.168.1.40
 services:
   api:
     build:
@@ -11,7 +12,7 @@ services:
     environment:
       TZ: Europe/Madrid
     ports:
-      - "192.168.1.40:3000:3000"
+      - "${JW_API_BIND:-0.0.0.0}:3000:3000"
     volumes:
       - datos:/app/.data # caché en disco de la API
 
