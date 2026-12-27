@@ -47,8 +47,10 @@ actualiza este documento en el mismo cambio.
 
 ## Biblioteca (`biblioteca/`, `data/Biblioteca.kt`)
 
-Estanterías de publicaciones corrientes de jw.org por categoría (libros,
-revistas, folletos, cancionero), con la portada y el tamaño del PDF.
+En dos pasos: primero las categorías en recuadros (libros, revistas,
+folletos, cancionero), con su icono y cuántas publicaciones tienen; al
+entrar en una, sus publicaciones con portada, título oficial y tamaño del
+PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
 
 - El catálogo es una lista de símbolos en `data/Biblioteca.kt`; los datos
   reales (título oficial, portada, enlace del PDF) vienen del servidor por

@@ -24,6 +24,9 @@ object T {
     val catFolletos get() = if (en) "Brochures" else "Folletos"
     val catCancionero get() = if (en) "Songbook" else "Cancionero"
     val descargado get() = if (en) "Downloaded" else "Descargado"
+    fun nPublicaciones(n: Int) =
+        if (en) (if (n == 1) "1 publication" else "$n publications")
+        else (if (n == 1) "1 publicación" else "$n publicaciones")
     val noSeDescargo get() = if (en) "Couldn't download. Try again." else "No se pudo descargar. Prueba otra vez."
     val sinVisorPdf get() = if (en) "No PDF viewer on this device." else "No hay visor de PDF en la tablet."
     val eliminarDescarga get() = if (en) "Delete this download?" else "¿Eliminar esta descarga?"
