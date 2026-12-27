@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import kotlin.math.exp
 
 // Con las animaciones quitadas en los ajustes de Android, Compose salta al final de cada
 // una por su cuenta: aquí no hay que comprobarlo.
@@ -28,18 +27,8 @@ internal fun fundido(ms: Int = 300) = ContentTransform(
     sizeTransform = null,
 )
 
-/** Lo que crece como mucho un icono de la barra, justo bajo el dedo. */
+/** Lo que crece como mucho el icono de la barra que se toca. */
 internal const val AUMENTO = 0.7f
-
-/**
- * Cercanía al dedo en campana: 1 justo debajo, cerca de 0,4 en la pestaña vecina y casi
- * nada en la siguiente. [ancho] es lo que ocupa una pestaña.
- */
-internal fun cercania(distancia: Float, ancho: Float): Float {
-    if (ancho <= 0f) return 0f
-    val d = distancia / (ancho * 0.75f)
-    return exp(-d * d / 2f)
-}
 
 /**
  * Desenfoca y atenúa mientras [activo]. Se anima al dibujar, sin recomponer. Antes de

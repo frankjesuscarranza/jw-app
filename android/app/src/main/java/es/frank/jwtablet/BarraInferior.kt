@@ -38,11 +38,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -65,7 +63,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.frank.jwtablet.ui.AUMENTO
-import es.frank.jwtablet.ui.cercania
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -75,15 +72,15 @@ import kotlin.math.abs
 internal data class Seccion(val id: Int, val nombre: String, val icono: Int)
 
 /**
- * La lupa de la barra: los iconos crecen según lo cerca que tengan el dedo. Solo se lee al
- * dibujar, así que mover el dedo no recompone nada.
+ * La lupa de la barra: crece solo el icono de la pestaña que se toca; los vecinos se quedan
+ * quietos. Solo se lee al dibujar, así que mover el dedo no recompone nada.
  */
 private class Lupa(private val alcance: CoroutineScope, cuantas: Int) {
     private val centros = FloatArray(cuantas)
     private val anchos = FloatArray(cuantas)
-    private var dedo by mutableFloatStateOf(0f)
-    private val fuerza = Animatable(0f)
-    private var subida: Job? = null
+    private val fuerzas = List(cuantas) { Animatable(0f) }
+    private val animaciones = arrayOfNulls<Job>(cuantas)
+    private var tocada: Int? = null
 
     // Quien ha quitado las animaciones en Android tampoco quiere iconos que saltan.
     private val quieta get() = alcance.coroutineContext[MotionDurationScale]?.scaleFactor == 0f
@@ -93,23 +90,30 @@ private class Lupa(private val alcance: CoroutineScope, cuantas: Int) {
         anchos[i] = ancho
     }
 
-    fun aumento(i: Int): Float = fuerza.value * cercania(dedo - centros[i], anchos[i])
+    fun aumento(i: Int): Float = fuerzas[i].value
 
-    fun mover(x: Float) {
-        dedo = x
-    }
-
-    fun apoyar(x: Float) {
-        dedo = x
-        if (!quieta) subida = alcance.launch { fuerza.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) }
+    /** El dedo está sobre la pestaña [i], o en un hueco si es null. */
+    fun tocar(i: Int?) {
+        if (i == tocada) return
+        // Al deslizar, la que se deja atrás encoge ya, sin acabar de crecer.
+        tocada?.let { encoger(it, esperar = false) }
+        tocada = i
+        if (i == null || quieta) return
+        animaciones[i]?.cancel()
+        animaciones[i] = alcance.launch { fuerzas[i].animateTo(1f, tween(140, easing = FastOutSlowInEasing)) }
     }
 
     /** Primero acaba de crecer: así también se nota en un toque corto. */
     fun soltar() {
-        val pendiente = subida ?: return
-        subida = alcance.launch {
-            pendiente.join()
-            fuerza.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
+        tocada?.let { encoger(it, esperar = true) }
+        tocada = null
+    }
+
+    private fun encoger(i: Int, esperar: Boolean) {
+        val subida = animaciones[i] ?: return
+        animaciones[i] = alcance.launch {
+            if (esperar) subida.join()
+            fuerzas[i].animateTo(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
         }
     }
 
@@ -120,7 +124,7 @@ private class Lupa(private val alcance: CoroutineScope, cuantas: Int) {
  * Barra de secciones: baja y con el nombre al lado del icono, para no quitar sitio al texto.
  * En pantallas estrechas (móvil) no caben así: el nombre va debajo del icono.
  *
- * Los iconos crecen bajo el dedo. Se puede deslizar por la barra y soltar en la sección
+ * El icono que se toca crece. Se puede deslizar por la barra y soltar en la sección
  * que se quiera, además de tocarla.
  */
 @Composable
@@ -149,14 +153,14 @@ internal fun BarraInferior(secciones: List<Seccion>, seccion: Int, onSeccion: (I
                         val toque = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         val primera = lupa.pestanaEn(toque.position.x)
                         var salio = false
-                        lupa.apoyar(toque.position.x)
+                        lupa.tocar(primera)
                         try {
                             while (true) {
                                 val dedo = awaitPointerEvent(PointerEventPass.Initial).changes
                                     .firstOrNull { it.id == toque.id } ?: break
                                 val aqui = lupa.pestanaEn(dedo.position.x)
                                 if (dedo.pressed) {
-                                    lupa.mover(dedo.position.x)
+                                    lupa.tocar(aqui)
                                     if (aqui != primera) salio = true
                                 } else {
                                     // Si no salió de su pestaña, el toque ya lo atiende ella. Un gesto
