@@ -1,0 +1,300 @@
+package es.frank.jwtablet
+
+import es.frank.jwtablet.reuniones.ReunionesScreen
+import es.frank.jwtablet.ui.T
+import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.frank.jwtablet.inicio.InicioViewModel
+import es.frank.jwtablet.navegacion.EnBiblia
+import es.frank.jwtablet.navegacion.EnTextoDiario
+import es.frank.jwtablet.navegacion.Historial
+import android.os.Build
+import android.os.Bundle
+import coil.Coil
+import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import es.frank.jwtablet.bible.BibleScreen
+import es.frank.jwtablet.bible.BibleViewModel
+import es.frank.jwtablet.inicio.InicioScreen
+import es.frank.jwtablet.pruebas.PruebasScreen
+import es.frank.jwtablet.perfil.PerfilScreen
+import es.frank.jwtablet.ui.JwTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Imágenes: guardadas en disco aunque el servidor diga que caducan (las portadas no
+        // cambian), sin fundidos y con un límite de memoria moderado.
+        Coil.setImageLoader(
+            ImageLoader.Builder(applicationContext)
+                .respectCacheHeaders(false)
+                .crossfade(false)
+                .memoryCache { MemoryCache.Builder(applicationContext).maxSizePercent(0.15).build() }
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(cacheDir.resolve("imagenes"))
+                        .maxSizeBytes(150L * 1024 * 1024)
+                        .build()
+                }
+                .build()
+        )
+        enableEdgeToEdge()
+        // Sin esto algunos sistemas (HyperOS) pintan una franja clara bajo la barra de la app.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        setContent {
+            JwTheme { App() }
+        }
+    }
+}
+
+@Composable
+private fun App() {
+    var seccion by rememberSaveable { mutableIntStateOf(INICIO) }
+    // La misma Biblia para toda la app: así una cita del texto diario puede abrirla.
+    val biblia: BibleViewModel = viewModel()
+    val inicio: InicioViewModel = viewModel()
+
+    // Saltos hechos al abrir citas o referencias: el aviso «Volver a…» y el botón atrás vuelven.
+    val pila by Historial.pila.collectAsStateWithLifecycle()
+    val volver: () -> Unit = {
+        when (val lugar = Historial.sacar()) {
+            is EnTextoDiario -> {
+                inicio.irA(lugar.fecha, lugar.scroll)
+                seccion = INICIO
+            }
+            is EnBiblia -> {
+                biblia.volverA(lugar)
+                seccion = BIBLIA
+            }
+            null -> Unit
+        }
+    }
+    BackHandler(enabled = pila.isNotEmpty(), onBack = volver)
+    // Las pruebas de la API viven bajo Ajustes: atrás vuelve allí.
+    BackHandler(enabled = seccion == PRUEBAS) { seccion = PERFIL }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    ),
+            ) {
+                // Cambiar de sección es un fundido rápido.
+                AnimatedContent(
+                    targetState = seccion,
+                    transitionSpec = { (fadeIn(tween(150)) togetherWith fadeOut(tween(80))).using(null) },
+                    label = "seccion",
+                ) { actual ->
+                    when (actual) {
+                        INICIO -> InicioScreen(
+                            onAbrirVersiculo = { libro, capitulo, versiculo ->
+                                Historial.apilar(inicio.lugarActual())
+                                biblia.open(libro, capitulo, versiculo)
+                                seccion = BIBLIA
+                            },
+                            vm = inicio,
+                        )
+                        BIBLIA -> BibleScreen(biblia)
+                        PERFIL -> PerfilScreen(inicio, onPruebas = { seccion = PRUEBAS })
+                        REUNIONES -> ReunionesScreen()
+                        else -> PruebasScreen()
+                    }
+                }
+
+                // «Volver a…»: abajo, sobre el contenido, mientras haya un sitio al que volver.
+                var ultimoAviso by remember { mutableStateOf("") }
+                pila.lastOrNull()?.let { ultimoAviso = it.aviso }
+                AvisoVolverAnimado(
+                    visible = pila.isNotEmpty(),
+                    texto = ultimoAviso,
+                    onVolver = volver,
+                    onCerrar = Historial::vaciar,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+                )
+            }
+            BarraInferior(
+                seccion = seccion,
+                onSeccion = {
+                    // Entrar en «Biblia» (o volver a pulsarla) lleva a la lista de todos los
+                    // libros: la pestaña siempre empieza por su raíz.
+                    if (it == BIBLIA) biblia.requestBooks()
+                    // Al cambiar de sección a mano ya no hay vuelta pendiente: fuera el aviso.
+                    if (it != seccion) Historial.vaciar()
+                    seccion = it
+                },
+            )
+        }
+    }
+}
+
+/** El aviso «Volver a…» entra subiendo un poco y sale igual. */
+@Composable
+private fun AvisoVolverAnimado(
+    visible: Boolean,
+    texto: String,
+    onVolver: () -> Unit,
+    onCerrar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(160)) + slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 2 },
+        exit = fadeOut(tween(110)) + slideOutVertically(tween(140)) { it / 2 },
+        modifier = modifier,
+    ) {
+        AvisoVolver(texto = texto, onVolver = onVolver, onCerrar = onCerrar)
+    }
+}
+
+/** Píldora clara, a juego con el papel, con «Volver a …» y una cruz para olvidar los saltos. */
+@Composable
+private fun AvisoVolver(texto: String, onVolver: () -> Unit, onCerrar: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = scheme.surface,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        shadowElevation = 4.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onVolver)
+                    .padding(start = 18.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_atras),
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(texto, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+            Box(Modifier.width(1.dp).height(20.dp).background(scheme.outlineVariant))
+            IconButton(onClick = onCerrar, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_cerrar),
+                    contentDescription = T.olvidar,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Barra de secciones: baja y con el nombre al lado del icono, para no quitar sitio al texto. */
+@Composable
+private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(color = scheme.surfaceContainer) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                )
+                .height(48.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SECCIONES.forEach { (id, nombre, icono) ->
+                val actual = id == seccion
+                Surface(
+                    onClick = { onSeccion(id) },
+                    shape = RoundedCornerShape(50),
+                    color = if (actual) scheme.secondaryContainer else Color.Transparent,
+                    contentColor = if (actual) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                ) {
+                    Row(
+                        Modifier.widthIn(min = 120.dp).padding(horizontal = 18.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(nombre, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val INICIO = 0
+private const val BIBLIA = 1
+// Pruebas no está en la barra: se llega desde Ajustes → Servidor personalizado.
+private const val PRUEBAS = 2
+private const val PERFIL = 3
+private const val REUNIONES = 4
+
+private val SECCIONES get() = listOf(
+    Triple(INICIO, T.inicio, R.drawable.ic_inicio),
+    Triple(BIBLIA, T.biblia, R.drawable.ic_libro),
+    Triple(REUNIONES, T.reuniones, R.drawable.ic_reuniones),
+    Triple(PERFIL, T.ajustes, R.drawable.ic_ajustes),
+)

@@ -1,0 +1,5 @@
+# Paquetes compilados: se publican en Releases, no en el repositorio.
+*.apk
+
+# Capturas sueltas de pruebas.
+captura-*.png

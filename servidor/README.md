@@ -1,0 +1,24 @@
+# Servidor
+
+Copia de lo que hay en `~/jw-api` del servidor de casa (`ssh frank-server`), menos `src/`,
+que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.
+
+- `Dockerfile`, `compose.yaml`: cómo se compila y arranca la API (`http://192.168.1.40:3000`).
+- `extra/`: rutas propias que se copian encima del clon al compilar, sin modificarlo.
+  - `GET /api/v1/daily-text?langwritten=S&date=AAAA-MM-DD`: texto diario de un día.
+  - `GET /api/v1/daily-text/year?langwritten=S&year=AAAA`: todos los textos de un año.
+  - `GET /api/v1/daily-text/source?langwritten=S&date=AAAA-MM-DD`: enlace al artículo de la
+    Biblioteca en línea del que sale el comentario de ese día (se lo pregunta a wol.jw.org).
+
+Los textos salen del EPUB oficial de «Examinemos las Escrituras todos los días» de ese año.
+Las citas bíblicas llegan como enlaces `bible://libro/capítulo/versículo#n`; n es la posición
+de la cita en `scriptures`, que trae también el texto de los versículos citados. La referencia
+a la publicación de origen («w24.07 25 párrs. 18, 19») va aparte, en `sources`, con el título
+del artículo y los párrafos citados.
+
+## Subir cambios
+
+```bash
+scp -r Dockerfile compose.yaml .dockerignore extra frank-server:jw-api/
+ssh frank-server 'cd ~/jw-api && docker compose up -d --build'
+```

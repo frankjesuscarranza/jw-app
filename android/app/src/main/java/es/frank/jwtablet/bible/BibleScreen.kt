@@ -1,0 +1,2459 @@
+package es.frank.jwtablet.bible
+
+import es.frank.jwtablet.ui.asentarEn
+import androidx.compose.animation.scaleIn
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material3.ColorScheme
+import androidx.compose.foundation.lazy.LazyListScope
+import es.frank.jwtablet.ui.T
+import kotlin.math.abs
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.mutableIntStateOf
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.ui.input.pointer.pointerInput
+import es.frank.jwtablet.ui.Literata
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.activity.compose.BackHandler
+import es.frank.jwtablet.ui.Esqueleto
+import es.frank.jwtablet.ui.ParrafoEsqueleto
+import es.frank.jwtablet.ui.rememberPulso
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.TransformOrigin
+import kotlin.math.roundToInt
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.IntrinsicSize
+import es.frank.jwtablet.data.BookInfo
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import coil.request.ImageRequest
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import es.frank.jwtablet.R
+import es.frank.jwtablet.data.Chapter
+import es.frank.jwtablet.data.NumberedBook
+import es.frank.jwtablet.data.plainCitation
+import es.frank.jwtablet.data.sourceMatches
+import es.frank.jwtablet.data.thumbnailUrl
+
+private val ANCHO_LECTURA = 720.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BibleScreen(vm: BibleViewModel = viewModel()) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    // Selector de libro y capítulo: ocupa toda la pantalla mientras está abierto.
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    // Libro cuyos capítulos se están eligiendo; null = se ven todos los libros.
+    var pickerBook by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Si el selector se abrió desde el lector se puede cerrar con la X; si se llegó por la
+    // pestaña es la raíz de la Biblia y no hay nada anterior a lo que volver.
+    var pickerCerrable by rememberSaveable { mutableStateOf(true) }
+    val chapter = ui.data
+    val selected = ui.selected
+
+    val askBooks by vm.askBooks.collectAsStateWithLifecycle()
+    LaunchedEffect(askBooks) {
+        if (askBooks) {
+            pickerBook = null
+            pickerCerrable = false
+            showPicker = true
+            vm.booksShown()
+        }
+    }
+
+    val info by vm.info.collectAsStateWithLifecycle()
+    val infoFallida by vm.infoFallida.collectAsStateWithLifecycle()
+    LaunchedEffect(ui.book) { vm.loadInfo(ui.book) }
+    LaunchedEffect(pickerBook) { pickerBook?.let(vm::loadInfo) }
+
+    BackHandler(enabled = showPicker) {
+        if (pickerBook != null) pickerBook = null else showPicker = false
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 840.dp
+
+        val reader: @Composable (Modifier) -> Unit = { modifier ->
+            Reader(
+                ui = ui,
+                info = info[ui.book],
+                onBooks = {
+                    pickerBook = null
+                    pickerCerrable = true
+                    showPicker = true
+                },
+                onChapters = {
+                    pickerBook = ui.book
+                    pickerCerrable = true
+                    showPicker = true
+                },
+                // En pantalla estrecha, al llegar desde una cita el versículo queda marcado pero
+                // sin abrir las notas, que lo taparían: se abren al tocarlo.
+                onVerse = { vs -> if (!wide && ui.arrived && vs == ui.selected) vm.showNotes() else vm.select(vs) },
+                onPrevious = vm::previous,
+                onNext = vm::next,
+                onFont = vm::changeFont,
+                onRetry = vm::retry,
+                posicionInicial = vm.posicionActual,
+                scrollAtendido = { vm.scrollAtendido },
+                onScrollAtendido = { vm.scrollAtendido = it },
+                onPosicion = vm::recordarPosicion,
+                onLimpiar = { vm.select(null) },
+                onFavoritos = vm::alternarFavoritos,
+                modifier = modifier,
+            )
+        }
+
+        AnimatedContent(
+            targetState = showPicker,
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
+                    fadeOut(tween(90))
+            },
+            label = "selector",
+        ) { picker ->
+        if (picker) {
+            Picker(
+                ui = ui,
+                pickedBook = pickerBook,
+                onPickedBook = { pickerBook = it },
+                info = info,
+                infoFallida = infoFallida,
+                onPick = { book, chapterNumber, verse ->
+                    vm.open(book, chapterNumber, verse)
+                    showPicker = false
+                },
+                onCita = { book, chapterNumber, verse ->
+                    vm.saltar(book, chapterNumber, verse)
+                    showPicker = false
+                },
+                onRetry = vm::loadBooks,
+                onClose = { showPicker = false },
+                cerrable = pickerCerrable,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (wide) {
+            // Qué versículos del panel están desplegados: vive aquí para sobrevivir
+            // a la transición del panel cuando se marca otro versículo.
+            val desplegados = remember(chapter) { mutableStateListOf<String>() }
+            Row(Modifier.fillMaxSize()) {
+                reader(Modifier.weight(1f).fillMaxHeight())
+                // El panel entra deslizándose un poco desde la derecha; al cambiar de versículo,
+                // fundido. Su ancho no se anima: la lectura se recoloca una sola vez.
+                AnimatedContent(
+                    targetState = if (chapter != null && selected != null) chapter to selected else null,
+                    transitionSpec = {
+                        val entrada = if (initialState == null) {
+                            fadeIn(tween(170)) + slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 6 }
+                        } else {
+                            fadeIn(tween(140))
+                        }
+                        (entrada togetherWith fadeOut(tween(90))).using(null)
+                    },
+                    label = "notas",
+                ) { abierto ->
+                    if (abierto != null) {
+                        Row(Modifier.fillMaxHeight()) {
+                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            NotesPanel(
+                                chapter = abierto.first,
+                                vs = abierto.second,
+                                marcados = ui.marcados,
+                                desplegados = desplegados,
+                                onClose = { vm.select(null) },
+                                onOpenVerse = vm::openVerse,
+                                modifier = Modifier.width(380.dp).fillMaxHeight(),
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            reader(Modifier.fillMaxSize())
+            val desplegados = remember(chapter) { mutableStateListOf<String>() }
+            if (chapter != null && selected != null && !ui.arrived) {
+                ModalBottomSheet(onDismissRequest = { vm.select(null) }) {
+                    NotesPanel(
+                        chapter = chapter,
+                        vs = selected,
+                        marcados = ui.marcados,
+                        desplegados = desplegados,
+                        onClose = { vm.select(null) },
+                        onOpenVerse = vm::openVerse,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+        }
+    }
+}
+
+// ───────────────────────── Lectura ─────────────────────────
+
+@Composable
+private fun Reader(
+    ui: BibleUi,
+    info: BookInfo?,
+    onBooks: () -> Unit,
+    onChapters: () -> Unit,
+    onVerse: (String?) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onFont: (Float) -> Unit,
+    onRetry: () -> Unit,
+    posicionInicial: Pair<Int, Int>,
+    scrollAtendido: () -> Int,
+    onScrollAtendido: (Int) -> Unit,
+    onPosicion: (Int, Int) -> Unit,
+    onLimpiar: () -> Unit,
+    onFavoritos: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // Al volver a la pestaña, la lectura sigue donde estaba.
+    val listState = rememberLazyListState(posicionInicial.first, posicionInicial.second)
+    val chapter = ui.data
+    val conPortada = ui.error == null && (ui.loading || chapter != null) && ui.currentBook != null
+    // La barra es transparente mientras se ve la portada (la imagen sube por detrás) y se vuelve
+    // opaca, con su línea, cuando el texto empieza a pasar por debajo.
+    val umbral = with(LocalDensity.current) { (ALTO_PORTADA_LECTURA - SOLAPE_LECTURA - BARRA_LECTURA).toPx() }
+    val tapada by remember(listState, umbral) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > umbral }
+    }
+    val opacidadAnimada = animateFloatAsState(if (!conPortada || tapada) 1f else 0f, tween(150), label = "barra")
+    val opacidad = { opacidadAnimada.value }
+
+    // Dirección del último cambio de capítulo: lo que se lee se despide con un fundido breve
+    // y el texto nuevo entra empujado desde ese lado. Solo alfa y desplazamiento, al dibujar.
+    val empuje = remember { mutableFloatStateOf(0f) }
+    val aparicion = remember { Animatable(1f) }
+    val alcanceCambios = rememberCoroutineScope()
+    val alAnterior: () -> Unit = {
+        empuje.floatValue = -1f
+        alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onPrevious() }
+    }
+    val alSiguiente: () -> Unit = {
+        empuje.floatValue = 1f
+        alcanceCambios.launch { aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing)); onNext() }
+    }
+
+    Box(modifier) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                // Deslizar en horizontal pasa de capítulo, como las hojas de un libro.
+                .pointerInput(Unit) {
+                    val umbral = 64.dp.toPx()
+                    var arrastre = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { arrastre = 0f },
+                        onDragEnd = {
+                            if (arrastre <= -umbral) alSiguiente()
+                            else if (arrastre >= umbral) alAnterior()
+                        },
+                    ) { _, cuanto -> arrastre += cuanto }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                ui.error != null -> Box(Modifier.padding(top = BARRA_LECTURA)) { ErrorBox(ui.error, onRetry) }
+                ui.loading || chapter != null ->
+                    ChapterText(
+                        ui, info, chapter.takeUnless { ui.loading }, listState, onVerse, alAnterior, alSiguiente,
+                        scrollAtendido, onScrollAtendido, onPosicion, empuje, aparicion,
+                    )
+            }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    // Se pinta al dibujar: el fundido de la barra no recompone sus botones.
+                .drawBehind { drawRect(scheme.background.copy(alpha = opacidad())) }
+                    .height(BARRA_LECTURA)
+                    .padding(start = 16.dp, end = 8.dp, top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Dos botones: el libro abre la lista de todos los libros; el número, sus capítulos.
+                NavChip(
+                    text = ui.currentBook?.book?.standardName ?: T.libroN(ui.book),
+                    description = T.verLibros,
+                    onClick = onBooks,
+                    modifier = Modifier.widthIn(max = 300.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                NavChip(
+                    text = T.capituloN(ui.chapter),
+                    description = T.verCapitulos,
+                    onClick = onChapters,
+                )
+                Spacer(Modifier.width(10.dp))
+                // Las flechas viven pegadas al capítulo, que es lo que cambian.
+                BotonRedondo(R.drawable.ic_anterior, T.capAnterior, alAnterior)
+                Spacer(Modifier.width(6.dp))
+                BotonRedondo(R.drawable.ic_siguiente, T.capSiguiente, alSiguiente)
+                Spacer(Modifier.weight(1f))
+                AjustesDeLectura(ui.fontSize, onFont)
+            }
+            HorizontalDivider(
+                Modifier.graphicsLayer { alpha = opacidad() },
+                color = scheme.outlineVariant,
+            )
+        }
+
+        val contexto = LocalContext.current
+        val portapapeles = LocalClipboardManager.current
+        val seleccion = {
+            val cap = ui.data
+            if (cap == null) null
+            else textoDeSeleccion(cap, ui.currentBook?.book?.standardName ?: T.libroN(ui.book), ui.chapter, ui.marcados)
+        }
+        BarraSeleccion(
+            cuantos = ui.marcados.size,
+            favorito = ui.marcados.isNotEmpty() && ui.favoritos.containsAll(ui.marcados),
+            onCopiar = {
+                seleccion()?.let {
+                    portapapeles.setText(AnnotatedString(it))
+                    Toast.makeText(contexto, T.copiado, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onCompartir = {
+                seleccion()?.let {
+                    val envio = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, it)
+                    }
+                    contexto.startActivity(Intent.createChooser(envio, null))
+                }
+            },
+            onFavorito = onFavoritos,
+            onCerrar = onLimpiar,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+        )
+    }
+}
+
+/** Acciones sobre los versículos marcados: copiar, compartir, favorito. */
+@Composable
+private fun BarraSeleccion(
+    cuantos: Int,
+    favorito: Boolean,
+    onCopiar: () -> Unit,
+    onCompartir: () -> Unit,
+    onFavorito: () -> Unit,
+    onCerrar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Recordado para que el texto no cambie durante la animación de salida.
+    var ultimos by remember { mutableIntStateOf(1) }
+    if (cuantos > 0) ultimos = cuantos
+    AnimatedVisibility(
+        visible = cuantos > 0,
+        enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { it / 2 },
+        exit = fadeOut(tween(110)) + slideOutVertically(tween(140)) { it / 2 },
+        modifier = modifier,
+    ) {
+        val scheme = MaterialTheme.colorScheme
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = scheme.surface,
+            contentColor = scheme.onSurface,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            shadowElevation = 4.dp,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Text(
+                    text = T.nVersiculos(ultimos),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(10.dp))
+                TextButton(onClick = onCopiar) {
+                    Icon(painterResource(R.drawable.ic_copiar), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(T.copiar)
+                }
+                TextButton(onClick = onCompartir) {
+                    Icon(painterResource(R.drawable.ic_compartir), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(T.compartir)
+                }
+                IconButton(onClick = onFavorito) {
+                    Icon(
+                        painterResource(if (favorito) R.drawable.ic_estrella_llena else R.drawable.ic_estrella),
+                        contentDescription = if (favorito) "Quitar de favoritos" else T.guardarFavoritos,
+                        tint = if (favorito) scheme.primary else scheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onCerrar) {
+                    Icon(
+                        painterResource(R.drawable.ic_cerrar),
+                        contentDescription = T.cerrarSeleccion,
+                        tint = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** El texto de los versículos marcados, listo para copiar o compartir, con su referencia. */
+private fun textoDeSeleccion(cap: Chapter, libro: String, capitulo: Int, vss: List<String>): String? {
+    val versos = vss.mapNotNull { id -> cap.verses.firstOrNull { it.vsID == id } }.sortedBy { it.verseNumber }
+    if (versos.isEmpty()) return null
+    val cuerpo = versos.joinToString(" ") { v ->
+        ETIQUETA_HTML.replace(v.content, " ")
+            .replace("*", "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .removePrefix("${v.verseNumber}")
+            .trim()
+    }
+    val numeros = versos.map { it.verseNumber }
+    return "$cuerpo\n($libro $capitulo:${compactar(numeros)})"
+}
+
+/** Números seguidos se compactan: «5-7, 9». */
+private fun compactar(numeros: List<Int>): String {
+    val partes = mutableListOf<String>()
+    var i = 0
+    while (i < numeros.size) {
+        var j = i
+        while (j + 1 < numeros.size && numeros[j + 1] == numeros[j] + 1) j++
+        partes += if (j > i) "${numeros[i]}-${numeros[j]}" else "${numeros[i]}"
+        i = j + 1
+    }
+    return partes.joinToString(", ")
+}
+
+/** Alto de la barra de lectura (libro, capítulo, letra, anterior/siguiente). */
+private val BARRA_LECTURA = 66.dp
+private val ALTO_PORTADA_LECTURA = BARRA_LECTURA + 176.dp
+/** Cuánto del final de la portada de lectura queda bajo el texto, fundiéndose. */
+private val SOLAPE_LECTURA = 36.dp
+
+/** Ocupa [cuanto] menos de alto de lo que mide: lo que viene después se monta encima. */
+private fun Modifier.solapar(cuanto: Dp) = layout { medible, limites ->
+    val colocable = medible.measure(limites)
+    layout(colocable.width, (colocable.height - cuanto.roundToPx()).coerceAtLeast(0)) {
+        colocable.place(0, 0)
+    }
+}
+
+@Composable
+private fun ChapterText(
+    ui: BibleUi,
+    info: BookInfo?,
+    /** null mientras se carga: se ve la portada y un esqueleto del texto. */
+    chapter: Chapter?,
+    listState: LazyListState,
+    onVerse: (String?) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    scrollAtendido: () -> Int,
+    onScrollAtendido: (Int) -> Unit,
+    onPosicion: (Int, Int) -> Unit,
+    empuje: MutableFloatState,
+    aparicion: Animatable<Float, AnimationVector1D>,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val margenArriba = with(LocalDensity.current) { (BARRA_LECTURA + 20.dp).toPx() }
+    val tramoAsentar = with(LocalDensity.current) { 160.dp.toPx() }
+    val colors = ReaderColors(
+        number = scheme.onSurfaceVariant,
+        numberWithNotes = scheme.primary,
+        accent = scheme.primary,
+    )
+    val withNotes = remember(chapter) {
+        if (chapter == null) return@remember emptySet()
+        val notas = chapter.commentaries.filter { !it.content.isNullOrBlank() }
+        chapter.verses.filter { v ->
+            val n = v.vsID.toLongOrNull()
+            n != null && notas.any { sourceMatches(it.source, n) }
+        }.map { it.vsID }.toSet()
+    }
+    val blocks = remember(chapter, colors) { chapter?.let { buildBlocks(it, withNotes, colors) }.orEmpty() }
+    val introId = remember(chapter) {
+        chapter?.verses?.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000).toString() }
+    }
+    val hasIntro = remember(chapter, introId) {
+        val n = introId?.toLongOrNull()
+        chapter != null && (
+            chapter.chapterOutlines.any { !it.content.isNullOrBlank() } ||
+                (n != null && chapter.commentaries.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) })
+            )
+    }
+
+    // Cada salto (otro capítulo, una cita, volver a un sitio) se atiende una sola vez: al volver
+    // a la pestaña la lectura sigue donde estaba. Ir a un versículo o volver se ve deslizarse.
+    // En cuanto empieza la carga, arriba del todo: la portada queda fija y el esqueleto debajo,
+    // así el texto nuevo no pega un salto al llegar.
+    LaunchedEffect(ui.loading) {
+        if (ui.loading) listState.scrollToItem(0)
+    }
+    LaunchedEffect(chapter, ui.scrollTick) {
+        if (chapter == null || ui.scrollTick == scrollAtendido()) return@LaunchedEffect
+        onScrollAtendido(ui.scrollTick)
+        val volver = ui.restaurar
+        val target = ui.scrollTo
+        val index = if (target != null) blocks.indexOfFirst { b -> b.ranges.any { it.vs == target } } else -1
+        when {
+            // Un solo gesto suave hasta el destino; el tope deja el versículo bajo la barra.
+            volver != null -> {
+                empuje.floatValue = 0f
+                listState.asentarEn(volver.first, -volver.second, tramoAsentar)
+            }
+            index >= 0 -> {
+                empuje.floatValue = 0f
+                listState.asentarEn(index + 1, margenArriba.roundToInt(), tramoAsentar)
+            }
+            else -> listState.scrollToItem(0)
+        }
+    }
+
+    // El texto entra con un fundido corto cuando llega un capítulo, y el esqueleto también,
+    // para que nada aparezca de golpe. Solo cambia el alfa en la fase de dibujo.
+    LaunchedEffect(chapter) {
+        if (chapter == null) {
+            aparicion.animateTo(1f, tween(200, easing = LinearOutSlowInEasing))
+        } else {
+            aparicion.snapTo(0f)
+            aparicion.animateTo(1f, tween(260, easing = LinearOutSlowInEasing))
+        }
+    }
+    // Dónde está la lectura, para volver a ella. Solo apunta números: no recompone nada.
+    LaunchedEffect(listState, chapter) {
+        if (chapter == null) return@LaunchedEffect
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (indice, desplazamiento) -> onPosicion(indice, desplazamiento) }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item(key = "cabecera") {
+            val libro = ui.currentBook
+            if (libro != null) {
+                val tramoTexto = with(LocalDensity.current) { 100.dp.toPx() }
+                PortadaLibro(
+                    libro = libro,
+                    info = info,
+                    alto = ALTO_PORTADA_LECTURA,
+                    margenTexto = 32.dp,
+                    anchoTexto = ANCHO_LECTURA,
+                    arriba = BARRA_LECTURA,
+                    abajo = SOLAPE_LECTURA,
+                    // El texto de la portada se queda atrás y se disuelve antes de chocar con la barra.
+                    subida = {
+                        if (listState.firstVisibleItemIndex > 0) tramoTexto
+                        else minOf(listState.firstVisibleItemScrollOffset.toFloat(), tramoTexto)
+                    },
+                    // A todo el ancho, desde arriba del todo (bajo la barra) y con el texto
+                    // montado sobre su final.
+                    modifier = Modifier.fillMaxWidth().sangrado(32.dp).solapar(SOLAPE_LECTURA),
+                ) {
+                    if (hasIntro && introId != null) {
+                        TextButton(
+                            onClick = { onVerse(introId) },
+                            contentPadding = PaddingValues(horizontal = 0.dp),
+                        ) { Text(T.introEsquema) }
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(BARRA_LECTURA + 12.dp))
+            }
+        }
+        if (chapter == null) {
+            item(key = "esqueleto") { TextoEsqueleto(ui.fontSize) }
+            return@LazyColumn
+        }
+        items(blocks.size) { i ->
+            Box(
+                Modifier.graphicsLayer {
+                    alpha = aparicion.value
+                    translationX = empuje.floatValue * (1f - aparicion.value) * 22.dp.toPx()
+                },
+            ) {
+                BlockText(blocks[i], ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerse)
+            }
+        }
+        item(key = "pie") {
+            Row(
+                Modifier
+                    .widthIn(max = ANCHO_LECTURA)
+                    .fillMaxWidth()
+                    .padding(top = 40.dp)
+                    .graphicsLayer { alpha = aparicion.value },
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                OutlinedButton(onClick = onPrevious) { Text(T.anterior) }
+                OutlinedButton(onClick = onNext) { Text(T.siguiente) }
+            }
+        }
+    }
+}
+
+/** El texto del capítulo mientras llega: párrafos falsos del tamaño de la letra elegida. */
+
+@Composable
+private fun TextoEsqueleto(fontSize: Float) {
+    val pulso = rememberPulso()
+    val alto = (fontSize * 0.75f).dp
+    val interlineado = (fontSize * 0.85f).dp
+    Column(Modifier.widthIn(max = ANCHO_LECTURA).fillMaxWidth().padding(top = 8.dp)) {
+        listOf(6, 4, 7).forEach { lineas ->
+            ParrafoEsqueleto(lineas, pulso, alto = alto, interlineado = interlineado)
+            Spacer(Modifier.height(fontSize.dp * 1.4f))
+        }
+    }
+}
+
+@Composable
+private fun BlockText(
+    block: Block,
+    selected: String?,
+    marcados: List<String>,
+    favoritos: Set<String>,
+    fontSize: Float,
+    onVerse: (String?) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val onVerseState = rememberUpdatedState(onVerse)
+    val cuerpo = block.text.text
+
+    // Selección: un velo cálido muy suave dibujado bajo el texto (nunca un bloque chillón).
+    val resaltar = remember(block, selected, marcados) {
+        val activos = (marcados + listOfNotNull(selected)).toSet()
+        block.ranges.filter { it.vs in activos }
+    }
+    val aparicionSel = remember { Animatable(1f) }
+    LaunchedEffect(selected) {
+        if (selected != null && resaltar.any { it.vs == selected }) {
+            aparicionSel.snapTo(0f)
+            aparicionSel.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
+        }
+    }
+
+    // Medidas antiguas: subrayadas; al tocarlas, una burbuja sobre la palabra con la conversión.
+    val medidas = remember(block) { Medidas.en(block.text.text) }
+    var medida by remember(block) { mutableStateOf<Medidas.Medida?>(null) }
+    var trazado by remember(block) { mutableStateOf<TextLayoutResult?>(null) }
+
+    val shown = remember(block, favoritos) {
+        buildAnnotatedString {
+            append(block.text)
+            block.ranges.forEach { r ->
+                if (r.vs in favoritos) {
+                    // El número del versículo, en terracota y negrita: la marca de favorito.
+                    val texto = block.text.text
+                    var fin = r.start
+                    while (fin < r.end && fin < texto.length && texto[fin].isDigit()) fin++
+                    if (fin > r.start) {
+                        addStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.Bold), r.start, fin)
+                    }
+                }
+            }
+            medidas.forEach { md ->
+                addStyle(SpanStyle(textDecoration = TextDecoration.Underline), md.start, md.end)
+            }
+        }
+    }
+
+    // Como un libro: justificado con guiones en español y un partidor de líneas de párrafo.
+    val base = TextStyle(
+        fontFamily = Literata,
+        fontSize = fontSize.sp,
+        lineHeight = (fontSize * 1.62f).sp,
+        color = scheme.onSurface,
+        textAlign = TextAlign.Justify,
+        hyphens = Hyphens.Auto,
+        lineBreak = LineBreak.Paragraph,
+        localeList = LocaleList("es"),
+    )
+    val style = when (block.kind) {
+        BlockKind.HEADING -> base.copy(
+            fontStyle = FontStyle.Italic,
+            color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        // El verso mantiene su borde derecho natural.
+        BlockKind.POETRY, BlockKind.POETRY_INDENT -> base.copy(textAlign = TextAlign.Start)
+        else -> base
+    }
+    val start = when (block.kind) {
+        BlockKind.POETRY -> 12.dp
+        BlockKind.POETRY_INDENT -> 40.dp
+        else -> 0.dp
+    }
+    val top = when {
+        block.gapBefore -> (fontSize * 0.7f).dp
+        block.kind == BlockKind.PROSE -> 0.dp
+        else -> 2.dp
+    }
+    Box(
+        Modifier
+            .widthIn(max = ANCHO_LECTURA)
+            .fillMaxWidth()
+            .padding(start = start, top = top),
+    ) {
+        val tinte = scheme.primary.copy(alpha = 0.09f)
+        val densidad = LocalDensity.current
+        // Franjas de altura uniforme ancladas a la línea base, como un subrayador de verdad:
+        // ni cajas gigantes en la línea del número de capítulo ni muescas en los voladitos.
+        val franjas = remember(resaltar, trazado, fontSize) {
+            val t = trazado ?: return@remember emptyList()
+            with(densidad) {
+                val arriba = (fontSize * 1.02f).sp.toPx()
+                val abajo = (fontSize * 0.34f).sp.toPx()
+                val margen = 3.dp.toPx()
+                val texto = t.layoutInput.text.text
+                fun esHueco(c: Char) = c == '\u00A0' || c == '\u202F' || c.isWhitespace()
+                resaltar.map { r ->
+                    val fin = minOf(r.end, texto.length)
+                    val rects = mutableListOf<Rect>()
+                    if (fin > r.start) {
+                        val l0 = t.getLineForOffset(r.start)
+                        val l1 = t.getLineForOffset(fin - 1)
+                        for (linea in l0..l1) {
+                            // Primer y último carácter visible del rango en esta línea: la franja
+                            // abraza los glifos reales (voladitos incluidos), nunca los espacios.
+                            var ini = maxOf(r.start, t.getLineStart(linea))
+                            var cab = minOf(fin, t.getLineEnd(linea, visibleEnd = true))
+                            while (ini < cab && esHueco(texto[ini])) ini++
+                            while (cab > ini && esHueco(texto[cab - 1])) cab--
+                            if (ini >= cab) continue
+                            val est = estiradoDeLinea(t, texto, linea, block.kind == BlockKind.PROSE)
+                            val comienzo = t.getLineStart(linea)
+                            val izq = t.getBoundingBox(ini).left + espaciosEntre(texto, comienzo, ini) * est
+                            val der = t.getBoundingBox(cab - 1).right + espaciosEntre(texto, comienzo, cab - 1) * est
+                            if (der <= izq) continue
+                            val base = t.getLineBaseline(linea)
+                            rects += Rect(izq - margen, base - arriba, der + margen, base + abajo)
+                        }
+                    }
+                    Triple(r.vs, rects.toList(), r.vs == selected)
+                }
+            }
+        }
+        // Al desmarcar, la franja no se esfuma de golpe: se desvanece en su sitio.
+        var salientes by remember(block) { mutableStateOf(emptyList<Rect>()) }
+        val fuga = remember(block) { Animatable(0f) }
+        var previas by remember(block) { mutableStateOf(emptyList<Triple<String, List<Rect>, Boolean>>()) }
+        LaunchedEffect(franjas) {
+            val ahora = franjas.map { it.first }.toSet()
+            val fuera = previas.filter { it.first !in ahora }.flatMap { it.second }
+            previas = franjas
+            if (fuera.isNotEmpty()) {
+                salientes = fuera
+                fuga.snapTo(1f)
+                fuga.animateTo(0f, tween(240, easing = LinearOutSlowInEasing))
+                salientes = emptyList()
+            }
+        }
+        BasicText(
+            text = shown,
+            style = style,
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(block) {
+                    detectTapGestures { pos ->
+                        val t = trazado ?: return@detectTapGestures
+                        val n = t.lineCount
+                        fun altoDe(i: Int): Float = when {
+                            n == 1 -> t.size.height.toFloat()
+                            i + 1 < n -> t.getLineTop(i + 1) - t.getLineTop(i)
+                            else -> t.getLineTop(n - 1) - t.getLineTop(n - 2)
+                        }
+                        // Solo getLineBaseline coincide con el texto tal y como se pinta: cuando
+                        // el número grande de capítulo sobresale, Android baja el dibujo entero
+                        // pero getLineTop y getOffsetForPosition no se enteran. La línea se
+                        // decide por baselines y el resto se resuelve en el espacio métrico.
+                        var linea = 0
+                        var mejor = Float.MAX_VALUE
+                        for (i in 0 until n) {
+                            val centro = t.getLineBaseline(i) - 0.32f * altoDe(i)
+                            val d = abs(centro - pos.y)
+                            if (d < mejor) { mejor = d; linea = i }
+                        }
+                        // Offset dentro de la línea con las cajas de los glifos más la
+                        // corrección del justificado: getOffsetForPosition ignora el estirado
+                        // de los espacios y devuelve offsets corridos (tocar «arca» marcaba
+                        // el versículo siguiente).
+                        val a0 = t.getLineStart(linea)
+                        val b0 = t.getLineEnd(linea, visibleEnd = true)
+                        if (b0 <= a0) return@detectTapGestures
+                        val est = estiradoDeLinea(t, cuerpo, linea, block.kind == BlockKind.PROSE)
+                        var off = b0 - 1
+                        var esp = 0
+                        for (o in a0 until b0) {
+                            if (cuerpo[o] == ' ') esp++
+                            if (t.getBoundingBox(o).right + esp * est >= pos.x) { off = o; break }
+                        }
+                        val md = medidas.firstOrNull { off >= it.start && off < it.end }
+                        if (md != null) medida = md
+                        else block.ranges.firstOrNull { off >= it.start && off < it.end }
+                            ?.let { onVerseState.value(it.vs) }
+                    }
+                }
+                .drawBehind {
+                    val radio = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                    franjas.forEach { (_, rects, ultimo) ->
+                        val a = if (ultimo) aparicionSel.value else 1f
+                        if (a <= 0f) return@forEach
+                        rects.forEach { r ->
+                            drawRoundRect(tinte, topLeft = r.topLeft, size = r.size, cornerRadius = radio, alpha = a)
+                        }
+                    }
+                    if (fuga.value > 0f) {
+                        salientes.forEach { r ->
+                            drawRoundRect(tinte, topLeft = r.topLeft, size = r.size, cornerRadius = radio, alpha = fuga.value)
+                        }
+                    }
+                },
+            onTextLayout = { trazado = it },
+        )
+        val m = medida
+        val t = trazado
+        if (m != null && t != null) {
+            LaunchedEffect(m) {
+                delay(6_000)
+                medida = null
+            }
+            val letraPx = with(LocalDensity.current) { fontSize.sp.toPx() }
+            // La caja de la palabra, como se pinta de verdad: horizontal con la corrección del
+            // justificado y vertical anclada a la línea base (getPathForRange no cuenta ninguna).
+            val palabra = remember(m, t) {
+                val linea = t.getLineForOffset(m.start)
+                val est = estiradoDeLinea(t, cuerpo, linea, block.kind == BlockKind.PROSE)
+                val comienzo = t.getLineStart(linea)
+                var ultimo = minOf(m.end, cuerpo.length) - 1
+                val cierre = t.getLineEnd(linea, visibleEnd = true) - 1
+                if (ultimo > cierre) ultimo = cierre
+                val izq = t.getBoundingBox(m.start).left + espaciosEntre(cuerpo, comienzo, m.start) * est
+                val der = t.getBoundingBox(ultimo).right + espaciosEntre(cuerpo, comienzo, ultimo) * est
+                val base = t.getLineBaseline(linea)
+                Rect(izq, base - letraPx * 1.05f, der, base + letraPx * 0.35f)
+            }
+            val margen = with(LocalDensity.current) { 6.dp.roundToPx() }
+            Popup(
+                popupPositionProvider = remember(palabra, margen) { SobreLaPalabra(palabra, margen) },
+                onDismissRequest = { medida = null },
+                properties = PopupProperties(focusable = false),
+            ) {
+                Surface(
+                    onClick = { medida = null },
+                    shape = RoundedCornerShape(50),
+                    color = scheme.surface,
+                    contentColor = scheme.onSurface,
+                    border = BorderStroke(1.dp, scheme.outlineVariant),
+                    shadowElevation = 4.dp,
+                ) {
+                    Text(
+                        text = m.etiqueta,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Coloca la burbuja centrada sobre la palabra tocada; si no hay sitio, debajo. */
+/**
+ * Píxeles que el justificado añade a cada espacio de una línea pintada (0 si no se justifica).
+ * Android pinta las líneas justificadas estirando los espacios, pero todas las APIs de medición
+ * (getBoundingBox, getOffsetForPosition, getPathForRange…) devuelven posiciones sin justificar.
+ */
+private fun estiradoDeLinea(t: TextLayoutResult, texto: String, linea: Int, justificado: Boolean): Float {
+    if (!justificado || linea >= t.lineCount - 1) return 0f
+    val a = t.getLineStart(linea)
+    val b = t.getLineEnd(linea, visibleEnd = true)
+    if (b <= a) return 0f
+    var esp = 0
+    for (k in a until b) if (texto[k] == ' ') esp++
+    if (esp == 0) return 0f
+    val extra = t.size.width - t.getBoundingBox(b - 1).right
+    return if (extra > 1f) extra / esp else 0f
+}
+
+private fun espaciosEntre(texto: String, desde: Int, hasta: Int): Int {
+    var n = 0
+    for (k in desde until hasta) if (texto[k] == ' ') n++
+    return n
+}
+
+private class SobreLaPalabra(
+    private val palabra: androidx.compose.ui.geometry.Rect,
+    private val margen: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x = (anchorBounds.left + palabra.left.roundToInt() +
+            (palabra.width.roundToInt() - popupContentSize.width) / 2)
+            .coerceIn(8, (windowSize.width - popupContentSize.width - 8).coerceAtLeast(8))
+        val arriba = anchorBounds.top + palabra.top.roundToInt() - popupContentSize.height - margen
+        val y = if (arriba < 8) anchorBounds.top + palabra.bottom.roundToInt() + margen else arriba
+        return IntOffset(x, y)
+    }
+}
+
+@Composable
+private fun ErrorBox(message: String, onRetry: () -> Unit) {
+    Column(
+        Modifier.padding(32.dp).widthIn(max = 480.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = T.noCarga,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+        )
+        Button(onClick = onRetry) { Text(T.reintentar) }
+    }
+}
+
+/** Botón de la barra de lectura que abre el selector de libros o de capítulos. */
+@Composable
+private fun NavChip(text: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+    ) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                painterResource(R.drawable.ic_desplegar),
+                contentDescription = description,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// ───────────────────────── Libros y capítulos ─────────────────────────
+
+/**
+ * Selector a pantalla completa. Primero todos los libros, con su nombre entero; al elegir uno,
+ * sus capítulos, con «Todos los libros» siempre a la vista para volver atrás.
+ */
+@Composable
+private fun Picker(
+    ui: BibleUi,
+    pickedBook: Int?,
+    onPickedBook: (Int?) -> Unit,
+    info: Map<Int, BookInfo>,
+    infoFallida: Set<Int>,
+    onPick: (book: Int, chapter: Int, verse: Int?) -> Unit,
+    onCita: (book: Int, chapter: Int, verse: Int) -> Unit,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    cerrable: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val picked = ui.books.firstOrNull { it.number == pickedBook }
+
+    Box(modifier.background(MaterialTheme.colorScheme.background)) {
+        val cabecera: @Composable () -> Unit = { Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (picked == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
+                .height(CABECERA)
+                .padding(start = 12.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (picked != null) {
+                TextButton(onClick = { onPickedBook(null) }) {
+                    Icon(
+                        painterResource(R.drawable.ic_atras),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(T.todosLibros)
+                }
+                Spacer(Modifier.weight(1f))
+            } else {
+                Text(
+                    text = T.librosBiblia,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = Literata,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 12.dp).weight(1f),
+                )
+            }
+            if (picked != null) {
+                // Dentro de un libro, la X vuelve a la selección de libros.
+                IconButton(onClick = { onPickedBook(null) }) {
+                    Icon(painterResource(R.drawable.ic_cerrar), contentDescription = T.cerrar)
+                }
+            } else if (cerrable) {
+                IconButton(onClick = onClose) {
+                    Icon(painterResource(R.drawable.ic_cerrar), contentDescription = T.cerrar)
+                }
+            }
+        } }
+
+        when {
+            ui.books.isEmpty() && ui.booksError != null ->
+                Box(Modifier.fillMaxSize().padding(top = CABECERA), contentAlignment = Alignment.Center) {
+                    ErrorBox(ui.booksError, onRetry)
+                }
+
+            ui.books.isEmpty() -> LibrosEsqueleto()
+
+            else -> AnimatedContent(
+                targetState = picked,
+                transitionSpec = {
+                    val alLibro = targetState != null
+                    (fadeIn(tween(200)) + slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { if (alLibro) it / 24 else -it / 24 }) togetherWith
+                        fadeOut(tween(90))
+                },
+                label = "libros-capitulos",
+            ) { libro ->
+                if (libro == null) LazyVerticalGrid(
+                columns = GridCells.Adaptive(128.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = CABECERA, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val tile: @Composable (NumberedBook) -> Unit = { b ->
+                    Tile(
+                        // El espacio duro evita que «1 Samuel» se parta entre el 1 y el nombre.
+                        label = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
+                            .ifBlank { b.number.toString() },
+                        current = b.number == ui.book,
+                        onClick = {
+                            if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
+                        },
+                    )
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel(T.hebreas) }
+                items(ui.books.filter { it.number <= 39 }, key = { it.number }) { tile(it) }
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel(T.griegas) }
+                items(ui.books.filter { it.number >= 40 }, key = { it.number }) { tile(it) }
+            }
+
+                else CapitulosDelLibro(
+                    ui = ui,
+                    libro = libro,
+                    info = info[libro.number],
+                    infoFallida = libro.number in infoFallida,
+                    onPick = onPick,
+                    onCita = onCita,
+                )
+            }
+        }
+        // Encima de todo, para que la portada pueda subir por detrás.
+        cabecera()
+    }
+}
+
+/** La lista de libros mientras llega: la misma rejilla, con bloques en lugar de nombres. */
+@Composable
+private fun LibrosEsqueleto() {
+    val pulso = rememberPulso()
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(128.dp),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = CABECERA, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        userScrollEnabled = false,
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Esqueleto(Modifier.padding(top = 18.dp, bottom = 10.dp).width(220.dp).height(12.dp), pulso)
+        }
+        items(39) { Esqueleto(Modifier.fillMaxWidth().height(44.dp), pulso, radio = 10.dp) }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Esqueleto(Modifier.padding(top = 18.dp, bottom = 10.dp).width(240.dp).height(12.dp), pulso)
+        }
+        items(27) { Esqueleto(Modifier.fillMaxWidth().height(44.dp), pulso, radio = 10.dp) }
+    }
+}
+
+/** Ensancha el elemento [margen] por cada lado, para que ignore el margen de la lista que lo contiene. */
+private fun Modifier.sangrado(margen: Dp) = layout { medible, limites ->
+    val extra = margen.roundToPx() * 2
+    val ancho = limites.maxWidth + extra
+    val colocable = medible.measure(limites.copy(minWidth = ancho, maxWidth = ancho))
+    layout(limites.maxWidth, colocable.height) { colocable.place(-extra / 2, 0) }
+}
+
+/**
+ * Portada de un libro: la ilustración panorámica a todo el ancho, fundida con el papel, y
+ * encima el grupo, el nombre y la descripción. Sin animaciones: mientras llega la imagen se
+ * ve un esqueleto. [arriba] es lo que tapa la cabecera (la imagen sigue por detrás, el texto
+ * no) y [abajo] lo que tapa el contenido que se monta sobre su final.
+ *
+ * En la pantalla de capítulos la portada se encoge al bajar: [encogido] (en píxeles, hasta
+ * [rango]) solo se lee al dibujar, así que encogerse no recompone ni vuelve a medir nada.
+ */
+@Composable
+private fun PortadaLibro(
+    libro: NumberedBook,
+    info: BookInfo?,
+    alto: Dp,
+    margenTexto: Dp,
+    modifier: Modifier = Modifier,
+    anchoTexto: Dp = Dp.Infinity,
+    capitulos: Boolean = false,
+    arriba: Dp = 0.dp,
+    abajo: Dp = 0.dp,
+    /** Alto de la barra que queda al encogerse del todo, bajo la cabecera. */
+    barra: Dp = 0.dp,
+    encogido: () -> Float = { 0f },
+    rango: Float = 0f,
+    /** Píxeles que la portada lleva subidos en el lector: su texto se queda en parallax y se disuelve. */
+    subida: () -> Float = { 0f },
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
+    val book = libro.book
+    val scheme = MaterialTheme.colorScheme
+    val fondo = scheme.background
+    val linea = scheme.outlineVariant
+    // Un halo del color del papel alrededor de las letras: se leen sobre cualquier imagen.
+    val halo = Shadow(color = fondo, offset = Offset.Zero, blurRadius = 22f)
+    val colapso = { if (rango > 0f) (encogido() / rango).coerceIn(0f, 1f) else 0f }
+    // Lo que no es el nombre se desvanece enseguida al encogerse.
+    val secundario = { (1f - colapso() * 1.8f).coerceIn(0f, 1f) }
+
+    val ancha = book.imagenAncha()
+    // Si la panorámica fallara, se usa la cuadrada que da la API.
+    var fallo by remember(ancha) { mutableStateOf(false) }
+    val imagen = if (ancha != null && !fallo) ancha else book.imagen("xl")
+    var lista by remember(imagen) { mutableStateOf(imagen == null) }
+
+    BoxWithConstraints(modifier.height(alto).clipToBounds()) {
+        val ancho = maxWidth
+        val columna = minOf(ancho - margenTexto * 2, anchoTexto)
+        val inicioTexto = (ancho - columna) / 2
+        val e = ((inicioTexto + columna * 0.5f) / ancho).coerceIn(0f, 1f)
+        val claro = (e + 0.16f).coerceAtMost(1f)
+        val zona = alto - arriba - abajo
+        // Centro del texto y cuánto baja al encogerse para quedar en medio de la barra.
+        val centroTexto = arriba + zona / 2
+        val centroX = inicioTexto + columna * 0.3f
+        val radioX = columna * 0.42f
+
+        if (!lista) {
+            val pulso = rememberPulso()
+            Esqueleto(Modifier.matchParentSize(), pulso, radio = 0.dp)
+        }
+        if (imagen != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current).data(imagen).crossfade(false).build(),
+                contentDescription = book.images.firstOrNull()?.caption,
+                contentScale = ContentScale.Crop,
+                onSuccess = { lista = true },
+                onError = { if (imagen == ancha) fallo = true else lista = true },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        // Papel por la izquierda, donde va el texto; fundidos arriba y abajo; y un velo suave en
+        // óvalo solo detrás del texto. Todo se pinta en una sola pasada.
+        Box(
+            Modifier.matchParentSize().drawBehind {
+                val enc = encogido()
+                val c = colapso()
+                drawRect(
+                    Brush.horizontalGradient(
+                        0f to fondo.copy(alpha = 0.8f),
+                        e to fondo.copy(alpha = 0.45f),
+                        claro to Color.Transparent,
+                        1f to Color.Transparent,
+                    )
+                )
+                // Arriba: bajo la cabecera, que sigue en su sitio aunque la portada suba.
+                val finArriba = enc + arriba.toPx() + 44.dp.toPx()
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to fondo.copy(alpha = if (arriba > 0.dp) 0.94f else 1f),
+                        0.55f to fondo.copy(alpha = 0.6f),
+                        1f to Color.Transparent,
+                        startY = enc,
+                        endY = finArriba,
+                    ),
+                    topLeft = Offset(0f, enc),
+                    size = Size(size.width, finArriba - enc),
+                )
+                // Abajo: el final se funde con el papel; encogida, el fundido es más corto.
+                val largo = (abajo.toPx() + 56.dp.toPx()) * (1f - c) + 20.dp.toPx() * c
+                val inicioAbajo = size.height - largo
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.5f to fondo.copy(alpha = 0.55f),
+                        1f to fondo,
+                        startY = inicioAbajo,
+                        endY = size.height,
+                    ),
+                    topLeft = Offset(0f, inicioAbajo),
+                    size = Size(size.width, largo),
+                )
+                if (zona > 0.dp) {
+                    val bajada = c * ((arriba + barra / 2).toPx() + rango - centroTexto.toPx())
+                    val centro = Offset(centroX.toPx(), centroTexto.toPx() + bajada)
+                    val ry = zona.toPx() * 0.62f * (1f - 0.45f * c)
+                    scale(scaleX = radioX.toPx() / ry, scaleY = 1f, pivot = centro) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                0f to fondo.copy(alpha = 0.62f),
+                                0.6f to fondo.copy(alpha = 0.35f),
+                                1f to fondo.copy(alpha = 0f),
+                                center = centro,
+                                radius = ry,
+                            ),
+                            radius = ry,
+                            center = centro,
+                        )
+                    }
+                }
+                // Encogida, una línea fina separa la barra del contenido que pasa por debajo.
+                if (c > 0.01f) {
+                    drawRect(
+                        linea.copy(alpha = linea.alpha * c),
+                        topLeft = Offset(0f, size.height - 1.dp.toPx()),
+                        size = Size(size.width, 1.dp.toPx()),
+                    )
+                }
+            }
+        )
+        Box(
+            Modifier.matchParentSize().padding(start = margenTexto, end = margenTexto, top = arriba, bottom = abajo),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = anchoTexto)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val sube = subida()
+                        if (sube > 0f) {
+                            // Parallax: el bloque sube a media velocidad, se encoge un pelín
+                            // y se disuelve con curva antes de llegar a la barra.
+                            val p = (sube / 100.dp.toPx()).coerceIn(0f, 1f)
+                            translationY = sube * 0.6f
+                            val resto = 1f - p
+                            alpha = resto * resto
+                            val e = 1f - 0.05f * p
+                            scaleX = e
+                            scaleY = e
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                        val c = colapso()
+                        if (c > 0f) {
+                            translationY = c * ((arriba + barra / 2).toPx() + rango - centroTexto.toPx())
+                            val s = 1f - 0.3f * c
+                            scaleX = s
+                            scaleY = s
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                    },
+            ) {
+                Column(Modifier.fillMaxWidth(0.62f)) {
+                    // El grupo al que pertenece, en versalitas: «LOS EVANGELIOS».
+                    info?.group?.let { grupo ->
+                        Text(
+                            text = grupo.uppercase(),
+                            style = MaterialTheme.typography.labelMedium.copy(shadow = halo),
+                            color = scheme.primary,
+                            letterSpacing = 2.sp,
+                            modifier = Modifier.padding(bottom = 2.dp).graphicsLayer { alpha = secundario() },
+                        )
+                    }
+                    Text(
+                        text = book.standardName,
+                        style = (if (capitulos) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall)
+                            .copy(shadow = halo),
+                        fontFamily = Literata,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (capitulos && book.bookDisplayTitle.isNotBlank() && book.bookDisplayTitle != book.standardName) {
+                        Text(
+                            text = book.bookDisplayTitle,
+                            style = MaterialTheme.typography.bodyLarge.copy(shadow = halo),
+                            fontFamily = Literata,
+                            fontStyle = FontStyle.Italic,
+                            color = scheme.onSurface.copy(alpha = 0.9f),
+                            modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = secundario() },
+                        )
+                    }
+                    if (!capitulos) {
+                        // Quién y cuándo, acotado en una cápsula para no cargar la portada.
+                        val quien = listOfNotNull(
+                            info?.writer?.let { T.escritoPor(it) },
+                            info?.completed?.let(::sinCortes),
+                        ).joinToString(" · ")
+                        if (quien.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = fondo.copy(alpha = 0.65f),
+                                border = BorderStroke(1.dp, linea),
+                                modifier = Modifier.padding(top = 8.dp),
+                            ) {
+                                Text(
+                                    text = quien,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                    }
+                    extra()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Un libro elegido: su portada y, debajo, los capítulos a la izquierda y lo que se sabe del
+ * libro a la derecha (ficha, de qué trata y datos interesantes). En pantallas estrechas todo
+ * va en una columna, con la ficha antes de los capítulos.
+ */
+@Composable
+private fun CapitulosDelLibro(
+    ui: BibleUi,
+    libro: NumberedBook,
+    info: BookInfo?,
+    infoFallida: Boolean,
+    onPick: (book: Int, chapter: Int, verse: Int?) -> Unit,
+    onCita: (book: Int, chapter: Int, verse: Int) -> Unit,
+) {
+    val actual = ui.chapter.takeIf { libro.number == ui.book }
+    val elegir: (Int) -> Unit = { n -> onPick(libro.number, n, null) }
+    val alCitar: (Int, Int) -> Unit = { capitulo, versiculo ->
+        if (capitulo in 1..libro.book.chapters) onCita(libro.number, capitulo, versiculo)
+    }
+
+    // La portada se encoge al desplazar hacia abajo antes de que se mueva el contenido, y vuelve
+    // a crecer cuando el contenido ya ha llegado arriba. Así el nombre queda siempre a la vista.
+    // Encogerse solo mueve capas (sube la portada y el contenido): no recompone ni vuelve a medir.
+    val densidad = LocalDensity.current
+    val rango = with(densidad) { (ALTO_PORTADA - ALTO_BARRA - CABECERA).toPx() }
+    val altoPortada = with(densidad) { ALTO_PORTADA.toPx() }
+    val solape = with(densidad) { SOLAPE.toPx() }
+    val arribaEncogida = with(densidad) { (CABECERA + ALTO_BARRA).roundToPx() }
+    val encogido = remember(libro.number) { mutableFloatStateOf(0f) }
+    val conexion = remember(rango, encogido) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0f) return Offset.Zero
+                val antes = encogido.floatValue
+                val nuevo = (antes - available.y).coerceAtMost(rango)
+                encogido.floatValue = nuevo
+                return Offset(0f, -(nuevo - antes))
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f) return Offset.Zero
+                val antes = encogido.floatValue
+                val nuevo = (antes - available.y).coerceAtLeast(0f)
+                encogido.floatValue = nuevo
+                return Offset(0f, antes - nuevo)
+            }
+
+            // Si la portada queda a medias al soltar, se asienta sola hacia el borde más cercano.
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                val actual = encogido.floatValue
+                if (actual > 0f && actual < rango) {
+                    val objetivo = if (actual > rango / 2f) rango else 0f
+                    animate(actual, objetivo, animationSpec = tween(180, easing = FastOutSlowInEasing)) { valor, _ ->
+                        encogido.floatValue = valor
+                    }
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+        // En pantalla ancha la portada y los capítulos quedan fijos: solo la columna
+        // de información se desplaza, sin encoger la portada.
+        val anclado = maxWidth >= 840.dp
+        Box(Modifier.fillMaxSize().then(if (anclado) Modifier else Modifier.nestedScroll(conexion))) {
+            PortadaLibro(
+                libro = libro,
+                info = info,
+                alto = ALTO_PORTADA,
+                margenTexto = 24.dp,
+                modifier = Modifier.fillMaxWidth().graphicsLayer { translationY = -encogido.floatValue },
+                capitulos = true,
+                arriba = CABECERA,
+                abajo = SOLAPE,
+                barra = ALTO_BARRA,
+                encogido = { encogido.floatValue },
+                rango = rango,
+            )
+            BoxWithConstraints(
+                Modifier.fillMaxSize().layout { medible, limites ->
+                    // Mide siempre lo mismo y solo se recoloca. Anclado, la portada nunca se encoge,
+                    // así que el contenido ocupa justo lo que queda bajo ella; si no, lo que queda
+                    // bajo la barra ya encogida.
+                    val alto = if (anclado) {
+                        (limites.maxHeight - (altoPortada - solape).roundToInt()).coerceAtLeast(0)
+                    } else {
+                        (limites.maxHeight - arribaEncogida).coerceAtLeast(0)
+                    }
+                    val colocable = medible.measure(limites.copy(minHeight = alto, maxHeight = alto))
+                    layout(limites.maxWidth, limites.maxHeight) {
+                        val enc = encogido.floatValue
+                        val c = if (rango > 0f) enc / rango else 0f
+                        colocable.place(0, (altoPortada - solape * (1f - c) - enc).roundToInt())
+                    }
+                }
+            ) {
+                val margen = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp)
+                if (maxWidth >= 840.dp) {
+                    // Cada columna se desplaza por su cuenta: los capítulos se quedan a mano mientras
+                    // se lee la información.
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        Column(
+                            Modifier
+                                .weight(0.44f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 24.dp, top = 8.dp, bottom = 32.dp),
+                        ) {
+                            SeccionTitulo(T.nCapitulos(libro.book.chapters))
+                            RejillaCapitulos(libro.book.chapters, actual, elegir)
+                        }
+                        // El borde superior de la lista queda a la altura de «N CAPÍTULOS». Al
+                        // llegar ahí el contenido se desvanece (fundido de alfa de verdad, nada de
+                        // velos negros) y el título de la sección activa flota encima, nítido.
+                        Box(Modifier.weight(0.56f).fillMaxHeight().padding(top = 12.dp)) {
+                            val estadoInfo = rememberLazyListState()
+                            val titulos = listOfNotNull(
+                                info?.groupSummary?.let { T.sobre(libro.book.standardName) },
+                                T.datosInteresantes.takeIf { info?.facts?.isNotEmpty() == true },
+                            )
+                            val fundido = with(LocalDensity.current) { 52.dp.toPx() }
+                            val activo by remember(estadoInfo, titulos) {
+                                derivedStateOf {
+                                    val visibles = estadoInfo.layoutInfo.visibleItemsInfo
+                                        .filter { (it.key as? String)?.startsWith("titulo:") == true }
+                                    val pegado = visibles.lastOrNull { it.offset <= fundido * 0.4f }
+                                    when {
+                                        pegado != null -> (pegado.key as String).removePrefix("titulo:")
+                                        visibles.isNotEmpty() -> {
+                                            val primero = (visibles.first().key as String).removePrefix("titulo:")
+                                            titulos.getOrNull(titulos.indexOf(primero) - 1)
+                                        }
+                                        estadoInfo.firstVisibleItemIndex > 0 -> titulos.lastOrNull()
+                                        else -> null
+                                    }
+                                }
+                            }
+                            LazyColumn(
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                    .drawWithContent {
+                                        drawContent()
+                                        // Con la lista arriba del todo no hay velo, y así el
+                                        // rótulo FICHA se ve entero; al scrollear, el fundido
+                                        // entra deslizándose desde arriba hasta su sitio.
+                                        val avance =
+                                            if (estadoInfo.firstVisibleItemIndex > 0) 1f
+                                            else (estadoInfo.firstVisibleItemScrollOffset / (fundido * 0.6f))
+                                                .coerceIn(0f, 1f)
+                                        if (avance > 0f) {
+                                            val desplaza = fundido * (1f - avance)
+                                            drawRect(
+                                                // Retenida al principio (la franja del título queda
+                                                // limpia, sin renglones fantasma) y continua después,
+                                                // sin codos que el ojo perciba como una línea.
+                                                brush = Brush.verticalGradient(
+                                                    0f to Color.Transparent,
+                                                    0.35f to Color.Black.copy(alpha = 0.02f),
+                                                    0.5f to Color.Black.copy(alpha = 0.12f),
+                                                    0.65f to Color.Black.copy(alpha = 0.35f),
+                                                    0.8f to Color.Black.copy(alpha = 0.65f),
+                                                    0.9f to Color.Black.copy(alpha = 0.86f),
+                                                    1f to Color.Black,
+                                                    startY = -desplaza,
+                                                    endY = fundido - desplaza,
+                                                ),
+                                                blendMode = BlendMode.DstIn,
+                                            )
+                                        }
+                                    },
+                                state = estadoInfo,
+                                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp),
+                            ) {
+                                informacionDelLibro(libro, info, infoFallida, alCitar, pegajosos = false)
+                            }
+                            Crossfade(activo, label = "tituloFlotante") { titulo ->
+                                if (titulo != null) TituloFlotante(titulo, Modifier.padding(start = 24.dp))
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = margen) {
+                        informacionDelLibro(libro, info, infoFallida, alCitar, soloFicha = true)
+                        item {
+                            Column {
+                                SeccionTitulo(T.nCapitulos(libro.book.chapters))
+                                RejillaCapitulos(libro.book.chapters, actual, elegir)
+                                Spacer(Modifier.height(36.dp))
+                            }
+                        }
+                        informacionDelLibro(libro, info, infoFallida, alCitar, sinFicha = true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Alto de la cabecera del selector («Todos los libros», cerrar), que va sobre la portada. */
+private val CABECERA = 56.dp
+private val ALTO_PORTADA = CABECERA + 226.dp
+private val ALTO_BARRA = 72.dp
+/** Cuánto del final de la portada queda bajo el contenido, fundiéndose. */
+private val SOLAPE = 44.dp
+
+/** Lo que ocupa la información del libro mientras llega: la ficha y unos párrafos. */
+@Composable
+private fun InformacionEsqueleto(soloFicha: Boolean, sinFicha: Boolean) {
+    val pulso = rememberPulso()
+    Column {
+        if (!sinFicha) {
+            SeccionTitulo(T.ficha)
+            repeat(4) { i ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Esqueleto(Modifier.width(110.dp).height(10.dp), pulso)
+                    Spacer(Modifier.width(40.dp))
+                    Esqueleto(Modifier.width(if (i % 2 == 0) 150.dp else 190.dp).height(14.dp), pulso)
+                }
+            }
+            Spacer(Modifier.height(30.dp))
+        }
+        if (!soloFicha) {
+            Esqueleto(Modifier.width(140.dp).height(10.dp), pulso)
+            Spacer(Modifier.height(22.dp))
+            ParrafoEsqueleto(2, pulso, alto = 20.dp, interlineado = 14.dp)
+            Spacer(Modifier.height(36.dp))
+            Esqueleto(Modifier.width(170.dp).height(10.dp), pulso)
+            Spacer(Modifier.height(22.dp))
+            ParrafoEsqueleto(6, pulso, alto = 14.dp, interlineado = 14.dp)
+        }
+    }
+}
+
+/** Título de sección: solo versalitas espaciadas; el aire alrededor hace de separador. */
+@Composable
+private fun SeccionTitulo(texto: String, modifier: Modifier = Modifier) {
+    Text(
+        text = texto.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 1.8.sp,
+        modifier = modifier.padding(bottom = 16.dp),
+    )
+}
+
+/** Botón circular pequeño, de la misma familia que los NavChip. */
+@Composable
+private fun BotonRedondo(icono: Int, descripcion: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+        modifier = Modifier.size(36.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(icono),
+                contentDescription = descripcion,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Engranaje con los ajustes de lectura; de momento, el tamaño de la letra. */
+@Composable
+private fun AjustesDeLectura(tamano: Float, onFont: (Float) -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        BotonRedondo(R.drawable.ic_ajustes, T.ajustesLectura) { abierto = true }
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            Text(
+                text = T.tamanoLetra,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+            )
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    onClick = { onFont(-2f) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Text(
+                        "A−",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                Text(
+                    text = "${tamano.toInt()}",
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(34.dp),
+                )
+                Surface(
+                    onClick = { onFont(2f) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Text(
+                        "A+",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Números de capítulo en rejilla, tantas columnas como quepan. */
+@Composable
+private fun RejillaCapitulos(total: Int, actual: Int?, onElegir: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val hueco = 6.dp
+        val columnas = ((maxWidth + hueco) / (60.dp + hueco)).toInt().coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(hueco)) {
+            (1..total).chunked(columnas).forEach { fila ->
+                Row(horizontalArrangement = Arrangement.spacedBy(hueco)) {
+                    fila.forEach { n ->
+                        Box(Modifier.weight(1f)) {
+                            Tile(label = n.toString(), current = n == actual, onClick = { onElegir(n) })
+                        }
+                    }
+                    repeat(columnas - fila.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Lo que se sabe del libro, por secciones: la ficha (escritor, dónde, cuándo, tiempo que
+ * abarca), de qué tratan los libros de su grupo y los «Datos interesantes», con sus citas del
+ * libro tocables. Los títulos de sección se quedan pegados arriba mientras se lee la suya.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private fun LazyListScope.informacionDelLibro(
+    libro: NumberedBook,
+    info: BookInfo?,
+    fallida: Boolean,
+    onCita: (capitulo: Int, versiculo: Int) -> Unit,
+    soloFicha: Boolean = false,
+    sinFicha: Boolean = false,
+    pegajosos: Boolean = true,
+) {
+    if (info == null) {
+        if (!fallida) item { InformacionEsqueleto(soloFicha = soloFicha, sinFicha = sinFicha) }
+        return
+    }
+    if (!sinFicha) {
+        val ficha = listOfNotNull(
+            info.writer?.let { T.escritor to it },
+            info.place?.let { T.dondeEscribio to it },
+            info.completed?.let { T.seCompleto to T.era(it) },
+            info.timeCovered?.let { T.tiempoAbarca to T.era(it) },
+        )
+        if (ficha.isNotEmpty()) {
+            item { TarjetaFicha(ficha, Modifier.padding(top = 10.dp, bottom = 34.dp)) }
+        }
+    }
+    if (soloFicha) return
+
+    info.groupSummary?.let { resumen ->
+        val tituloSobre = T.sobre(libro.book.standardName)
+        if (pegajosos) {
+            stickyHeader { SeccionPegada(tituloSobre) }
+        } else {
+            item(key = "titulo:" + tituloSobre, contentType = "titulo") { SeccionTitulo(tituloSobre) }
+        }
+        item {
+            val scheme = MaterialTheme.colorScheme
+            Row(Modifier.padding(bottom = 36.dp).height(IntrinsicSize.Min)) {
+                Box(Modifier.width(3.dp).fillMaxHeight().background(scheme.primary.copy(alpha = 0.55f)))
+                Column(Modifier.padding(start = 20.dp)) {
+                    info.group?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.primary,
+                        )
+                    }
+                    Text(
+                        text = resumen,
+                        style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 34.sp),
+                        fontFamily = Literata,
+                        fontStyle = FontStyle.Italic,
+                        color = scheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (info.facts.isNotEmpty()) {
+        val tituloDatos = T.datosInteresantes
+        if (pegajosos) {
+            stickyHeader { SeccionPegada(tituloDatos) }
+        } else {
+            item(key = "titulo:" + tituloDatos, contentType = "titulo") { SeccionTitulo(tituloDatos) }
+        }
+        itemsIndexed(info.facts) { i, dato ->
+            val scheme = MaterialTheme.colorScheme
+            Row(Modifier.padding(bottom = 16.dp)) {
+                Text(
+                    text = "%02d".format(i + 1),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = Literata,
+                    color = scheme.primary,
+                    modifier = Modifier.width(44.dp).alignByBaseline(),
+                )
+                Text(
+                    text = remember(dato) { datoConCitas(dato, scheme.primary, onCita) },
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
+                    fontFamily = Literata,
+                    color = scheme.onSurface,
+                    modifier = Modifier.weight(1f).alignByBaseline(),
+                )
+            }
+        }
+    }
+
+    info.infoUrl?.let { url ->
+        item {
+            val uri = LocalUriHandler.current
+            TextButton(
+                onClick = { runCatching { uri.openUri(url) } },
+                contentPadding = PaddingValues(horizontal = 0.dp),
+            ) { Text(T.infoJw) }
+        }
+    }
+}
+
+/** La ficha del libro: tarjeta con el rótulo montado en el borde y los datos a dos columnas. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TarjetaFicha(filas: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val medidor = rememberTextMeasurer()
+    val estiloRotulo = MaterialTheme.typography.labelMedium.copy(
+        letterSpacing = 1.8.sp,
+        color = scheme.primary,
+    )
+    val rotuloTexto = T.ficha.uppercase()
+    val rotulo = remember(medidor, estiloRotulo, rotuloTexto) {
+        medidor.measure(AnnotatedString(rotuloTexto), estiloRotulo)
+    }
+    val borde = scheme.outlineVariant
+    val fondo = scheme.surfaceContainerLow
+    val altoRotulo = with(LocalDensity.current) { rotulo.size.height.toDp() }
+    FlowRow(
+        maxItemsInEachRow = 2,
+        modifier = modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val radio = 16.dp.toPx()
+                val arriba = rotulo.size.height / 2f
+                val inicioHueco = 22.dp.toPx()
+                val finHueco = inicioHueco + rotulo.size.width + 20.dp.toPx()
+                drawRoundRect(
+                    color = fondo,
+                    topLeft = Offset(0f, arriba),
+                    size = Size(size.width, size.height - arriba),
+                    cornerRadius = CornerRadius(radio, radio),
+                )
+                // El borde se dibuja con un hueco arriba, donde se monta el rótulo.
+                clipRect(inicioHueco, 0f, finHueco, rotulo.size.height.toFloat(), clipOp = ClipOp.Difference) {
+                    drawRoundRect(
+                        color = borde,
+                        topLeft = Offset(0f, arriba),
+                        size = Size(size.width - 1.dp.toPx(), size.height - arriba - 1.dp.toPx()),
+                        cornerRadius = CornerRadius(radio, radio),
+                        style = Stroke(1.dp.toPx()),
+                    )
+                }
+                drawText(rotulo, topLeft = Offset(inicioHueco + 10.dp.toPx(), 0f))
+            }
+            .padding(start = 24.dp, end = 24.dp, top = altoRotulo + 10.dp, bottom = 18.dp),
+    ) {
+        filas.forEach { (etiqueta, valor) ->
+            Column(Modifier.weight(1f).padding(top = 12.dp, end = 12.dp)) {
+                Text(
+                    text = etiqueta.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    letterSpacing = 1.2.sp,
+                )
+                Text(
+                    text = sinCortes(valor),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                    fontFamily = Literata,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        if (filas.size % 2 == 1) Spacer(Modifier.weight(1f))
+    }
+}
+
+/** El título de la sección activa, flotando sobre la lista ancha: con un halo del color del
+ *  fondo en vez de recuadro, porque lo que pasa por detrás ya llega desvanecido. */
+@Composable
+private fun TituloFlotante(texto: String, modifier: Modifier = Modifier) {
+    Text(
+        text = texto.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(
+            letterSpacing = 1.8.sp,
+            shadow = Shadow(MaterialTheme.colorScheme.background, blurRadius = 16f),
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+/** Título de sección que se queda pegado arriba al deslizar la información del libro.
+ *  El fondo se funde por arriba y rebasa los márgenes laterales: nada de bordes duros. */
+@Composable
+private fun SeccionPegada(texto: String) {
+    val fondo = MaterialTheme.colorScheme.background
+    val posicion = remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    SeccionTitulo(
+        texto,
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { posicion.floatValue = it.positionInParent().y }
+            .drawBehind {
+                // Suelto es transparente, como cualquier otro título; el velo solo aparece
+                // cuando el título llega arriba y el contenido va a pasarle por detrás.
+                val cerca = 16.dp.toPx()
+                val lejos = 56.dp.toPx()
+                val visibilidad = (1f - (posicion.floatValue - cerca) / (lejos - cerca)).coerceIn(0f, 1f)
+                if (visibilidad <= 0f) return@drawBehind
+                // El velo empieza por encima del propio título: lo que pasa por detrás se
+                // desvanece antes de llegar, y el título queda siempre sobre fondo opaco.
+                val extra = 24.dp.toPx()
+                val sangrado = 36.dp.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to fondo.copy(alpha = 0f),
+                        0.8f to fondo,
+                        1f to fondo,
+                        startY = -sangrado,
+                        endY = 0f,
+                    ),
+                    topLeft = Offset(-extra, -sangrado),
+                    size = Size(size.width + extra * 2, size.height + sangrado),
+                    alpha = visibilidad,
+                )
+            },
+    )
+}
+
+/** Evita que «a. e. c.» o «c. 41» se partan entre dos líneas. */
+private fun sinCortes(texto: String): String =
+    texto
+        .replace(Regex("""(?<=\d) (?=[ae]\. )"""), "\u00A0")
+        .replace(Regex("""\b([acde])\. (?=\d|[aec]\.)"""), "$1.\u00A0")
+
+private val PARENTESIS = Regex("""\(([^()]*)\)""")
+private val CITA_DEL_LIBRO = Regex("""^\s*(\d{1,3}):(\d{1,3})""")
+
+/**
+ * Convierte en enlaces las citas del propio libro que van entre paréntesis: «(9:9-13; 12:7)».
+ * Las que nombran otro libro («Hch 18:1») se dejan como texto.
+ */
+private fun datoConCitas(texto: String, color: Color, onCita: (Int, Int) -> Unit): AnnotatedString =
+    buildAnnotatedString {
+        append(texto)
+        PARENTESIS.findAll(texto).forEach { grupo ->
+            var pos = grupo.range.first + 1
+            grupo.groupValues[1].split(';').forEach { parte ->
+                CITA_DEL_LIBRO.find(parte)?.let { cita ->
+                    val inicio = pos + parte.indexOfFirst { !it.isWhitespace() }
+                    val fin = pos + parte.trimEnd().length
+                    val capitulo = cita.groupValues[1].toInt()
+                    val versiculo = cita.groupValues[2].toInt()
+                    addLink(
+                        LinkAnnotation.Clickable(
+                            tag = "cita",
+                            styles = TextLinkStyles(style = SpanStyle(color = color)),
+                            linkInteractionListener = { onCita(capitulo, versiculo) },
+                        ),
+                        inicio,
+                        fin,
+                    )
+                }
+                pos += parte.length + 1
+            }
+        }
+    }
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun Tile(label: String, current: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (current) scheme.primary else scheme.surfaceContainerHighest,
+        contentColor = if (current) scheme.onPrimary else scheme.onSurface,
+    ) {
+        Box(
+            Modifier.height(44.dp).fillMaxWidth().padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 15.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+// ───────────────────────── Notas del versículo ─────────────────────────
+
+private val VERSE_LINK = Regex("#v(\\d{7,8})")
+private val PARRAFO_PEGADO = Regex("</p>\\s*<p")
+
+/** Una entrada del esquema del capítulo: «Título (1-7)» con su nivel de sangría. */
+private data class EntradaEsquema(val nivel: Int, val titulo: String, val rango: String?, val vs: String?)
+
+private val ITEM_ESQUEMA = Regex("<p[^>]*class=\"([^\"]*)\"[^>]*>(.*?)</p>", RegexOption.DOT_MATCHES_ALL)
+private val ETIQUETA_HTML = Regex("<[^>]+>")
+private val TITULO_Y_RANGO = Regex("^(.*?)\\s*\\(([^()]+)\\)$")
+
+/** Convierte el HTML del esquema (párrafos «se» de sección y «s5» de entrada) en un índice. */
+private fun parseEsquema(html: String): List<EntradaEsquema> =
+    ITEM_ESQUEMA.findAll(html).map { m ->
+        val cuerpo = m.groupValues[2]
+        val plano = ETIQUETA_HTML.replace(cuerpo, " ").replace(Regex("\\s+"), " ").trim()
+        val partes = TITULO_Y_RANGO.find(plano)
+        EntradaEsquema(
+            nivel = if ("se" in m.groupValues[1].split(' ')) 1 else 2,
+            titulo = partes?.groupValues?.get(1) ?: plano,
+            rango = partes?.groupValues?.get(2),
+            vs = VERSE_LINK.find(cuerpo)?.groupValues?.get(1),
+        )
+    }.toList()
+
+@Composable
+private fun NotesPanel(
+    chapter: Chapter,
+    vs: String,
+    marcados: List<String>,
+    desplegados: MutableList<String>,
+    onClose: () -> Unit,
+    onOpenVerse: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val isIntro = vs.endsWith("000")
+    // Con varios versículos marcados, el panel los acumula todos, plegados.
+    val lista = remember(chapter, vs, marcados) {
+        if (isIntro || marcados.size <= 1) listOf(vs)
+        else marcados.sortedBy { it.toLongOrNull() ?: 0L }
+    }
+    // El último versículo marcado llega desplegado; los demás conservan su estado.
+    LaunchedEffect(vs) { if (vs !in desplegados) desplegados.add(vs) }
+
+    val title = when {
+        isIntro -> T.introduccion
+        lista.size > 1 -> {
+            val base = chapter.verses.firstOrNull { it.vsID == lista.first() }?.standardCitation?.plainCitation()
+            val numeros = lista.mapNotNull { v -> chapter.verses.firstOrNull { it.vsID == v }?.verseNumber }
+            if (base != null && numeros.isNotEmpty()) base.substringBeforeLast(':') + ":" + compactar(numeros)
+            else T.versiculo
+        }
+        else -> chapter.verses.firstOrNull { it.vsID == vs }?.standardCitation?.plainCitation() ?: T.versiculo
+    }
+    val body = MaterialTheme.typography.bodyLarge.copy(
+        fontFamily = Literata,
+        fontSize = 17.5.sp,
+        lineHeight = 28.sp,
+        color = scheme.onSurface,
+    )
+
+    Column(modifier.background(scheme.surfaceContainerLow)) {
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_cerrar), contentDescription = T.cerrarNotas)
+            }
+        }
+
+        LazyColumn(
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (lista.size == 1) {
+                seccionesDeNotas(chapter, lista.first(), body, onOpenVerse, scheme)
+            } else {
+                lista.forEach { v ->
+                    val abiertoEste = v in desplegados
+                    item(key = "cab$v") {
+                        val numero = chapter.verses.firstOrNull { it.vsID == v }?.verseNumber ?: 0
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { if (abiertoEste) desplegados.remove(v) else desplegados.add(v) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = T.versiculoN(numero),
+                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                                fontFamily = Literata,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (abiertoEste) scheme.primary else scheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                painter = painterResource(R.drawable.ic_desplegar),
+                                contentDescription = null,
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.rotate(if (abiertoEste) 180f else 0f),
+                            )
+                        }
+                    }
+                    if (abiertoEste) {
+                        seccionesDeNotas(chapter, v, body, onOpenVerse, scheme)
+                    }
+                    item(key = "div$v") {
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Las secciones de notas de UN versículo, como items de la lista del panel. */
+@OptIn(ExperimentalLayoutApi::class)
+private fun LazyListScope.seccionesDeNotas(
+    chapter: Chapter,
+    vs: String,
+    body: TextStyle,
+    onOpenVerse: (String) -> Unit,
+    scheme: ColorScheme,
+) {
+    val n = vs.toLongOrNull() ?: 0L
+    val isIntro = vs.endsWith("000")
+    val notes = chapter.commentaries.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
+    val footnotes = chapter.footnotes.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
+    val targets = chapter.crossReferences.filter { sourceMatches(it.source, n) }.flatMap { it.targets }
+    val media = chapter.multimedia.filter { sourceMatches(it.source, n) }
+    val pubs = chapter.pubReferences.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
+    val outlines = if (isIntro) chapter.chapterOutlines.filter { !it.content.isNullOrBlank() } else emptyList()
+
+    val empty = notes.isEmpty() && footnotes.isEmpty() && targets.isEmpty() &&
+        media.isEmpty() && pubs.isEmpty() && outlines.isEmpty()
+    if (empty) {
+        item {
+            Text(
+                T.sinNotas,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    if (notes.isNotEmpty()) {
+        item { PanelLabel(T.notasEstudio) }
+        items(notes) { note ->
+            Column {
+                val label = note.label?.plainCitation().orEmpty()
+                if (label.isNotBlank()) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                }
+                HtmlText(note.content.orEmpty(), body, onOpenVerse)
+            }
+        }
+    }
+
+    if (footnotes.isNotEmpty()) {
+        item { PanelLabel(T.notasPie) }
+        items(footnotes) { f -> HtmlText(f.content.orEmpty(), body, onOpenVerse) }
+    }
+
+    if (targets.isNotEmpty()) {
+        item { PanelLabel(T.referencias) }
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                targets.forEach { t ->
+                    SuggestionChip(
+                        onClick = { onOpenVerse(t.vs) },
+                        label = {
+                            Text(
+                                t.abbreviatedCitation.plainCitation(),
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    if (media.isNotEmpty() || pubs.isNotEmpty()) {
+        item { PanelLabel(T.multimedia) }
+        items(media) { m ->
+            MediaRow(
+                thumbnail = thumbnailUrl(m.thumbnail),
+                text = m.label?.plainCitation().orEmpty(),
+                video = m.type == "video",
+            )
+        }
+        items(pubs) { p ->
+            MediaRow(
+                thumbnail = thumbnailUrl(p.thumbnail),
+                text = p.content?.plainCitation().orEmpty(),
+                video = p.type == "video",
+            )
+        }
+    }
+
+    if (outlines.isNotEmpty()) {
+        items(outlines) { o ->
+            Column {
+                PanelLabel(o.title?.plainCitation()?.ifBlank { null } ?: T.esquema)
+                val entradas = remember(o) { parseEsquema(o.content.orEmpty()) }
+                if (entradas.isEmpty()) {
+                    HtmlText(o.content.orEmpty(), body, onOpenVerse, Modifier.padding(top = 8.dp))
+                } else {
+                    // Índice de libro: versículos en columna, título al lado, fila tocable.
+                    Column(Modifier.padding(top = 6.dp)) {
+                        entradas.forEach { e ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .then(
+                                        if (e.vs != null) Modifier.clickable { onOpenVerse(e.vs) }
+                                        else Modifier
+                                    )
+                                    .padding(
+                                        start = ((e.nivel - 1) * 18).dp,
+                                        top = if (e.nivel == 1) 16.dp else 7.dp,
+                                        bottom = 7.dp,
+                                    ),
+                            ) {
+                                Text(
+                                    text = e.rango.orEmpty(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = scheme.primary,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.width(64.dp).padding(top = 2.dp),
+                                )
+                                Text(
+                                    text = e.titulo,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = Literata,
+                                        fontSize = 17.sp,
+                                        lineHeight = 25.sp,
+                                        fontWeight = if (e.nivel == 1) FontWeight.SemiBold else null,
+                                    ),
+                                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun MediaRow(thumbnail: String?, text: String, video: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (thumbnail != null) {
+            AsyncImage(
+                model = thumbnail,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            )
+        }
+        Column(Modifier.padding(start = if (thumbnail != null) 12.dp else 0.dp)) {
+            if (video) {
+                Text(
+                    T.video,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Pinta el HTML de notas y esquemas; los enlaces a versículos se abren dentro de la app. */
+@Composable
+private fun HtmlText(
+    html: String,
+    style: TextStyle,
+    onOpenVerse: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uriHandler = LocalUriHandler.current
+    val linkColor = MaterialTheme.colorScheme.primary
+    val open = rememberUpdatedState(onOpenVerse)
+    val text = remember(html, linkColor) {
+        val parsed = AnnotatedString.fromHtml(
+            // Un respiro entre párrafos: el HTML llega con los <p> pegados.
+            htmlString = PARRAFO_PEGADO.replace(html.replace("\r\n", "\n").trim(), "</p><br><p"),
+            linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor)),
+            linkInteractionListener = LinkInteractionListener { link ->
+                val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
+                val verse = VERSE_LINK.find(url)
+                if (verse != null) {
+                    open.value(verse.groupValues[1])
+                } else {
+                    runCatching {
+                        uriHandler.openUri(if (url.startsWith("/")) "https://www.jw.org$url" else url)
+                    }
+                }
+            },
+        )
+        parsed.subSequence(0, parsed.text.trimEnd().length)
+    }
+    Text(text = text, style = style, modifier = modifier)
+}

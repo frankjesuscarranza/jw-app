@@ -1,0 +1,158 @@
+package es.frank.jwtablet.data
+
+import es.frank.jwtablet.ui.T
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/** Resultado en bruto de una petición: lo que enseña la pantalla de pruebas. */
+data class HttpResult(
+    val url: String,
+    val code: Int,
+    val ms: Long,
+    val body: String,
+    val error: String? = null,
+) {
+    val ok: Boolean get() = error == null && code in 200..299
+}
+
+/**
+ * Cliente de la jw-api desplegada en el servidor de casa.
+ * La dirección se puede cambiar desde la pantalla de pruebas y se guarda.
+ */
+class Api private constructor(context: Context) {
+
+    /** Respuestas guardadas en disco (el sistema puede vaciarla si le hace falta sitio). */
+    private val carpetaCache = File(context.cacheDir, "api")
+
+    val prefs: SharedPreferences =
+        context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+
+    val simbolo: String get() = prefs.getString("idioma_simbolo", "es") ?: "es"
+    val codigo: String get() = prefs.getString("idioma_codigo", "S") ?: "S"
+
+    /** Cambia el idioma del contenido; la pantalla se encarga de recargarlo todo. */
+    fun cambiarIdioma(simbolo: String, codigo: String) {
+        prefs.edit().putString("idioma_simbolo", simbolo).putString("idioma_codigo", codigo).apply()
+    }
+
+    var baseUrl: String
+        get() = prefs.getString(CLAVE_URL, URL_POR_DEFECTO) ?: URL_POR_DEFECTO
+        set(value) {
+            prefs.edit().putString(CLAVE_URL, value.trim().trimEnd('/')).apply()
+        }
+
+    val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+        isLenient = true
+        explicitNulls = false
+    }
+
+    suspend fun get(path: String): HttpResult = withContext(Dispatchers.IO) {
+        val url = if (path.startsWith("http")) path else baseUrl + path
+        // Si falla la conexión (no una respuesta de error), se reintenta una vez enseguida:
+        // cubre cortes momentáneos de la red y conexiones reutilizadas que ya estaban cerradas.
+        pedir(url).let { r -> if (r.error != null) { delay(300); pedir(url) } else r }
+    }
+
+    private fun pedir(url: String): HttpResult {
+        val inicio = System.currentTimeMillis()
+        var conexion: HttpURLConnection? = null
+        try {
+            conexion = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 90_000
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = conexion.responseCode
+            val stream = if (code in 200..399) conexion.inputStream else conexion.errorStream
+            // Leer la respuesta entera y cerrarla deja la conexión libre para reutilizarla.
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            return HttpResult(url, code, System.currentTimeMillis() - inicio, body)
+        } catch (e: Exception) {
+            conexion?.disconnect()
+            return HttpResult(
+                url = url,
+                code = 0,
+                ms = System.currentTimeMillis() - inicio,
+                body = "",
+                error = e.message ?: e.javaClass.simpleName,
+            )
+        }
+    }
+
+    /**
+     * Como [get], pero guarda la respuesta en disco. Si hay una guardada de hace menos de
+     * [maxEdadMs] se usa sin preguntar al servidor; si es más vieja se pide de nuevo, y si el
+     * servidor no responde se usa la vieja. Para lo que casi no cambia: libros, capítulos…
+     */
+    suspend fun getCached(path: String, maxEdadMs: Long): HttpResult = withContext(Dispatchers.IO) {
+        val url = if (path.startsWith("http")) path else baseUrl + path
+        val archivo = File(carpetaCache, clave(url))
+        val guardado = archivo.takeIf { it.isFile }
+        if (guardado != null && System.currentTimeMillis() - guardado.lastModified() < maxEdadMs) {
+            runCatching { guardado.readText() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
+                return@withContext HttpResult(url, 200, 0, it)
+            }
+        }
+        val r = get(url)
+        if (r.ok && r.body.isNotEmpty()) {
+            runCatching {
+                carpetaCache.mkdirs()
+                // Se escribe aparte y se renombra: nunca queda un archivo a medias.
+                val temporal = File(carpetaCache, archivo.name + ".tmp")
+                temporal.writeText(r.body)
+                temporal.renameTo(archivo)
+            }
+            r
+        } else {
+            guardado?.let { viejo -> runCatching { HttpResult(url, 200, 0, viejo.readText()) }.getOrNull() } ?: r
+        }
+    }
+
+    private fun clave(url: String): String =
+        MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** Explica en una frase por qué falló una petición. */
+    fun describe(r: HttpResult): String = when {
+        r.error != null -> T.noConecta(baseUrl, r.error)
+        r.code == 429 -> T.servidorLimitando
+        else -> {
+            val detalle = runCatching { json.decodeFromString<ApiError>(r.body).message }
+                .getOrNull().orEmpty()
+            T.errorN(r.code, detalle)
+        }
+    }
+
+    companion object {
+        const val URL_POR_DEFECTO = "http://192.168.1.40:3000"
+        const val DIA = 24L * 60 * 60 * 1000
+        private const val CLAVE_URL = "url_api"
+
+        /** Idiomas que ofrece la app: símbolo (/bible y /jw), código MEPS (/wol, /daily-text…) y nombre. */
+        val IDIOMAS = listOf(
+            Triple("es", "S", "Español"),
+            Triple("en", "E", "English"),
+        )
+
+        /** Idioma del contenido, elegido en Perfil. */
+        val SIMBOLO: String get() = instancia?.simbolo ?: "es" // para /bible y /jw
+        val CODIGO: String get() = instancia?.codigo ?: "S" // para /wol, /mediator, /pub-media y /meeting
+
+        @Volatile
+        private var instancia: Api? = null
+
+        fun get(context: Context): Api =
+            instancia ?: synchronized(this) {
+                instancia ?: Api(context.applicationContext).also { instancia = it }
+            }
+    }
+}
