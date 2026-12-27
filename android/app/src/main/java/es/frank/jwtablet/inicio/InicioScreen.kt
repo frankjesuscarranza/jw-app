@@ -252,7 +252,9 @@ fun InicioScreen(
                 // La etiqueta queda fija: al cambiar de día solo se funde la lista.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 28.dp, end = 12.dp, top = 10.dp),
+                    // 38 = los 28 del panel más los 10 internos de las tarjetas: así el rótulo
+                    // queda en la misma vertical que las citas y que EXTRACTO DE.
+                    modifier = Modifier.padding(start = 38.dp, end = 12.dp, top = 10.dp),
                 ) {
                     Text(
                         text = T.textosCitados,
@@ -376,9 +378,9 @@ private fun ContenidoDelDia(
                 modifier = Modifier.padding(top = 10.dp),
             )
             if (tema != null) {
-                // La cita del tema, en su propia línea para que nunca se parta.
+                // La cita del tema en su propia línea, presentada: «Basado en 1 Cor. 6:18».
                 TextoHtml(
-                    html = tema.second,
+                    html = T.basadoEn + tema.second,
                     style = TextStyle(
                         fontFamily = Literata,
                         fontSize = 17.sp,
