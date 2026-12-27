@@ -261,16 +261,11 @@ fun InicioScreen(
                         .clickable { citasDesplegadas = !citasDesplegadas }
                         .padding(start = 28.dp, end = 12.dp, top = 4.dp),
                 ) {
-                    Text(
-                        text = T.textosCitados,
-                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    RotuloDePanel(T.textosCitados)
                     Icon(
                         painter = painterResource(R.drawable.ic_desplegar),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .padding(start = 6.dp)
                             .size(18.dp)
@@ -507,6 +502,19 @@ private fun CitaDelDia(
     }
 }
 
+/** Rótulo de sección del panel («TEXTOS CITADOS», «EXTRACTO DE»): azul y en negrita,
+ *  como el FICHA de la Biblia. */
+@Composable
+private fun RotuloDePanel(texto: String, modifier: Modifier = Modifier) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 1.5.sp),
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier,
+    )
+}
+
 /** Un extracto en la columna derecha, plegado: al tocarlo se abre con sus párrafos. */
 @Composable
 private fun ExtractoCompleto(
@@ -525,23 +533,20 @@ private fun ExtractoCompleto(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = T.extractoDe,
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                RotuloDePanel(T.extractoDe)
+                // La referencia y el título del artículo, como un solo bloque uniforme.
                 Text(
                     text = Publicaciones.describir(fuente.reference).texto,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = Literata,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
                 if (fuente.title.isNotBlank()) {
                     Text(
                         text = fuente.title,
                         style = MaterialTheme.typography.titleSmall,
                         fontFamily = Literata,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
@@ -582,22 +587,18 @@ private fun ExtractoDe(fuente: Source, onClick: () -> Unit, modifier: Modifier =
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
     ) {
-        Text(
-            text = T.extractoDe,
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        RotuloDePanel(T.extractoDe)
         Text(
             text = referencia.texto,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.titleSmall,
+            fontFamily = Literata,
+            modifier = Modifier.padding(top = 6.dp),
         )
         if (fuente.title.isNotBlank()) {
             Text(
-                text = "«${fuente.title}»",
-                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = fuente.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = Literata,
                 modifier = Modifier.padding(top = 2.dp),
             )
         }

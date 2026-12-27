@@ -28,7 +28,9 @@ Lino, tinta y lapislázuli con dorado. Definida en `ui/Theme.kt`:
 - **Literata** (regular, medium, semibold e itálicas) para títulos y lectura.
 - La sans del sistema para rótulos pequeños (labels con `letterSpacing`).
 - Rótulos de sección en mayúsculas con espaciado (p. ej. TEXTOS CITADOS,
-  ESCRITURAS HEBREOARAMEAS); el rótulo FICHA va en `labelLarge` 13,5 sp Bold.
+  ESCRITURAS HEBREOARAMEAS); el rótulo FICHA va en `labelLarge` 13,5 sp Bold,
+  y los del panel de Inicio (TEXTOS CITADOS, EXTRACTO DE) comparten ese mismo
+  estilo en azul `primary` (`RotuloDePanel`).
 
 ## Tonos de los grupos de libros
 
