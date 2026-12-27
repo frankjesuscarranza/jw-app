@@ -56,6 +56,10 @@ pantalla, así que carpetas `tablet/` y `mobile/` separadas duplicarían todo el
 
 ## Colaborar: el core y los forks
 
+Las dos prioridades del proyecto son la **compatibilidad** (que funcione bien en
+dispositivos modestos y en cualquier pantalla) y el **rendimiento** (que vaya
+fino siempre). Cualquier cambio se mide primero contra esas dos varas.
+
 El **core** es la funcionalidad básica de la plataforma: el texto diario, la lectura
 de la Biblia con sus notas, las descargas y ajustes, el rendimiento y los arreglos de
 errores. Las mejoras del core se hacen **en una rama de este repositorio** y entran

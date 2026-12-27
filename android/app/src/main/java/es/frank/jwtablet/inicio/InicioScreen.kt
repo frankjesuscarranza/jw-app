@@ -714,24 +714,48 @@ private fun TextoHtml(
     val uriHandler = LocalUriHandler.current
     val colorEnlace = MaterialTheme.colorScheme.primary
     val alTocar = rememberUpdatedState(onCita)
+    val oyente = remember {
+        LinkInteractionListener { link ->
+            val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
+            val enlace = CITA.matchEntire(url)
+            if (enlace != null) {
+                val (libro, capitulo, versiculo, indice) = enlace.destructured
+                alTocar.value(libro.toInt(), capitulo.toInt(), versiculo.toInt(), indice.toIntOrNull())
+            } else if (url.startsWith("http")) {
+                runCatching { uriHandler.openUri(url) }
+            }
+        }
+    }
     val texto = remember(html, colorEnlace) {
-        val parsed = AnnotatedString.fromHtml(
-            htmlString = html,
-            linkStyles = TextLinkStyles(style = SpanStyle(color = colorEnlace)),
-            linkInteractionListener = LinkInteractionListener { link ->
-                val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
-                val enlace = CITA.matchEntire(url)
-                if (enlace != null) {
-                    val (libro, capitulo, versiculo, indice) = enlace.destructured
-                    alTocar.value(libro.toInt(), capitulo.toInt(), versiculo.toInt(), indice.toIntOrNull())
-                } else if (url.startsWith("http")) {
-                    runCatching { uriHandler.openUri(url) }
-                }
-            },
-        )
-        parsed.subSequence(0, parsed.text.trimEnd().length)
+        // El parseo (lo caro) se guarda y comparte; cada pantalla solo engancha su oyente.
+        val clave = "${colorEnlace.value}|$html"
+        val crudo = synchronized(HTML_GUARDADO) { HTML_GUARDADO[clave] } ?: run {
+            val parsed = AnnotatedString.fromHtml(
+                htmlString = html,
+                linkStyles = TextLinkStyles(style = SpanStyle(color = colorEnlace)),
+            )
+            val recortado = parsed.subSequence(0, parsed.text.trimEnd().length)
+            synchronized(HTML_GUARDADO) { HTML_GUARDADO[clave] = recortado }
+            recortado
+        }
+        crudo.mapAnnotations { intervalo ->
+            val anotacion = intervalo.item
+            if (anotacion is LinkAnnotation.Url) {
+                AnnotatedString.Range(
+                    LinkAnnotation.Url(anotacion.url, anotacion.styles, oyente),
+                    intervalo.start, intervalo.end, intervalo.tag,
+                )
+            } else {
+                intervalo
+            }
+        }
     }
     Text(text = texto, style = style, modifier = modifier)
+}
+
+/** Parseos de HTML ya hechos: cambiar de pestaña y volver no vuelve a parsear. */
+private val HTML_GUARDADO = object : LinkedHashMap<String, AnnotatedString>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnnotatedString>) = size > 24
 }
 
 /** Enlace de cita del texto diario: bible://libro/capítulo/versículo#índice. */

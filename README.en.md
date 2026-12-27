@@ -57,6 +57,10 @@ itself, so separate `tablet/` and `mobile/` folders would just duplicate all the
 
 ## Contributing: the core and forks
 
+The project's two priorities are **compatibility** (working well on modest
+devices and any screen) and **performance** (always feeling smooth). Every
+change is measured against those two bars first.
+
 The **core** is the platform's basic functionality: the daily text, Bible reading
 with its study notes, downloads and settings, performance, and bug fixes. Core
 improvements are made **on a branch of this repository** and land through *pull

@@ -189,12 +189,13 @@ private val ANCHO_LECTURA = 720.dp
 fun BibleScreen(vm: BibleViewModel = viewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     // Selector de libro y capítulo: ocupa toda la pantalla mientras está abierto.
-    var showPicker by rememberSaveable { mutableStateOf(false) }
+    // Si se entró por la pestaña, arranca ya en el selector: el lector ni se compone.
+    var showPicker by rememberSaveable { mutableStateOf(vm.askBooks.value) }
     // Libro cuyos capítulos se están eligiendo; null = se ven todos los libros.
     var pickerBook by rememberSaveable { mutableStateOf<Int?>(null) }
     // Si el selector se abrió desde el lector se puede cerrar con la X; si se llegó por la
     // pestaña es la raíz de la Biblia y no hay nada anterior a lo que volver.
-    var pickerCerrable by rememberSaveable { mutableStateOf(true) }
+    var pickerCerrable by rememberSaveable { mutableStateOf(!vm.askBooks.value) }
     val chapter = ui.data
     val selected = ui.selected
 
@@ -623,7 +624,7 @@ private fun ChapterText(
             n != null && notas.any { sourceMatches(it.source, n) }
         }.map { it.vsID }.toSet()
     }
-    val blocks = remember(chapter, colors) { chapter?.let { buildBlocks(it, withNotes, colors) }.orEmpty() }
+    val blocks = remember(chapter, colors) { chapter?.let { bloquesCacheados(it, withNotes, colors) }.orEmpty() }
     val introId = remember(chapter) {
         chapter?.verses?.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000).toString() }
     }

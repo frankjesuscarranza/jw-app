@@ -1,5 +1,6 @@
 package es.frank.jwtablet
 
+import androidx.compose.animation.ExitTransition
 import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.BorderStroke
@@ -142,7 +143,9 @@ private fun App() {
                 // Cambiar de sección es un fundido rápido.
                 AnimatedContent(
                     targetState = seccion,
-                    transitionSpec = { (fadeIn(tween(150)) togetherWith fadeOut(tween(80))).using(null) },
+                    // Solo funde la pantalla entrante: la saliente se suelta al instante
+                    // y no se compone ni pinta en paralelo durante el cambio.
+                    transitionSpec = { (fadeIn(tween(170)) togetherWith ExitTransition.None).using(null) },
                     label = "seccion",
                 ) { actual ->
                     when (actual) {

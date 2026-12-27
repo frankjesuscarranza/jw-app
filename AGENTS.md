@@ -52,7 +52,14 @@ Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empe
 - **Todo en español**: código (nombres y comentarios), textos y conversación.
 - **Textos de la interfaz**: siempre en `android/.../ui/Idioma.kt`, con versión en
   español y en inglés. Nada de cadenas sueltas en las pantallas.
-- **Rendimiento ante todo** (es una app de tablet que debe ir fina):
+- **Compatibilidad y rendimiento son las dos prioridades del proyecto.** Toda
+  decisión técnica se mide primero contra ellas:
+  - *Compatibilidad*: la app debe funcionar bien en dispositivos modestos y en
+    cualquier tamaño de pantalla u orientación; nada de depender de hardware
+    potente o de APIs por encima del mínimo soportado sin comprobación.
+  - *Rendimiento*: nada de trabajo repetido —parsear, medir o componer lo mismo
+    dos veces—; cachea resultados caros y evita recomposiciones innecesarias.
+- **Rendimiento en animaciones** (la app debe ir fina):
   - Las animaciones continuas solo en fase de dibujo: `graphicsLayer`, `Animatable`
     leído en draw, `drawBehind`/`drawWithContent`. Nunca animar recomponiendo cada
     fotograma.
