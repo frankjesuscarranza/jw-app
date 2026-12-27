@@ -1,5 +1,12 @@
 package es.frank.jwtablet.perfil
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import es.frank.jwtablet.data.Almacen
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.OutlinedTextField
@@ -56,7 +63,7 @@ fun PerfilScreen(inicio: InicioViewModel) {
                 .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 32.dp),
         ) {
             Text(
-                text = T.perfil,
+                text = T.ajustes,
                 style = MaterialTheme.typography.headlineMedium,
                 fontFamily = Literata,
                 fontWeight = FontWeight.SemiBold,
@@ -96,15 +103,29 @@ fun PerfilScreen(inicio: InicioViewModel) {
                 }
             }
 
-            Etiqueta(T.libroDelAnio, Modifier.padding(top = 30.dp))
+            Etiqueta(T.descargas, Modifier.padding(top = 30.dp))
+            // Lo que hay guardado y cuánto ocupa, con su botón para eliminarlo. Los pesos se
+            // miran fuera del hilo de interfaz y se repiten al descargar, eliminar o mover.
+            var refresco by remember { mutableIntStateOf(0) }
+            val alcance = rememberCoroutineScope()
+            val pesos by produceState<Triple<String, String, String>?>(null, ui.libroGuardado, ui.descargando, refresco) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        Triple(
+                            Almacen.humano(Almacen.pesoTextoDiario(contexto)),
+                            Almacen.humano(Almacen.pesoBiblia(contexto)).takeIf { Almacen.pesoBiblia(contexto) > 0L } ?: "",
+                            Almacen.humano(Almacen.libre(Almacen.carpetaTextoDiario(contexto).parentFile!!)),
+                        )
+                    }.getOrNull()
+                }
+            }
             if (ui.libroGuardado) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Text(
-                        text = T.libroGuardado(ui.fecha.year),
+                        text = T.textoDiarioDescarga(ui.fecha.year, pesos?.first ?: "…"),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = tenue,
                     )
-                    TextButton(onClick = inicio::borrar) { Text(T.quitar) }
+                    TextButton(onClick = inicio::borrar) { Text(T.eliminar) }
                 }
             } else {
                 Text(
@@ -113,6 +134,72 @@ fun PerfilScreen(inicio: InicioViewModel) {
                     color = tenue,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+            }
+            if (!pesos?.second.isNullOrEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = T.bibliaDescarga(pesos?.second.orEmpty()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(
+                        onClick = { alcance.launch { Almacen.borrarBiblia(contexto); refresco++ } },
+                    ) { Text(T.eliminar) }
+                }
+            }
+            pesos?.third?.let {
+                Text(
+                    text = T.libreDispositivo(it),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+
+            // Solo si el dispositivo tiene un almacenamiento adicional (tarjeta SD o USB).
+            val adicional = remember { Almacen.adicional(contexto) }
+            if (adicional != null) {
+                var enAdicional by remember { mutableStateOf(Almacen.enAdicional(contexto)) }
+                var moviendo by remember { mutableStateOf(false) }
+                var errorMover by remember { mutableStateOf<String?>(null) }
+                Text(
+                    text = T.dondeGuardar,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
+                )
+                listOf(false to T.almacenInterno, true to T.almacenAdicional(Almacen.humano(Almacen.libre(adicional)))).forEach { (externo, nombre) ->
+                    val elegido = enAdicional == externo
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = !elegido && !moviendo) {
+                                alcance.launch {
+                                    moviendo = true
+                                    errorMover = Almacen.mover(contexto, externo)
+                                    enAdicional = Almacen.enAdicional(contexto)
+                                    moviendo = false
+                                    refresco++
+                                }
+                            }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        RadioButton(selected = elegido, onClick = null)
+                        Text(
+                            text = nombre,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+                errorMover?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
             Etiqueta(T.servidor, Modifier.padding(top = 30.dp))
             Text(

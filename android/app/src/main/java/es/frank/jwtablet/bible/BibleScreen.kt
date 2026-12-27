@@ -1,5 +1,6 @@
 package es.frank.jwtablet.bible
 
+import es.frank.jwtablet.ui.asentarEn
 import androidx.compose.animation.scaleIn
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -747,38 +748,6 @@ private fun ChapterText(
 }
 
 /** El texto del capítulo mientras llega: párrafos falsos del tamaño de la letra elegida. */
-/** Curva con arranque y frenada suaves y el recorrido bien repartido, sin golpe inicial. */
-private val FrenadaSuave = CubicBezierEasing(0.35f, 0f, 0.15f, 1f)
-
-/**
- * Lleva la lectura hasta [indice] dejando su borde superior a [tope] px del alto visible,
- * siempre en un solo gesto corto: si el destino está lejos, se coloca sin animación a un
- * [tramo] de él y recorre solo lo último. Así dura lo mismo esté donde esté y no hay
- * recorridos largos ni frenazos intermedios.
- */
-private suspend fun LazyListState.asentarEn(indice: Int, tope: Int, tramo: Float) {
-    val suave = tween<Float>(500, easing = FrenadaSuave)
-    val aLaVista = layoutInfo.visibleItemsInfo.firstOrNull { it.index == indice }
-    if (aLaVista != null) {
-        animateScrollBy((aLaVista.offset - tope).toFloat(), suave)
-        return
-    }
-    val adelante = indice >= firstVisibleItemIndex
-    val previo = if (adelante) tramo else -tramo
-    scrollToItem(indice, (-(tope + previo)).roundToInt())
-    val colocado = layoutInfo.visibleItemsInfo.firstOrNull { it.index == indice }
-    var restante = if (colocado != null) (colocado.offset - tope).toFloat() else previo
-    // En los bordes de la lista no queda recorrido hacia el destino: se retrocede un tramo
-    // sin animación y el asentamiento se hace igualmente, hasta donde la lista llegue.
-    if (restante > 0f && !canScrollForward) {
-        scrollBy(-tramo)
-        restante = tramo
-    } else if (restante < 0f && !canScrollBackward) {
-        scrollBy(tramo)
-        restante = -tramo
-    }
-    animateScrollBy(restante, suave)
-}
 
 @Composable
 private fun TextoEsqueleto(fontSize: Float) {

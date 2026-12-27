@@ -1,5 +1,6 @@
 package es.frank.jwtablet.inicio
 
+import es.frank.jwtablet.ui.asentarEn
 import androidx.compose.material3.ButtonDefaults
 import kotlinx.coroutines.delay
 import androidx.compose.material3.HorizontalDivider
@@ -193,6 +194,7 @@ fun InicioScreen(
         // El panel de textos citados acompaña al texto en las dos orientaciones; se puede
         // recoger para leer a toda pantalla y volver a abrirse desde la cabecera.
         var panelAbierto by rememberSaveable { mutableStateOf(true) }
+        val tramoCitas = with(LocalDensity.current) { 160.dp.toPx() }
 
         // Tocar una cita del texto la resalta y desliza el panel hasta ella (abriéndolo si
         // estaba recogido); si no tenemos su texto a mano, a la Biblia.
@@ -205,7 +207,8 @@ fun InicioScreen(
                 scope.launch {
                     // Si el panel estaba recogido, que termine de abrirse antes de deslizarlo.
                     if (estabaCerrado) delay(320)
-                    estadoCitas.animateScrollToItem(indice)
+                    // Un solo gesto suave hasta la cita, también cuando queda hacia arriba.
+                    estadoCitas.asentarEn(indice, 0, tramoCitas)
                 }
             } else {
                 onAbrirVersiculo(libro, capitulo, versiculo)

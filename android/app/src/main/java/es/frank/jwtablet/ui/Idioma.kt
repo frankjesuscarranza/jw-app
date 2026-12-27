@@ -147,6 +147,20 @@ object T {
     val idiomaDeLaApp get() = if (en) "App language" else "Idioma de la aplicación"
     val idiomaExplica get() = if (en) "The whole app is shown in this language." else "Toda la aplicación se muestra en este idioma."
     val libroDelAnio get() = if (en) "Yearly book" else "Libro del año"
+    val ajustes get() = if (en) "Settings" else "Ajustes"
+    val descargas get() = if (en) "Downloads" else "Descargas"
+    fun textoDiarioDescarga(anio: Int, peso: String) =
+        if (en) "Daily Text $anio ($peso)" else "Texto Diario $anio ($peso)"
+    fun bibliaDescarga(peso: String) = if (en) "Bible ($peso)" else "Biblia ($peso)"
+    val eliminar get() = if (en) "Delete" else "Eliminar"
+    fun libreDispositivo(libre: String) =
+        if (en) "Free on this device: $libre" else "Libre en el dispositivo: $libre"
+    val dondeGuardar get() = if (en) "Where downloads are stored" else "Dónde se guardan las descargas"
+    val almacenInterno get() = if (en) "Internal storage" else "Almacenamiento interno"
+    fun almacenAdicional(libre: String) =
+        if (en) "Additional storage ($libre free)" else "Almacenamiento adicional ($libre libre)"
+    fun noSeMovieron(motivo: String?) =
+        if (en) "Couldn't move the downloads: $motivo" else "No se pudieron mover las descargas: $motivo"
     val servidor get() = if (en) "Server" else "Servidor"
     val servidorExplica get() =
         if (en) "Address of the jw-api server the app reads from. Change it only if you run your own."

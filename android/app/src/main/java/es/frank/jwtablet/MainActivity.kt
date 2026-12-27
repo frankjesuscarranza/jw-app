@@ -290,5 +290,5 @@ private val SECCIONES get() = listOf(
     Triple(INICIO, T.inicio, R.drawable.ic_inicio),
     Triple(BIBLIA, T.biblia, R.drawable.ic_libro),
     Triple(PRUEBAS, T.pruebas, R.drawable.ic_pruebas),
-    Triple(PERFIL, T.perfil, R.drawable.ic_perfil),
+    Triple(PERFIL, T.ajustes, R.drawable.ic_ajustes),
 )

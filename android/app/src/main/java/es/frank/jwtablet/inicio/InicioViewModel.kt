@@ -1,5 +1,6 @@
 package es.frank.jwtablet.inicio
 
+import es.frank.jwtablet.data.Almacen
 import es.frank.jwtablet.ui.T
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -46,7 +47,8 @@ data class InicioUi(
 class InicioViewModel(app: Application) : AndroidViewModel(app) {
 
     private val api = Api.get(app)
-    private val carpeta = File(app.filesDir, "texto-diario")
+    // Se mira cada vez: desde Ajustes se pueden mover las descargas a otro almacenamiento.
+    private val carpeta get() = Almacen.carpetaTextoDiario(getApplication())
 
     private val _ui = MutableStateFlow(InicioUi())
     val ui: StateFlow<InicioUi> = _ui.asStateFlow()
