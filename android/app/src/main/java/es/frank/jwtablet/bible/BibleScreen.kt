@@ -469,12 +469,15 @@ private fun Reader(
             ) {
                 // El nombre del libro ya está en grande en la portada: aquí, el salto a otro.
                 ChipLibro(actual = ui.book, libros = ui.books, onIr = alLibro)
-                Spacer(Modifier.width(8.dp))
-                ChipCapitulo(
-                    capitulo = ui.chapter,
-                    total = ui.currentBook?.book?.chapters ?: 1,
-                    onIr = alCapitulo,
-                )
+                // En libros de un solo capítulo no hay nada que elegir: fuera el chip.
+                if ((ui.currentBook?.book?.chapters ?: 1) > 1) {
+                    Spacer(Modifier.width(8.dp))
+                    ChipCapitulo(
+                        capitulo = ui.chapter,
+                        total = ui.currentBook?.book?.chapters ?: 1,
+                        onIr = alCapitulo,
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 // Las flechas viven pegadas al capítulo, que es lo que cambian.
                 BotonRedondo(R.drawable.ic_anterior, T.capAnterior, alAnterior)
@@ -1876,8 +1879,13 @@ private fun CapitulosDelLibro(
                                 .verticalScroll(rememberScrollState())
                                 .padding(start = 24.dp, top = 8.dp, bottom = 32.dp),
                         ) {
-                            SeccionTitulo(T.nCapitulos(libro.book.chapters))
-                            RejillaCapitulos(libro.book.chapters, elegir)
+                            if (libro.book.chapters == 1) {
+                                // Un solo capítulo: sin rejilla, un botón que abre la lectura.
+                                Button(onClick = { elegir(1) }) { Text(T.leerLibro) }
+                            } else {
+                                SeccionTitulo(T.nCapitulos(libro.book.chapters))
+                                RejillaCapitulos(libro.book.chapters, elegir)
+                            }
                         }
                         // El borde superior de la lista queda a la altura de «N CAPÍTULOS». Al
                         // llegar ahí el contenido se desvanece (fundido de alfa de verdad, nada de
@@ -1956,8 +1964,12 @@ private fun CapitulosDelLibro(
                         informacionDelLibro(libro, info, infoFallida, alCitar, soloFicha = true)
                         item {
                             Column {
-                                SeccionTitulo(T.nCapitulos(libro.book.chapters))
-                                RejillaCapitulos(libro.book.chapters, elegir)
+                                if (libro.book.chapters == 1) {
+                                    Button(onClick = { elegir(1) }) { Text(T.leerLibro) }
+                                } else {
+                                    SeccionTitulo(T.nCapitulos(libro.book.chapters))
+                                    RejillaCapitulos(libro.book.chapters, elegir)
+                                }
                                 Spacer(Modifier.height(36.dp))
                             }
                         }
