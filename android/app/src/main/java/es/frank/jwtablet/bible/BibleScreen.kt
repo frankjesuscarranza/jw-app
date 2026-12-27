@@ -1959,8 +1959,10 @@ private fun LazyListScope.informacionDelLibro(
 private fun TarjetaFicha(filas: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val medidor = rememberTextMeasurer()
-    val estiloRotulo = MaterialTheme.typography.labelMedium.copy(
-        letterSpacing = 1.8.sp,
+    val estiloRotulo = MaterialTheme.typography.labelLarge.copy(
+        fontSize = 13.5.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 2.2.sp,
         color = scheme.primary,
     )
     val rotuloTexto = T.ficha.uppercase()

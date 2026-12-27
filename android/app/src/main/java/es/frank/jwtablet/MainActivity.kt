@@ -276,8 +276,8 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                 Surface(
                     onClick = { onSeccion(id) },
                     shape = RoundedCornerShape(50),
-                    color = if (actual) scheme.secondaryContainer else Color.Transparent,
-                    contentColor = if (actual) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                    color = if (actual) scheme.primaryContainer else Color.Transparent,
+                    contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                 ) {
                     Row(
                         Modifier.widthIn(min = 120.dp).padding(horizontal = 18.dp, vertical = 7.dp),
