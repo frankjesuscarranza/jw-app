@@ -42,6 +42,18 @@ Los detalles (rutas propias del texto diario, cómo actualizar) están en
 [servidor/README.md](servidor/README.md). A medio plazo la idea es que las apps hagan
 este trabajo por sí mismas y el servidor deje de ser necesario.
 
+## Por qué está organizado así (y el plan multiplataforma)
+
+El repositorio se divide **por tecnología**, no por dispositivo. En Android, tablet y
+móvil son *la misma app*: la interfaz (Jetpack Compose) se adapta sola al tamaño de
+pantalla, así que carpetas `tablet/` y `mobile/` separadas duplicarían todo el código.
+
+- `android/` cubre tablet y móvil con el mismo APK.
+- Cuando llegue el PC, tendrá su propia carpeta (`desktop/` o `web/`). Como la app ya
+  es Kotlin + Compose, el camino natural es **Compose Multiplatform**, que permite
+  compartir casi toda la interfaz y la lógica; ese será el momento de reorganizar en
+  un módulo común más uno por plataforma, y no antes.
+
 ## Colaborar: el core y los forks
 
 El **core** es la funcionalidad básica de la plataforma: el texto diario, la lectura

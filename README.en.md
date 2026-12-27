@@ -43,6 +43,18 @@ Details (the daily-text routes, how to update) are in
 [servidor/README.md](servidor/README.md). Mid-term, the goal is for the apps to do
 this work themselves so the server is no longer needed.
 
+## Why it is organized this way (and the multi-platform plan)
+
+The repository is split **by technology**, not by device. On Android, tablet and
+phone are *the same app*: the UI (Jetpack Compose) adapts to the screen size by
+itself, so separate `tablet/` and `mobile/` folders would just duplicate all the code.
+
+- `android/` covers tablet and phone with the same APK.
+- When PC comes, it will get its own folder (`desktop/` or `web/`). Since the app is
+  already Kotlin + Compose, the natural path is **Compose Multiplatform**, which
+  shares almost all the UI and logic; that will be the moment to reorganize into a
+  common module plus one per platform, and not before.
+
 ## Contributing: the core and forks
 
 The **core** is the platform's basic functionality: the daily text, Bible reading
