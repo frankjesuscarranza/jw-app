@@ -25,6 +25,10 @@ que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.
     mismo JSON que la app construye sola en modo integrado (`ReunionesWol.kt`);
     el parser está portado en `extra/server/utils/meetingsWol.ts` y un cambio
     de formato exige tocar los dos y subir la versión de la clave de caché.
+  - `GET /api/v1/wol-extract?langwritten=S&path=/wol/pc/…`: el extracto de una
+    cita de publicación del programa (lmd, th, rr, w, it…): los párrafos
+    citados, limpios, con el título de su publicación. El parser está portado
+    de la app (`TextoDiarioWol.extracto`) en `extra/server/utils/wolExtract.ts`.
   - `GET /api/v1/bible-all/:symbol`: **la Biblia entera en una petición**, como
     flujo NDJSON (un JSON por línea): primero una cabecera
     `{"books":{"1":50,…}}` con los capítulos de cada libro, luego una línea por

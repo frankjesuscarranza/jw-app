@@ -12,6 +12,11 @@ import { wolRepository } from '#server/repository/wol'
  * pedido; de cada documento, su contenido.
  */
 
+export interface MeetingRef {
+  label: string
+  path: string
+}
+
 export interface MeetingPart {
   type: string
   text: string
@@ -19,6 +24,7 @@ export interface MeetingPart {
   body: string[]
   image: string
   imageCaption: string
+  refs: MeetingRef[]
 }
 
 interface WatchtowerStudy {
@@ -52,7 +58,11 @@ const CANCION = /^(canci[oó]n|song|can[çc][oó]) ?\d+/iu
 const ETIQUETAS = /<[^>]+>/g
 const FIGURA = /<figure[\s\S]*?<\/figure>/g
 const FUENTE_DE_IMAGEN = /src="([^"]+)"/
+// Una cita de publicación con su texto: «<a href="/wol/pc/…"><em>lmd</em> lección 1 punto 4</a>».
+const CITA_PC = /<a [^>]*href="(\/wol\/pc\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/g
 const PIE_DE_IMAGEN = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/
+// Una llamada de nota al pie («a», «b») dentro del texto del artículo.
+const NOTA_AL_PIE = /<a [^>]*class="fn[^"]*"[^>]*>[\s\S]*?<\/a>/g
 const NUMERO_DE_PARRAFO = /<span [^>]*class="[^"]*parNum[^"]*"[^>]*>[\s\S]*?<\/span>/g
 const CAMPO_DE_FORMULARIO = /gen-field|screenReaderText/
 const BLOQUE_O_PARRAFO = /<(h2|p|figure)([^>]*)>([\s\S]*?)<\/\1>/g
@@ -121,7 +131,7 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
     if (!texto) return
     const tipo = nivel === '2' ? 'seccion' : atributos.includes('dc-icon--music') ? 'cancion' : 'punto'
     if (tipo === 'seccion') {
-      partes.push({ type: tipo, text: texto, detail: '', body: [], image: '', imageCaption: '' })
+      partes.push({ type: tipo, text: texto, detail: '', body: [], image: '', imageCaption: '', refs: [] })
       return
     }
     let [limpio, duracion] = sinDuracion(texto)
@@ -135,13 +145,33 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
     }
     // La ilustración del punto, si la hay; su pie deja de contar como párrafo.
     const [imagen, pie] = imagenDe(trozo.match(FIGURA)?.[0], host)
+    // Las citas de publicación del punto (lmd, th, rr…), para abrirlas al toque.
+    // Una cita partida en varios enlaces seguidos del mismo pasaje («w25.08 31
+    // párrs. 1, 2,» + «6») vuelve a ser una sola: etiquetas juntas y las rutas
+    // separadas por comas, para pedirlas todas al abrirla.
+    const vistas = new Set<string>()
+    const refs: MeetingRef[] = []
+    for (const cita of trozo.matchAll(CITA_PC)) {
+      const label = limpiar(cita[2])
+      if (!label || vistas.has(cita[1])) continue
+      vistas.add(cita[1])
+      const anterior = refs[refs.length - 1]
+      const pasaje = (ruta: string) => ruta.slice(0, ruta.lastIndexOf('/'))
+      if (anterior && pasaje(anterior.path.split(',').pop() ?? '') === pasaje(cita[1])) {
+        anterior.label = `${anterior.label} ${label}`.replace(ESPACIOS, ' ').trim()
+        anterior.path = `${anterior.path},${cita[1]}`
+      } else {
+        refs.push({ label, path: cita[1] })
+      }
+    }
     partes.push({
       type: tipo,
       text: limpio,
       detail: duracion,
       body: parrafos(trozo.replace(FIGURA, '')),
       image: imagen,
-      imageCaption: pie
+      imageCaption: pie,
+      refs
     })
   })
   return partes
@@ -165,18 +195,18 @@ const articulo = (contenidoW: string, host: string): MeetingPart[] => {
     if (etiqueta === 'figure') {
       const [imagen, pie] = imagenDe(m[0], host)
       if (imagen) {
-        partes.push({ type: 'imagen', text: pie, detail: '', body: [], image: imagen, imageCaption: pie })
+        partes.push({ type: 'imagen', text: pie, detail: '', body: [], image: imagen, imageCaption: pie, refs: [] })
       }
       continue
     }
     if (CAMPO_DE_FORMULARIO.test(m[0])) continue
     const clase = CLASE.exec(atributos)?.[1] ?? ''
     if (clase.includes('themeScrp') || clase.includes('pubRefs') || clase.includes('contextTtl')) continue
-    const texto = limpiar(interior)
+    const texto = limpiar(interior.replace(NOTA_AL_PIE, ''))
     if (!texto) continue
     const type =
       etiqueta === 'h2' ? 'seccion' : clase.split(' ').includes('qu') ? 'pregunta' : 'parrafo'
-    partes.push({ type, text: texto, detail: '', body: [], image: '', imageCaption: '' })
+    partes.push({ type, text: texto, detail: '', body: [], image: '', imageCaption: '', refs: [] })
   }
   return partes
 }
@@ -190,7 +220,7 @@ const wolOptions = {
 }
 
 /**
- * Baja y parsea la semana entera; cacheada un día. La «v4» de la clave debe ir
+ * Baja y parsea la semana entera; cacheada un día. La «v7» de la clave debe ir
  * a la par con la `v` que manda la app en la ruta /meetings.
  */
 const fetchWeek = defineCachedFunction(
@@ -233,7 +263,7 @@ const fetchWeek = defineCachedFunction(
   },
   {
     getKey: (langwritten: JwLangCode, year: number, week: number) =>
-      `v4-${langwritten}-${year}-${week}`,
+      `v7-${langwritten}-${year}-${week}`,
     maxAge: 60 * 60 * 24,
     name: 'meetingsWolService.fetchWeek'
   }
