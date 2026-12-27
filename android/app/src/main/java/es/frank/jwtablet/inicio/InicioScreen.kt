@@ -1,0 +1,769 @@
+package es.frank.jwtablet.inicio
+
+import androidx.compose.material3.ButtonDefaults
+import kotlinx.coroutines.delay
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import es.frank.jwtablet.ui.T
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.layout.PaddingValues
+import es.frank.jwtablet.data.DailyText
+import es.frank.jwtablet.data.plainCitation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LinearProgressIndicator
+import es.frank.jwtablet.ui.Literata
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import es.frank.jwtablet.R
+import es.frank.jwtablet.ui.Esqueleto
+import es.frank.jwtablet.ui.ParrafoEsqueleto
+import es.frank.jwtablet.ui.rememberPulso
+import es.frank.jwtablet.data.Publicaciones
+import es.frank.jwtablet.data.Scripture
+import es.frank.jwtablet.data.Source
+import kotlinx.coroutines.launch
+
+/** Página de inicio: el texto diario, empezando por el de hoy. */
+@Composable
+fun InicioScreen(
+    onAbrirVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
+    vm: InicioViewModel = viewModel(),
+) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.alVolver() }
+
+    val texto = ui.texto
+    var abriendoArticulo by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+
+    // La página vuelve a la altura donde se dejó (al cambiar de pestaña o con «Volver a…»).
+    val scrollPagina = rememberScrollState(vm.scroll)
+    LaunchedEffect(scrollPagina) { snapshotFlow { scrollPagina.value }.collect { vm.scroll = it } }
+
+    // Al cambiar de día la página sube al principio y entra con un fundido y un empujoncito
+    // hacia el lado del cambio; al llegar el texto, con un fundido. Solo toca la fase de dibujo.
+    val aparicion = remember { Animatable(1f) }
+    var empuje by remember { mutableFloatStateOf(0f) }
+    var fechaVista by remember { mutableStateOf(ui.fecha) }
+    LaunchedEffect(ui.fecha, texto == null) {
+        val salto = ui.fecha.compareTo(fechaVista)
+        fechaVista = ui.fecha
+        if (salto != 0) {
+            // Cambio de día: lo nuevo entra deslizándose un poco desde el lado del gesto.
+            scrollPagina.scrollTo(0)
+            empuje = salto.coerceIn(-1, 1).toFloat()
+            aparicion.snapTo(0f)
+            aparicion.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
+        } else if (texto != null) {
+            // El texto sustituye al esqueleto del mismo día: solo un fundido, sin saltos.
+            empuje = 0f
+            aparicion.snapTo(0.35f)
+            aparicion.animateTo(1f, tween(320, easing = LinearOutSlowInEasing))
+        }
+    }
+
+    // En horizontal, la cita tocada se resalta en la columna derecha.
+    var citaResaltada by remember(ui.fecha) { mutableStateOf(-1 to 0) }
+    val estadoCitas = rememberLazyListState()
+
+    val verArticulo: (Source) -> Unit = { abierta ->
+        if (!abriendoArticulo) {
+            scope.launch {
+                abriendoArticulo = true
+                val url = vm.enlaceFuente(abierta)
+                abriendoArticulo = false
+                if (url != null) runCatching { uriHandler.openUri(url) }
+            }
+        }
+    }
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            // Deslizar en horizontal cambia de día, como en la lectura de la Biblia.
+            .pointerInput(Unit) {
+                val umbral = 64.dp.toPx()
+                var arrastre = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { arrastre = 0f },
+                    onDragEnd = {
+                        if (arrastre <= -umbral) vm.siguiente()
+                        else if (arrastre >= umbral) vm.anterior()
+                    },
+                ) { _, cuanto -> arrastre += cuanto }
+            },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val horizontal = maxWidth > maxHeight
+        // El panel de textos citados acompaña al texto en las dos orientaciones; se puede
+        // recoger para leer a toda pantalla y volver a abrirse desde la cabecera.
+        var panelAbierto by rememberSaveable { mutableStateOf(true) }
+
+        // Tocar una cita del texto la resalta y desliza el panel hasta ella (abriéndolo si
+        // estaba recogido); si no tenemos su texto a mano, a la Biblia.
+        val alTocarCita: (Int, Int, Int, Int?) -> Unit = { libro, capitulo, versiculo, indice ->
+            val valida = indice?.let { texto?.scriptures?.getOrNull(it) }?.takeIf { it.text.isNotBlank() }
+            if (valida != null && indice != null) {
+                val estabaCerrado = !panelAbierto
+                panelAbierto = true
+                citaResaltada = indice to (citaResaltada.second + 1)
+                scope.launch {
+                    // Si el panel estaba recogido, que termine de abrirse antes de deslizarlo.
+                    if (estabaCerrado) delay(320)
+                    estadoCitas.animateScrollToItem(indice)
+                }
+            } else {
+                onAbrirVersiculo(libro, capitulo, versiculo)
+            }
+        }
+
+        // El texto del día y el panel de textos citados: lado a lado en horizontal,
+        // texto arriba y panel abajo en vertical, que queda más a mano.
+        val columnaTexto: @Composable () -> Unit = {
+            Column(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .verticalScroll(scrollPagina)
+                    .padding(start = 36.dp, end = 32.dp, top = 18.dp, bottom = 24.dp),
+            ) {
+                Cabecera(
+                    ui,
+                    onAnterior = vm::anterior,
+                    onSiguiente = vm::siguiente,
+                    onHoy = vm::irAHoy,
+                    onPanel = if (panelAbierto) null else ({ panelAbierto = true }),
+                )
+                Column(
+                    Modifier.graphicsLayer {
+                        alpha = aparicion.value
+                        translationX = empuje * (1f - aparicion.value) * 24.dp.toPx()
+                    }
+                ) {
+                    ContenidoDelDia(texto, ui.error, vm::reintentar, alTocarCita, onFuente = null)
+                }
+                Spacer(Modifier.height(24.dp))
+                if (!panelAbierto) {
+                    // Con el panel recogido, el libro del año vuelve al pie del texto.
+                    LibroDelAnio(ui, onDescargar = vm::descargar, onBorrar = vm::borrar)
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+        val panelCitas: @Composable (Modifier) -> Unit = { modificadorPanel ->
+            Column(modificadorPanel) {
+                // La etiqueta queda fija: al cambiar de día solo se funde la lista.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 28.dp, end = 12.dp, top = 10.dp),
+                ) {
+                    Text(
+                        text = T.textosCitados,
+                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { panelAbierto = false }) {
+                        Icon(
+                            painterResource(R.drawable.ic_cerrar),
+                            contentDescription = T.cerrar,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                LazyColumn(
+                    state = estadoCitas,
+                    contentPadding = PaddingValues(start = 28.dp, end = 32.dp, top = 0.dp, bottom = 24.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = aparicion.value
+                            translationX = empuje * (1f - aparicion.value) * 24.dp.toPx()
+                        },
+                ) {
+                    if (texto == null && ui.error == null) {
+                        item { CitasEsqueleto() }
+                    }
+                    val citas = texto?.scriptures.orEmpty()
+                    itemsIndexed(citas) { i, s ->
+                        CitaDelDia(
+                            cita = s,
+                            pulsoTick = if (citaResaltada.first == i) citaResaltada.second else 0,
+                            onAbrir = { onAbrirVersiculo(s.book, s.chapter, s.verse) },
+                            modifier = Modifier.padding(top = if (i == 0) 10.dp else 18.dp),
+                        )
+                    }
+                    itemsIndexed(texto?.sources.orEmpty()) { i, origen ->
+                        ExtractoCompleto(
+                            fuente = origen,
+                            abriendo = abriendoArticulo,
+                            onVerArticulo = { verArticulo(origen) },
+                            modifier = Modifier.padding(top = if (i == 0) 30.dp else 18.dp),
+                        )
+                    }
+                    item {
+                        Spacer(Modifier.height(30.dp))
+                        LibroDelAnio(ui, onDescargar = vm::descargar, onBorrar = vm::borrar)
+                    }
+                }
+            }
+        }
+
+        if (horizontal) {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                    columnaTexto()
+                }
+                AnimatedVisibility(
+                    visible = panelAbierto,
+                    enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(200)),
+                    exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140)),
+                ) {
+                    Row {
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        panelCitas(Modifier.width(420.dp).fillMaxHeight())
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    columnaTexto()
+                }
+                AnimatedVisibility(
+                    visible = panelAbierto,
+                    enter = expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(140)),
+                ) {
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        panelCitas(Modifier.fillMaxWidth().height(400.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** De dónde sale el comentario, dicho con palabras; al tocarlo se abre el extracto. */
+/** El día en sí: tema, comentario y extractos; o el error; o un esqueleto mientras llega. */
+@Composable
+private fun ContenidoDelDia(
+    texto: DailyText?,
+    error: String?,
+    onReintentar: () -> Unit,
+    onCita: (Int, Int, Int, Int?) -> Unit,
+    /** Sin esto (horizontal) los extractos no se pintan aquí: van en la columna derecha. */
+    onFuente: ((Source) -> Unit)?,
+) {
+    when {
+        texto != null -> {
+            val tema = remember(texto) { partirTema(texto.theme) }
+            TextoHtml(
+                html = tema?.first ?: texto.theme,
+                style = TextStyle(
+                    fontFamily = Literata,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 21.sp,
+                    lineHeight = 30.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                ),
+                onCita = onCita,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            if (tema != null) {
+                // La cita del tema, en su propia línea para que nunca se parta.
+                TextoHtml(
+                    html = tema.second,
+                    style = TextStyle(
+                        fontFamily = Literata,
+                        fontSize = 17.sp,
+                        lineHeight = 24.sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    ),
+                    onCita = onCita,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            TextoHtml(
+                html = texto.body,
+                style = TextStyle(
+                    fontFamily = Literata,
+                    fontSize = 19.sp,
+                    lineHeight = 30.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Justify,
+                    hyphens = Hyphens.Auto,
+                    lineBreak = LineBreak.Paragraph,
+                    localeList = LocaleList("es"),
+                ),
+                onCita = onCita,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            if (onFuente != null) {
+                texto.sources.forEach { origen ->
+                    ExtractoDe(
+                        fuente = origen,
+                        onClick = { onFuente(origen) },
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+        }
+
+        error != null -> Column(Modifier.padding(top = 32.dp)) {
+            Text(T.noCargaDia, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+            )
+            Button(onClick = onReintentar) { Text(T.reintentar) }
+        }
+
+        // Mientras llega: el tema y el comentario como bloques del mismo tamaño.
+        else -> Column(Modifier.padding(top = 14.dp)) {
+            val pulso = rememberPulso()
+            ParrafoEsqueleto(2, pulso, alto = 18.dp, interlineado = 12.dp)
+            Spacer(Modifier.height(22.dp))
+            ParrafoEsqueleto(8, pulso, alto = 15.dp, interlineado = 14.dp)
+            Spacer(Modifier.height(18.dp))
+            Esqueleto(Modifier.width(260.dp).height(12.dp), pulso)
+        }
+    }
+}
+
+/** Una cita de la columna derecha: la referencia y su texto; al tocarla se abre en la Biblia. */
+@Composable
+private fun CitaDelDia(cita: Scripture, pulsoTick: Int, onAbrir: () -> Unit, modifier: Modifier = Modifier) {
+    val realce = MaterialTheme.colorScheme.primary
+    val pulso = remember { Animatable(0f) }
+    LaunchedEffect(pulsoTick) {
+        if (pulsoTick > 0) {
+            pulso.snapTo(1f)
+            pulso.animateTo(0f, tween(2400, easing = LinearOutSlowInEasing))
+        }
+    }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onAbrir)
+            .drawBehind {
+                drawRoundRect(
+                    color = realce,
+                    cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                    alpha = 0.10f * pulso.value,
+                )
+            }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = cita.citation.plainCitation(),
+            style = MaterialTheme.typography.labelLarge,
+            color = realce,
+        )
+        TextoHtml(
+            html = cita.text,
+            style = TextStyle(
+                fontFamily = Literata,
+                fontSize = 16.sp,
+                lineHeight = 24.sp,
+                color = MaterialTheme.colorScheme.onBackground,
+            ),
+            onCita = { _, _, _, _ -> },
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** Un extracto en la columna derecha, plegado: al tocarlo se abre con sus párrafos. */
+@Composable
+private fun ExtractoCompleto(
+    fuente: Source,
+    abriendo: Boolean,
+    onVerArticulo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var abierto by rememberSaveable(fuente.reference) { mutableStateOf(false) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { abierto = !abierto }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = T.extractoDe,
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = Publicaciones.describir(fuente.reference).texto,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                if (fuente.title.isNotBlank()) {
+                    Text(
+                        text = fuente.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontFamily = Literata,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_desplegar),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp).rotate(if (abierto) 180f else 0f),
+            )
+        }
+        AnimatedVisibility(visible = abierto) {
+            Column {
+                TextoHtml(
+                    html = fuente.text,
+                    style = TextStyle(
+                        fontFamily = Literata,
+                        fontSize = 16.sp,
+                        lineHeight = 24.sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    ),
+                    onCita = { _, _, _, _ -> },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                TextButton(onClick = onVerArticulo, enabled = !abriendo) {
+                    Text(if (abriendo) T.abriendo else T.verArticulo)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtractoDe(fuente: Source, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val referencia = remember(fuente.reference) { Publicaciones.describir(fuente.reference) }
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+    ) {
+        Text(
+            text = T.extractoDe,
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = referencia.texto,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        if (fuente.title.isNotBlank()) {
+            Text(
+                text = "«${fuente.title}»",
+                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/** Fecha del texto y botones para pasar de un día a otro. */
+@Composable
+private fun Cabecera(
+    ui: InicioUi,
+    onAnterior: () -> Unit,
+    onSiguiente: () -> Unit,
+    onHoy: () -> Unit,
+    onPanel: (() -> Unit)? = null,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = if (ui.fecha.year == ui.hoy.year) T.textoDiario else "${T.textoDiario} · ${ui.fecha.year}",
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, letterSpacing = 1.5.sp),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = ui.texto?.title?.ifBlank { null } ?: T.fechaLarga(ui.fecha),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = Literata,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        if (!ui.esHoy) {
+            TextButton(onClick = onHoy) { Text(T.hoy) }
+        }
+        IconButton(onClick = onAnterior) {
+            Icon(painterResource(R.drawable.ic_anterior), contentDescription = T.diaAnterior)
+        }
+        IconButton(onClick = onSiguiente) {
+            Icon(painterResource(R.drawable.ic_siguiente), contentDescription = T.diaSiguiente)
+        }
+        if (onPanel != null) {
+            // Con el panel recogido, un botón con nombre: se entiende mejor que un icono suelto.
+            TextButton(
+                onClick = onPanel,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_lista),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(T.textosYFuentes, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Estado del libro del año y el botón para guardarlo en la tablet o quitarlo. */
+@Composable
+private fun LibroDelAnio(ui: InicioUi, onDescargar: () -> Unit, onBorrar: () -> Unit) {
+    val anio = ui.fecha.year
+    val scheme = MaterialTheme.colorScheme
+    val tenue = scheme.onSurfaceVariant
+    // Una tarjeta compacta y centrada al pie: visible sin competir con la lectura.
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Guardado: no hace falta decir nada; la tarjeta es solo la invitación a descargar.
+        if (ui.libroGuardado && !ui.descargando) return@Column
+        Surface(
+            onClick = onDescargar,
+            enabled = !ui.descargando,
+            shape = RoundedCornerShape(18.dp),
+            color = scheme.surface,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            modifier = Modifier.widthIn(max = 520.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = scheme.surfaceContainerHigh,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painterResource(R.drawable.ic_descargar),
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
+                    when {
+                        ui.descargando -> {
+                            Text(
+                                T.descargando(anio),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            // El servidor compone el libro entero: no hay un porcentaje honesto.
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                trackColor = scheme.surfaceContainerHighest,
+                            )
+                        }
+                        else -> {
+                            Text(T.guardarLibro(anio), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                T.paraLeerSinConexion,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tenue,
+                            )
+                        }
+                    }
+                    ui.errorDescarga?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.error,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                if (ui.errorDescarga != null && !ui.descargando) {
+                    Text(
+                        T.reintentar,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Pinta el HTML del texto diario y avisa cuando se toca una cita bíblica. */
+@Composable
+private fun TextoHtml(
+    html: String,
+    style: TextStyle,
+    onCita: (libro: Int, capitulo: Int, versiculo: Int, indice: Int?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uriHandler = LocalUriHandler.current
+    val colorEnlace = MaterialTheme.colorScheme.primary
+    val alTocar = rememberUpdatedState(onCita)
+    val texto = remember(html, colorEnlace) {
+        val parsed = AnnotatedString.fromHtml(
+            htmlString = html,
+            linkStyles = TextLinkStyles(style = SpanStyle(color = colorEnlace)),
+            linkInteractionListener = LinkInteractionListener { link ->
+                val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
+                val enlace = CITA.matchEntire(url)
+                if (enlace != null) {
+                    val (libro, capitulo, versiculo, indice) = enlace.destructured
+                    alTocar.value(libro.toInt(), capitulo.toInt(), versiculo.toInt(), indice.toIntOrNull())
+                } else if (url.startsWith("http")) {
+                    runCatching { uriHandler.openUri(url) }
+                }
+            },
+        )
+        parsed.subSequence(0, parsed.text.trimEnd().length)
+    }
+    Text(text = texto, style = style, modifier = modifier)
+}
+
+/** Enlace de cita del texto diario: bible://libro/capítulo/versículo#índice. */
+private val CITA = Regex("bible://(\\d{1,2})/(\\d{1,3})/(\\d{1,3})(?:#(\\d+))?")
+
+/** Huecos de citas en la columna derecha mientras llega el día. */
+@Composable
+private fun CitasEsqueleto(modifier: Modifier = Modifier) {
+    val pulso = rememberPulso()
+    Column(modifier) {
+        repeat(3) { i ->
+            Column(Modifier.padding(top = if (i == 0) 10.dp else 30.dp, start = 10.dp, end = 10.dp)) {
+                Esqueleto(Modifier.width(110.dp).height(13.dp), pulso)
+                Spacer(Modifier.height(12.dp))
+                ParrafoEsqueleto(3, pulso, alto = 13.dp, interlineado = 11.dp)
+            }
+        }
+    }
+}
+
+private val ENLACE_TEMA = Regex("<a href=\"bible://[^\"]+\">[^<]*</a>")
+
+/**
+ * Separa la cita final del tema («... (Mat. 5:37).» o «...—Matt. 5:37.») para
+ * pintarla en su propia línea bajo el subtítulo, donde nunca se parte.
+ */
+private fun partirTema(html: String): Pair<String, String>? {
+    val enlace = ENLACE_TEMA.findAll(html).lastOrNull() ?: return null
+    val cola = html.substring(enlace.range.last + 1)
+    if (!Regex("^(?:</?em>|[).\\s])*$").matches(cola)) return null
+    var frase = html.substring(0, enlace.range.first)
+        .replace(Regex("(?:</?em>|[(\u2014\u2013\u200B\\s])+$"), "")
+    if (frase.isBlank()) return null
+    // Cierra las cursivas que quedaron abiertas para que el trozo sea válido.
+    val abiertas = Regex("<em>").findAll(frase).count() - Regex("</em>").findAll(frase).count()
+    repeat(maxOf(0, abiertas)) { frase += "</em>" }
+    return frase to enlace.value
+}
