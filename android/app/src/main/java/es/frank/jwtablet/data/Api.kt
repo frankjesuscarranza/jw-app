@@ -206,10 +206,6 @@ class Api private constructor(context: Context) {
             "es" to "Español",
             "en" to "English",
             "cat" to "Català",
-            "pt" to "Português",
-            "fr" to "Français",
-            "it" to "Italiano",
-            "de" to "Deutsch",
         )
 
         private const val HEX = "0123456789abcdef"

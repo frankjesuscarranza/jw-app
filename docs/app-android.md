@@ -52,6 +52,10 @@ actualiza este documento en el mismo cambio.
   carga con él. El ViewModel precarga además los capítulos vecinos (anterior y
   siguiente, cruzando de libro) en cuanto se asienta uno. Números de versículo
   a 0,68 em, todos del mismo color (`onSurfaceVariant`).
+- En la cabecera de «Libros de la Biblia», a la derecha, el botón de la
+  Biblia en uso (`SelectorBiblia`): despliega las disponibles (es/en/cat),
+  marca la elegida y cada una lleva su botoncito de descargar o eliminar
+  (papelera); elegir otra cambia el idioma de la Biblia como el ajuste.
 - Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
   píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
   columna con scroll, el actual en círculo azul); nada de volver a la lista
@@ -137,8 +141,8 @@ Descargas · Servidor.
   (`T`), cada uno declarado con `t(español, inglés, catalán)`; las referencias
   de publicaciones (`data/Publicaciones.kt`) también hablan los tres idiomas.
   El catalán usa el símbolo `cat` de jw.org y el código MEPS `AN`.
-- **Idioma de la Biblia**: por defecto el de la app; desplegable con es, en,
-  cat, pt, fr, it, de (`Api.IDIOMAS_BIBLIA`) y, al lado, un botón según el estado:
+- **Idioma de la Biblia**: por defecto el de la app; desplegable con es, en
+  y cat (`Api.IDIOMAS_BIBLIA`) y, al lado, un botón según el estado:
   «Descargar» si ese idioma no está descargado entero, «Eliminar» si lo está.
   La Biblia se descarga **entera o nada** (`DescargadorBiblia`): se borra lo
   suelto de ese idioma y se baja libro a libro (2 a la vez, esperando si la

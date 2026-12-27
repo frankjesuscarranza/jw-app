@@ -181,8 +181,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import es.frank.jwtablet.R
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import es.frank.jwtablet.data.Almacen
+import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.Chapter
 import es.frank.jwtablet.data.Commentary
+import es.frank.jwtablet.data.DescargadorBiblia
 import es.frank.jwtablet.data.CrossTarget
 import es.frank.jwtablet.data.Footnote
 import es.frank.jwtablet.data.Media
@@ -1408,6 +1414,7 @@ private fun Picker(
                     modifier = Modifier.padding(start = 12.dp).weight(1f),
                 )
             }
+            if (picked == null) SelectorBiblia()
             if (picked != null) {
                 // Dentro de un libro, la X vuelve a la selección de libros.
                 IconButton(onClick = { onPickedBook(null) }) {
@@ -3059,4 +3066,88 @@ private fun HtmlText(
         parsed.subSequence(0, parsed.text.trimEnd().length)
     }
     Text(text = text, style = style, modifier = modifier)
+}
+
+/** El botón de la cabecera de «Libros de la Biblia»: enseña la Biblia en uso y
+ *  despliega las disponibles, cada una con su botoncito de descargar o eliminar. */
+@Composable
+private fun SelectorBiblia() {
+    val contexto = LocalContext.current
+    val api = remember(contexto) { Api.get(contexto) }
+    val alcance = rememberCoroutineScope()
+    var abierto by remember { mutableStateOf(false) }
+    // Cambia al borrar una descarga, para releer el estado de los botoncitos.
+    var refresco by remember { mutableIntStateOf(0) }
+    val progreso by DescargadorBiblia.progreso.collectAsStateWithLifecycle()
+
+    Box {
+        TextButton(onClick = { abierto = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+            Text(Api.IDIOMAS_BIBLIA.firstOrNull { it.first == api.bibliaSimbolo }?.second ?: api.bibliaSimbolo)
+            Icon(
+                painterResource(R.drawable.ic_desplegar),
+                contentDescription = null,
+                modifier = Modifier.padding(start = 4.dp).size(18.dp),
+            )
+        }
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            Api.IDIOMAS_BIBLIA.forEach { (simbolo, nombre) ->
+                val actual = simbolo == api.bibliaSimbolo
+                val bajando = progreso?.let { it.simbolo == simbolo && it.error == null && !it.terminada } == true
+                val completa = remember(refresco, progreso?.terminada) {
+                    DescargadorBiblia.marcaCompleta(contexto, simbolo).isFile
+                }
+                DropdownMenuItem(
+                    text = { Text(nombre, fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon = {
+                        if (actual) {
+                            Icon(
+                                painterResource(R.drawable.ic_hecho),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Spacer(Modifier.size(18.dp))
+                        }
+                    },
+                    trailingIcon = {
+                        if (bajando) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(
+                                onClick = {
+                                    DescargadorBiblia.despedir()
+                                    if (completa) {
+                                        alcance.launch {
+                                            Almacen.borrarBiblia(contexto, simbolo)
+                                            refresco++
+                                        }
+                                    } else {
+                                        DescargadorBiblia.descargar(contexto, simbolo)
+                                    }
+                                },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    painterResource(if (completa) R.drawable.ic_papelera else R.drawable.ic_descargar),
+                                    contentDescription = if (completa) T.eliminar else T.descargar,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        abierto = false
+                        if (!actual) {
+                            api.cambiarIdiomaBiblia(if (simbolo == api.simbolo) null else simbolo)
+                            // El contenido entero cambia de idioma: se empieza de cero.
+                            (contexto as? ComponentActivity)?.let {
+                                it.viewModelStore.clear()
+                                it.recreate()
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
 }
