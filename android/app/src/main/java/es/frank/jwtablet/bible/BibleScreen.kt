@@ -3081,7 +3081,13 @@ private fun SelectorBiblia() {
     val progreso by DescargadorBiblia.progreso.collectAsStateWithLifecycle()
 
     Box {
-        TextButton(onClick = { abierto = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+        OutlinedButton(onClick = { abierto = true }, contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Icon(
+                painterResource(R.drawable.ic_libro),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(8.dp))
             Text(Api.IDIOMAS_BIBLIA.firstOrNull { it.first == api.bibliaSimbolo }?.second ?: api.bibliaSimbolo)
             Icon(
                 painterResource(R.drawable.ic_desplegar),
