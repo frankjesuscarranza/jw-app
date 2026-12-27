@@ -194,6 +194,8 @@ fun InicioScreen(
         // El panel de textos citados acompaña al texto en las dos orientaciones; se puede
         // recoger para leer a toda pantalla y volver a abrirse desde la cabecera.
         var panelAbierto by rememberSaveable { mutableStateOf(true) }
+        // Las citas se pueden plegar desde su rótulo; entran desplegadas.
+        var citasDesplegadas by rememberSaveable { mutableStateOf(true) }
         val tramoCitas = with(LocalDensity.current) { 160.dp.toPx() }
 
         // Tocar una cita del texto la resalta y desliza el panel hasta ella (abriéndolo si
@@ -203,6 +205,7 @@ fun InicioScreen(
             if (valida != null && indice != null) {
                 val estabaCerrado = !panelAbierto
                 panelAbierto = true
+                citasDesplegadas = true
                 citaResaltada = indice to (citaResaltada.second + 1)
                 scope.launch {
                     // Si el panel estaba recogido, que termine de abrirse antes de deslizarlo.
@@ -222,7 +225,7 @@ fun InicioScreen(
                 Modifier
                     .widthIn(max = 760.dp)
                     .verticalScroll(scrollPagina)
-                    .padding(start = 36.dp, end = 32.dp, top = 18.dp, bottom = 24.dp),
+                    .padding(start = 26.dp, end = 26.dp, top = 18.dp, bottom = 24.dp),
             ) {
                 Cabecera(
                     ui,
@@ -252,16 +255,28 @@ fun InicioScreen(
                 // La etiqueta queda fija: al cambiar de día solo se funde la lista.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    // 38 = los 28 del panel más los 10 internos de las tarjetas: así el rótulo
+                    // 28 = los 18 del panel más los 10 internos de las tarjetas: así el rótulo
                     // queda en la misma vertical que las citas y que EXTRACTO DE.
-                    modifier = Modifier.padding(start = 38.dp, end = 12.dp, top = 10.dp),
+                    modifier = Modifier
+                        .clickable { citasDesplegadas = !citasDesplegadas }
+                        .padding(start = 28.dp, end = 12.dp, top = 4.dp),
                 ) {
                     Text(
                         text = T.textosCitados,
                         style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
                     )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_desplegar),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .size(18.dp)
+                            .rotate(if (citasDesplegadas) 180f else 0f),
+                    )
+                    Spacer(Modifier.weight(1f))
                     IconButton(onClick = { panelAbierto = false }) {
                         Icon(
                             painterResource(R.drawable.ic_cerrar),
@@ -272,7 +287,7 @@ fun InicioScreen(
                 }
                 LazyColumn(
                     state = estadoCitas,
-                    contentPadding = PaddingValues(start = 28.dp, end = 32.dp, top = 0.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 18.dp, end = 20.dp, top = 0.dp, bottom = 20.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -283,7 +298,7 @@ fun InicioScreen(
                     if (texto == null && ui.error == null) {
                         item { CitasEsqueleto() }
                     }
-                    val citas = texto?.scriptures.orEmpty()
+                    val citas = if (citasDesplegadas) texto?.scriptures.orEmpty() else emptyList()
                     itemsIndexed(citas) { i, s ->
                         Column {
                             if (i > 0) SeparadorDeTextos()
@@ -303,7 +318,7 @@ fun InicioScreen(
                                 fuente = origen,
                                 abriendo = abriendoArticulo,
                                 onVerArticulo = { verArticulo(origen) },
-                                modifier = Modifier.padding(top = if (i == 0) 30.dp else 0.dp),
+                                modifier = Modifier.padding(top = if (i == 0) { if (citasDesplegadas) 30.dp else 12.dp } else 0.dp),
                             )
                         }
                     }

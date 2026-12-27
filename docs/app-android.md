@@ -17,7 +17,9 @@ actualiza este documento en el mismo cambio.
 ## Inicio (`inicio/`)
 
 - `InicioScreen`: el texto diario del día con el panel «TEXTOS CITADOS» al lado
-  (horizontal, 420 dp) o debajo (vertical, 400 dp). El panel se puede recoger y
+  (horizontal, 420 dp) o debajo (vertical, 400 dp). El rótulo va en negrita y
+  pliega/despliega las citas (desplegadas por defecto; «EXTRACTO DE» queda
+  siempre). El panel se puede recoger y
   reabrir desde la cabecera («Textos citados y fuentes»).
 - La cita del tema se presenta como «Basado en 1 Cor. 6:18», en una línea.
 - Tocar una cita del texto desliza el panel hasta ella (`asentarEn`), le da un
