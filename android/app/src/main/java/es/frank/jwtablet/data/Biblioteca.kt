@@ -63,9 +63,6 @@ object Biblioteca {
         val pdfBytes: Long,
     )
 
-    /** El idioma de pubmedia a partir del de la app («es» → «S»). */
-    val IDIOMA: String get() = if (Api.SIMBOLO == "en") "E" else "S"
-
     private const val CACHE_MS = 7L * 24 * 60 * 60 * 1000
 
     /**
@@ -99,9 +96,9 @@ object Biblioteca {
             async {
                 calma.withPermit {
                     val path = if (ficha.esRevista) {
-                        "pub-media/watchtower?langwritten=$IDIOMA"
+                        "/api/v1/pub-media/watchtower?langwritten=${Api.CODIGO}"
                     } else {
-                        "pub-media/publication?pub=${ficha.simbolo}&langwritten=$IDIOMA"
+                        "/api/v1/pub-media/publication?pub=${ficha.simbolo}&langwritten=${Api.CODIGO}"
                     }
                     val r = api.getCached(path, CACHE_MS)
                     if (r.ok) parsear(r.body, ficha) else null
