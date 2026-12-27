@@ -97,3 +97,13 @@ exigiría el catalog.db de JW Library y se descartó por peso y complejidad.
 Los datos de cada símbolo vienen del servidor (`pub-media/publication`), y
 el PDF se descarga directo de jw.org: el repositorio y el servidor siguen
 sin redistribuir contenido.
+
+## Un solo repositorio público, con las animaciones en main (dic 2026)
+
+Se deshace el modelo «core sin animaciones + forks»: era más burocracia que
+beneficio. Queda un único repositorio, público, en la cuenta de Frank
+(`frankjesuscarranza/jw-app`), con una sola rama de verdad (`main`) que lleva
+las animaciones clásicas de la app. La organización `jw-app-platform` y el
+fork personal desaparecen. Estudio y Reuniones siguen siendo secciones libres
+(«Desarrolla tu propia versión»): quien quiera algo muy suyo, que forkee en
+GitHub como en cualquier proyecto.

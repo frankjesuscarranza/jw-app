@@ -50,23 +50,13 @@ cd android
   luego `adb shell am start -n es.frank.jwtablet/.MainActivity`.
 - Mira si hay errores: `adb logcat -d -s AndroidRuntime:E`.
 
-## ¿Core o fork?
+## Un solo repositorio
 
-El **core** de la plataforma es su funcionalidad básica: el texto diario, la lectura
-de la Biblia con sus notas, las descargas y los ajustes, el rendimiento y los
-arreglos de errores. Antes de ponerte a programar, decide con tu usuario dónde cae
-la tarea:
-
-- **Mejora del core** (arreglos, rendimiento, pulir UX de lo que ya existe): rama en
-  este repositorio y *pull request*, como se describe abajo.
-- **Algo sustancial que no es funcionalidad básica** (una función grande nueva, otra
-  estética, experimentos): hazlo en el **fork** de tu usuario, no aquí. Mantén el
-  fork al día (`git remote add upstream <este repositorio>` y fusiona `upstream/main`
-  a menudo) y, si por el camino arreglas o mejoras algo del core, manda **ese**
-  cambio como pull request al repositorio principal: así todos los forks se
-  benefician y tu usuario sigue participando en el core.
-
-Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empezar.
+Este es el repositorio de la app, público, con una sola rama de verdad: `main`.
+Las mejoras (arreglos, rendimiento, funciones, UX) van en una rama corta y
+entran por *pull request*. Quien quiera una variante muy personal puede forkear
+en GitHub, como con cualquier proyecto, pero aquí no hay «core» aparte: `main`
+lo lleva todo, animaciones incluidas.
 
 ## Normas del proyecto
 
@@ -82,9 +72,7 @@ Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empe
     potente o de APIs por encima del mínimo soportado sin comprobación.
   - *Rendimiento*: nada de trabajo repetido —parsear, medir o componer lo mismo
     dos veces—; cachea resultados caros y evita recomposiciones innecesarias.
-- **El core no lleva animaciones.** Los cambios de pantalla y los saltos van en
-  seco: el movimiento es cosa de cada fork (ver `docs/decisiones.md`). No añadas
-  animaciones al core. Si trabajas en un fork que las tenga, las reglas de oro:
+- **Rendimiento en animaciones** (la app debe ir fina):
   - Las animaciones continuas solo en fase de dibujo: `graphicsLayer`, `Animatable`
     leído en draw, `drawBehind`/`drawWithContent`. Nunca animar recomponiendo cada
     fotograma.

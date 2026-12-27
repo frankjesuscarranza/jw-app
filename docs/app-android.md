@@ -10,8 +10,8 @@ actualiza este documento en el mismo cambio.
   icono, porque las cinco no caben con el nombre al lado.
   La pantalla de **Pruebas** no está en la barra: se abre desde Ajustes → Servidor
   personalizado → «Pruebas de la API» (el botón atrás vuelve a Ajustes).
-- El cambio de sección va en seco: el core no anima (cada fork pone su
-  movimiento; ver `docs/decisiones.md`).
+- El cambio de sección usa `AnimatedContent` con fundido solo de la pantalla
+  entrante (`ExitTransition.None`): la saliente no se pinta en paralelo.
 - Entrar a la pestaña Biblia siempre abre la lista de libros (`requestBooks`).
 
 ## Inicio (`inicio/`)
@@ -20,8 +20,9 @@ actualiza este documento en el mismo cambio.
   (horizontal, 420 dp) o debajo (vertical, 400 dp). El panel se puede recoger y
   reabrir desde la cabecera («Textos citados y fuentes»).
 - La cita del tema se presenta como «Basado en 1 Cor. 6:18», en una línea.
-- Tocar una cita del texto salta el panel hasta ella y la deja con un resalte
-  suave persistente; entre textos hay separadores finos (`SeparadorDeTextos`).
+- Tocar una cita del texto desliza el panel hasta ella (`asentarEn`), le da un
+  pulso y la deja con un resalte suave persistente; entre textos hay separadores
+  finos (`SeparadorDeTextos`).
 - `TextoHtml` parsea el HTML una sola vez por cadena y lo guarda en
   `HTML_GUARDADO` (LRU global); cada pantalla solo engancha su oyente de enlaces
   con `mapAnnotations` (barato). Los enlaces de cita usan `bible://libro/cap/vers#índice`.
