@@ -14,6 +14,27 @@ JW App es una plataforma: hoy la app de tablet (`android/`) y el servidor
 2. **Crea una rama nueva** para la tarea: `git checkout -b <nombre-corto-descriptivo>`.
    Nunca trabajes directamente en `main`.
 
+## La documentación (`docs/`)
+
+Toda la documentación está dividida por áreas e indexada aquí:
+
+| Documento | Qué cuenta |
+|---|---|
+| [docs/app-android.md](docs/app-android.md) | Cómo está hecha la app: navegación, Inicio, Biblia, Ajustes, datos y caché, tests |
+| [docs/estilo-visual.md](docs/estilo-visual.md) | La paleta Alba, tipografía, tonos de los grupos de libros, movimiento |
+| [docs/decisiones.md](docs/decisiones.md) | Las decisiones de peso y su porqué |
+| [servidor/README.md](servidor/README.md) | El servidor jw-api de casa |
+
+Reglas de la documentación, **obligatorias**:
+
+1. **Antes de tocar un área, lee su documento.** Es más corto que descubrirlo
+   por el código y evita deshacer decisiones tomadas.
+2. **Si tu cambio altera algo que la documentación cuenta** (una pantalla, un
+   flujo, un color, una caché, una decisión), **actualiza el apartado
+   correspondiente en el mismo cambio**, no después.
+3. Si creas un área nueva, crea su documento (o apartado) y añade su línea al
+   índice de arriba. Una decisión de peso va también a `docs/decisiones.md`.
+
 ## Compilar y probar
 
 ```bash
@@ -76,6 +97,8 @@ Si no tienes claro dónde cae la tarea, pregúntaselo a tu usuario antes de empe
 ## Al terminar
 
 1. Revisa lo que cambiaste (`git diff`) y quita restos de pruebas.
+   Si tocaste algo que la documentación cuenta, actualiza su apartado (ver
+   «La documentación»).
 2. Commit en tu rama siguiendo **Conventional Commits, en inglés**: la primera
    línea es `tipo(ámbito): resumen en imperativo` — tipos: `feat` (función
    nueva), `fix` (arreglo), `perf` (rendimiento), `refactor`, `style` (solo

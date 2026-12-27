@@ -1198,7 +1198,7 @@ private fun Picker(
                 if (libro == null) {
                     val configuracion = LocalConfiguration.current
                     if (configuracion.screenWidthDp > configuracion.screenHeightDp) {
-                        LibrosDeUnVistazo(ui.books, ui.book, onPick, onPickedBook)
+                        LibrosDeUnVistazo(ui.books, onPick, onPickedBook)
                     } else LazyVerticalGrid(
                         columns = GridCells.Adaptive(128.dp),
                         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = CABECERA, bottom = 24.dp),
@@ -1210,7 +1210,7 @@ private fun Picker(
                                 // El espacio duro evita que «1 Samuel» se parta entre el 1 y el nombre.
                                 label = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
                                     .ifBlank { b.number.toString() },
-                                current = b.number == ui.book,
+                                current = false,
                                 onClick = {
                                     if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
                                 },
@@ -2116,13 +2116,13 @@ private fun datoConCitas(texto: String, color: Color, onCita: (Int, Int) -> Unit
 
 /** Celda de un libro, con su nombre completo, para la rejilla de un solo vistazo. */
 @Composable
-private fun CeldaLibro(nombre: String, current: Boolean, tinte: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CeldaLibro(nombre: String, tinte: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = if (current) scheme.primary else lerp(scheme.surfaceContainerHighest, scheme.primary, tinte),
-        contentColor = if (current) scheme.onPrimary else scheme.onSurface,
+        color = lerp(scheme.surfaceContainerHighest, scheme.primary, tinte),
+        contentColor = scheme.onSurface,
         modifier = modifier,
     ) {
         Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
@@ -2169,7 +2169,6 @@ private const val COLUMNAS_VISTAZO = 9
 @Composable
 private fun LibrosDeUnVistazo(
     libros: List<NumberedBook>,
-    actual: Int?,
     onPick: (Int, Int, Int?) -> Unit,
     onPickedBook: (Int?) -> Unit,
 ) {
@@ -2201,7 +2200,6 @@ private fun LibrosDeUnVistazo(
                                 // El espacio duro evita que «1 Samuel» se parta tras el número.
                                 nombre = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
                                     .ifBlank { b.number.toString() },
-                                current = b.number == actual,
                                 tinte = tinteDeLibro(b.number),
                                 onClick = {
                                     if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)

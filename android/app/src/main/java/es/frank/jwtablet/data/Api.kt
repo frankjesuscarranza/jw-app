@@ -30,7 +30,15 @@ data class HttpResult(
 class Api private constructor(context: Context) {
 
     /** Respuestas guardadas en disco (el sistema puede vaciarla si le hace falta sitio). */
-    private val carpetaCache = File(context.cacheDir, "api")
+    private val carpetaCache = File(context.cacheDir, "api2")
+
+    init {
+        // La caché antigua era plana y no separaba la Biblia por idioma: fuera.
+        val legado = File(context.cacheDir, "api")
+        if (legado.isDirectory) {
+            Thread({ runCatching { legado.deleteRecursively() } }, "limpieza-api").apply { isDaemon = true }.start()
+        }
+    }
 
     val prefs: SharedPreferences =
         context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -41,6 +49,16 @@ class Api private constructor(context: Context) {
     /** Cambia el idioma del contenido; la pantalla se encarga de recargarlo todo. */
     fun cambiarIdioma(simbolo: String, codigo: String) {
         prefs.edit().putString("idioma_simbolo", simbolo).putString("idioma_codigo", codigo).apply()
+    }
+
+    /** Idioma de la Biblia; sin elegir, el de la aplicación. */
+    val bibliaSimbolo: String get() = prefs.getString("biblia_simbolo", null) ?: simbolo
+
+    /** Elige el idioma de la Biblia; null vuelve al de la aplicación. */
+    fun cambiarIdiomaBiblia(simbolo: String?) {
+        prefs.edit().apply {
+            if (simbolo == null) remove("biblia_simbolo") else putString("biblia_simbolo", simbolo)
+        }.apply()
     }
 
     var baseUrl: String
@@ -96,7 +114,7 @@ class Api private constructor(context: Context) {
      */
     suspend fun getCached(path: String, maxEdadMs: Long): HttpResult = withContext(Dispatchers.IO) {
         val url = if (path.startsWith("http")) path else baseUrl + path
-        val archivo = File(carpetaCache, clave(url))
+        val archivo = File(File(carpetaCache, carpetaDeCache(url)), clave(url))
         val guardado = archivo.takeIf { it.isFile }
         if (guardado != null && System.currentTimeMillis() - guardado.lastModified() < maxEdadMs) {
             runCatching { guardado.readText() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
@@ -105,17 +123,25 @@ class Api private constructor(context: Context) {
         }
         val r = get(url)
         if (r.ok && r.body.isNotEmpty()) {
-            runCatching {
-                carpetaCache.mkdirs()
-                // Se escribe aparte y se renombra: nunca queda un archivo a medias.
-                val temporal = File(carpetaCache, archivo.name + ".tmp")
-                temporal.writeText(r.body)
-                temporal.renameTo(archivo)
-            }
+            runCatching { guardar(archivo, r.body) }
             r
         } else {
             guardado?.let { viejo -> runCatching { HttpResult(url, 200, 0, viejo.readText()) }.getOrNull() } ?: r
         }
+    }
+
+    /** Guarda a mano una respuesta en la caché, como si [getCached] la hubiera pedido. */
+    fun sembrar(path: String, body: String) {
+        val url = if (path.startsWith("http")) path else baseUrl + path
+        runCatching { guardar(File(File(carpetaCache, carpetaDeCache(url)), clave(url)), body) }
+    }
+
+    private fun guardar(archivo: File, body: String) {
+        archivo.parentFile?.mkdirs()
+        // Se escribe aparte y se renombra: nunca queda un archivo a medias.
+        val temporal = File(carpetaCache, archivo.name + ".tmp")
+        temporal.writeText(body)
+        temporal.renameTo(archivo)
     }
 
     private fun clave(url: String): String =
@@ -143,9 +169,29 @@ class Api private constructor(context: Context) {
             Triple("en", "E", "English"),
         )
 
+        /** Idiomas en que se puede leer la Biblia (símbolo de jw.org y nombre propio). */
+        val IDIOMAS_BIBLIA = listOf(
+            "es" to "Español",
+            "en" to "English",
+            "pt" to "Português",
+            "fr" to "Français",
+            "it" to "Italiano",
+            "de" to "Deutsch",
+        )
+
+        /**
+         * Subcarpeta de la caché para una URL: la Biblia va separada por idioma, para poder
+         * medirla y borrarla desde Descargas; el resto comparte carpeta.
+         */
+        fun carpetaDeCache(url: String): String {
+            val biblia = Regex("/bible(?:-info)?/([a-z]{2,3})/").find(url)?.groupValues?.get(1)
+            return if (biblia != null) "biblia-$biblia" else "comun"
+        }
+
         /** Idioma del contenido, elegido en Perfil. */
         val SIMBOLO: String get() = instancia?.simbolo ?: "es" // para /bible y /jw
         val CODIGO: String get() = instancia?.codigo ?: "S" // para /wol, /mediator, /pub-media y /meeting
+        val BIBLIA_SIMBOLO: String get() = instancia?.bibliaSimbolo ?: SIMBOLO
 
         @Volatile
         private var instancia: Api? = null
