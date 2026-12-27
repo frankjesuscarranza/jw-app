@@ -21,10 +21,11 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * Baja la Biblia entera de un idioma: primero borra lo que hubiera de ese idioma (lo
- * descargado suelto queda sustituido por la copia completa) y luego pide cada libro
- * EMPAQUETADO al servidor (ruta bible-pack: todos sus capítulos y su ficha en una
- * respuesta), así son 67 peticiones y no una por capítulo. Vive fuera de las pantallas:
- * la descarga sigue aunque se cambie de pestaña. Solo una a la vez.
+ * descargado suelto queda sustituido por la copia completa) y luego baja libro a libro.
+ * Con servidor propio pide cada libro EMPAQUETADO (ruta bible-pack: todos sus capítulos
+ * y su ficha en una respuesta, 67 peticiones en total); en modo integrado jw.org no
+ * empaqueta, así que se piden los capítulos de uno en uno, con calma. Vive fuera de las
+ * pantallas: la descarga sigue aunque se cambie de pestaña. Solo una a la vez.
  */
 object DescargadorBiblia {
 
@@ -81,6 +82,23 @@ object DescargadorBiblia {
     }
 
     /**
+     * Modo integrado: un libro capítulo a capítulo directamente de jw.org, con una pausa
+     * corta entre peticiones para no agobiar. Cada respuesta queda sembrada en la caché.
+     */
+    private suspend fun descargarLibroSuelto(api: Api, simbolo: String, libro: NumberedBook): Boolean {
+        for (c in 1..libro.book.chapters) {
+            val ruta = "/api/v1/bible/$simbolo/${libro.number}/$c"
+            val body = pedirConCalma(api, ruta) ?: return false
+            api.sembrar(ruta, body)
+            delay(150)
+        }
+        pedirConCalma(api, "/api/v1/bible-info/$simbolo/${libro.number}")?.let {
+            api.sembrar("/api/v1/bible-info/$simbolo/${libro.number}", it)
+        }
+        return true
+    }
+
+    /**
      * Reparte un paquete de libro en la caché, como si cada capítulo y la ficha se
      * hubieran pedido sueltos: el lector los encuentra sin enterarse de nada.
      */
@@ -132,10 +150,13 @@ object DescargadorBiblia {
                 libros.map { libro ->
                     launch {
                         turno.withPermit {
-                            val body = pedirConCalma(api, "/api/v1/bible-pack/$simbolo/${libro.number}")
-                            if (body == null || !sembrarPaquete(api, simbolo, libro, body)) {
-                                fallos.incrementAndGet()
+                            val bien = if (api.modoIntegrado) {
+                                descargarLibroSuelto(api, simbolo, libro)
+                            } else {
+                                val body = pedirConCalma(api, "/api/v1/bible-pack/$simbolo/${libro.number}")
+                                body != null && sembrarPaquete(api, simbolo, libro, body)
                             }
+                            if (!bien) fallos.incrementAndGet()
                             _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
                         }
                     }

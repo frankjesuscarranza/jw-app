@@ -30,11 +30,12 @@ Today this is an app **for Android tablets**. The other platforms are not built 
 
 What the tablet app already does (boxes get ticked as things land):
 
+- [x] Works out of the box: content comes straight from jw.org (own server optional)
 - [x] Daily text with its scriptures, downloadable per year
 - [x] Bible (NWT) with study notes, cross references and favorites
 - [x] Full Bible download per language, for offline reading
 - [x] Library of publications by category, with their PDFs
-- [x] Settings: languages, custom server, storage
+- [x] Settings: languages, optional server, storage
 - [ ] Study — open section: “Build your own version”
 - [ ] Meetings — open section: “Build your own version”
 
@@ -43,13 +44,14 @@ What the tablet app already does (boxes get ticked as things land):
 | Folder | What it is |
 |---|---|
 | `android/` | The tablet app. Built with Gradle; produces an installable APK. |
-| `servidor/` | How to run the data server (Docker) with [jw-api](https://github.com/mtdvlpr-org/jw-api) plus our own routes for the daily text. |
+| `servidor/` | Optional: how to run your own data server (Docker) with [jw-api](https://github.com/mtdvlpr-org/jw-api) plus our own routes for the daily text. |
 
 ## Install the tablet app
 
 1. Download the latest APK (*Releases* tab) and install it on the tablet.
-2. The app ships with a default server. If you run your own, go to
-   **Settings → Server**, choose “Custom server” and type its address.
+2. That's it: the app reads its content straight from jw.org. If you run your
+   own jw-api server, go to **Settings → Server**, choose “Custom server” and
+   type its address.
 3. On **Home**, save the yearly book to read the daily text offline.
 
 ## Run the server (optional, once per home)

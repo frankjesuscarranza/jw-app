@@ -107,3 +107,15 @@ las animaciones clásicas de la app. La organización `jw-app-platform` y el
 fork personal desaparecen. Estudio y Reuniones siguen siendo secciones libres
 («Desarrolla tu propia versión»): quien quiera algo muy suyo, que forkee en
 GitHub como en cualquier proyecto.
+
+## La app no depende de ningún servidor: modo integrado por defecto (dic 2026)
+
+La app saca el contenido directamente de jw.org (`FuentesDirectas`): el mismo
+trabajo que hace la jw-api, portado a Kotlin, produciendo el mismo JSON. Así
+cualquiera instala la app y funciona, sin montar nada. El servidor propio pasa
+a ser opcional (Ajustes → Servidor → Personalizado): aporta caché compartida,
+la pantalla de pruebas y la ruta `bible-pack` (descarga en paquetes por libro;
+en modo integrado la descarga completa va capítulo a capítulo, con calma). La
+caché guarda las rutas de la API con una clave común a ambos modos (`api:<ruta>`),
+porque el JSON es el mismo salga de donde salga: cambiar de modo no pierde lo
+descargado.

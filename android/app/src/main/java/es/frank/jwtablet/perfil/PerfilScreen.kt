@@ -340,16 +340,16 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     color = tenue,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
-                // Por defecto, el servidor del proyecto; el personalizado se elige a mano.
-                var personalizado by remember { mutableStateOf(api.baseUrl != Api.URL_POR_DEFECTO) }
+                // De serie, el modo integrado (directo de jw.org); el servidor se elige a mano.
+                var personalizado by remember { mutableStateOf(!api.modoIntegrado) }
                 var url by remember { mutableStateOf(api.baseUrl) }
-                FilaElegible(nombre = T.servidorPorDefecto, elegido = !personalizado) {
+                FilaElegible(nombre = T.servidorIntegrado, elegido = !personalizado) {
                     personalizado = false
-                    api.baseUrl = Api.URL_POR_DEFECTO
-                    url = api.baseUrl
+                    api.modoIntegrado = true
                 }
                 FilaElegible(nombre = T.servidorPersonalizado, elegido = personalizado) {
                     personalizado = true
+                    api.modoIntegrado = false
                 }
                 if (personalizado) {
                     Row(

@@ -105,26 +105,43 @@ Descargas · Servidor.
   pt, fr, it, de (`Api.IDIOMAS_BIBLIA`) y, al lado, un botón según el estado:
   «Descargar» si ese idioma no está descargado entero, «Eliminar» si lo está.
   La Biblia se descarga **entera o nada** (`DescargadorBiblia`): se borra lo
-  suelto de ese idioma y se pide cada libro EMPAQUETADO al servidor (ruta
-  `bible-pack`: capítulos y ficha en una respuesta; 67 peticiones en total,
-  2 a la vez, esperando si el servidor pide calma con un 429), se reparte el
-  paquete en la caché como si cada pieza se hubiera pedido suelta y al acabar
-  queda la marca `.completa`. Durante la descarga: barra de progreso por
-  libros y Cancelar.
+  suelto de ese idioma y se baja libro a libro (2 a la vez, esperando si la
+  fuente pide calma con un 429). Con servidor propio se pide cada libro
+  EMPAQUETADO (ruta `bible-pack`: capítulos y ficha en una respuesta; 67
+  peticiones en total); en modo integrado jw.org no empaqueta y se piden los
+  capítulos de uno en uno con una pausa corta. Cada pieza se siembra en la
+  caché como si se hubiera pedido suelta y al acabar queda la marca
+  `.completa`. Durante la descarga: barra de progreso por libros y Cancelar.
 - **Descargas**: fila del Texto Diario del año y una fila por cada Biblia
   descargada ENTERA («Biblia (Español) — 62 MB») con Eliminar; los capítulos
   sueltos que se leen online son caché interna y no se listan. Espacio libre
   y, si hay tarjeta SD/USB, dónde guardar (`Almacen.mover`).
-- **Servidor**: radios por defecto/personalizado; el personalizado muestra URL,
-  Guardar y el enlace a las pruebas de la API.
+- **Servidor**: radios Integrado (sin servidor, el de serie) / personalizado;
+  el personalizado muestra URL, Guardar y el enlace a las pruebas de la API.
 
 ## Datos y caché (`data/`)
 
-- `Api`: cliente del servidor jw-api (`URL_POR_DEFECTO`, configurable).
+- `Api`: el cliente de contenido. En el **modo integrado** (el de serie,
+  `modoIntegrado`) las rutas `/api/v1/…` no van a ningún servidor: las resuelve
+  `FuentesDirectas` contra jw.org produciendo el mismo JSON que la jw-api, así
+  que ViewModels y parsers no notan la diferencia. En el modo personalizado se
+  piden al servidor jw-api de `baseUrl` (`URL_POR_DEFECTO` es el placeholder).
   `getCached(path, maxEdad)` guarda respuestas en `cacheDir/api2/<subcarpeta>/<sha1>`:
   la Biblia va en `biblia-<idioma>` (así se mide y borra por idioma) y el resto
-  en `comun` (`Api.carpetaDeCache`). La caché antigua plana (`cacheDir/api`) se
-  borra sola al arrancar.
+  en `comun` (`Api.carpetaDeCache`). Las rutas de la API se guardan con la clave
+  `api:<ruta>`, igual en ambos modos: lo descargado vale aunque se cambie de
+  modo o de servidor. Al arrancar por primera vez tras actualizar, una
+  migración renombra lo descargado con las claves antiguas (que llevaban la
+  dirección del servidor) a la clave común, para no perder la Biblia ni el
+  texto diario ya guardados (`Api.migrarClaves`). La caché antigua plana (`cacheDir/api`) se borra sola al
+  arrancar.
+- `FuentesDirectas`: el modo integrado. Biblia por el servicio JSON de la Biblia
+  de estudio (su dirección sale de la portada de jw.org, `data-bible_data_api`,
+  y se guarda un mes en prefs); publicaciones por el CDN `GETPUBMEDIALINKS`;
+  texto diario leyendo el EPUB del año (`TextoDiarioEpub`, puerto del parser del
+  servidor); ficha de los libros leyendo las páginas de jw.org (`InfoLibros`);
+  fuente del comentario preguntando a wol.jw.org. Las rutas que la app no usa
+  (pantalla de pruebas) responden 404 con aviso de que piden servidor propio.
 - `Almacen`: pesos y borrado de descargas (`bibliasDescargadas`, `borrarBiblia`,
   `pesoTextoDiario`, `mover`, `humano`).
 - `DescargadorBiblia`: objeto con su propio scope; la descarga sigue aunque se

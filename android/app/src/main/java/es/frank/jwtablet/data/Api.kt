@@ -67,6 +67,38 @@ class Api private constructor(context: Context) {
             prefs.edit().putString(CLAVE_URL, value.trim().trimEnd('/')).apply()
         }
 
+    /**
+     * Modo integrado (el de serie): la app saca el contenido directamente de jw.org, sin
+     * servidor propio. El modo personalizado usa el servidor jw-api de [baseUrl].
+     */
+    var modoIntegrado: Boolean
+        get() = prefs.getString(CLAVE_MODO, "integrado") != "personalizado"
+        set(value) {
+            prefs.edit().putString(CLAVE_MODO, if (value) "integrado" else "personalizado").apply()
+        }
+
+    private fun esIntegrada(path: String) = modoIntegrado && path.startsWith("/api/v1/")
+
+    /**
+     * La dirección con la que se guarda una respuesta en la caché. Las rutas de la API
+     * usan una clave propia, igual en ambos modos: el JSON es el mismo salga de donde
+     * salga, así que lo descargado vale aunque se cambie de modo o de servidor.
+     */
+    private fun urlDeCache(path: String): String = when {
+        path.startsWith("http") -> path
+        path.startsWith("/api/v1/") -> "api:$path"
+        else -> baseUrl + path
+    }
+
+    init {
+        if (!prefs.getBoolean("cache_migrada_v1", false)) {
+            Thread({
+                runCatching { migrarClaves(carpetaCache, baseUrl) }
+                prefs.edit().putBoolean("cache_migrada_v1", true).apply()
+            }, "migracion-cache").apply { isDaemon = true }.start()
+        }
+    }
+
     val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -75,6 +107,7 @@ class Api private constructor(context: Context) {
     }
 
     suspend fun get(path: String): HttpResult = withContext(Dispatchers.IO) {
+        if (esIntegrada(path)) return@withContext FuentesDirectas.resolver(this@Api, path)
         val url = if (path.startsWith("http")) path else baseUrl + path
         // Si falla la conexión (no una respuesta de error), se reintenta una vez enseguida:
         // cubre cortes momentáneos de la red y conexiones reutilizadas que ya estaban cerradas.
@@ -113,7 +146,7 @@ class Api private constructor(context: Context) {
      * servidor no responde se usa la vieja. Para lo que casi no cambia: libros, capítulos…
      */
     suspend fun getCached(path: String, maxEdadMs: Long): HttpResult = withContext(Dispatchers.IO) {
-        val url = if (path.startsWith("http")) path else baseUrl + path
+        val url = urlDeCache(path)
         val archivo = File(File(carpetaCache, carpetaDeCache(url)), clave(url))
         val guardado = archivo.takeIf { it.isFile }
         if (guardado != null && System.currentTimeMillis() - guardado.lastModified() < maxEdadMs) {
@@ -121,7 +154,7 @@ class Api private constructor(context: Context) {
                 return@withContext HttpResult(url, 200, 0, it)
             }
         }
-        val r = get(url)
+        val r = get(path)
         if (r.ok && r.body.isNotEmpty()) {
             runCatching { guardar(archivo, r.body) }
             r
@@ -132,7 +165,7 @@ class Api private constructor(context: Context) {
 
     /** Guarda a mano una respuesta en la caché, como si [getCached] la hubiera pedido. */
     fun sembrar(path: String, body: String) {
-        val url = if (path.startsWith("http")) path else baseUrl + path
+        val url = urlDeCache(path)
         runCatching { guardar(File(File(carpetaCache, carpetaDeCache(url)), clave(url)), body) }
     }
 
@@ -144,12 +177,9 @@ class Api private constructor(context: Context) {
         temporal.renameTo(archivo)
     }
 
-    private fun clave(url: String): String =
-        MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
-
     /** Explica en una frase por qué falló una petición. */
     fun describe(r: HttpResult): String = when {
-        r.error != null -> T.noConecta(baseUrl, r.error)
+        r.error != null -> T.noConecta(if (modoIntegrado) "jw.org" else baseUrl, r.error)
         r.code == 429 -> T.servidorLimitando
         else -> {
             val detalle = runCatching { json.decodeFromString<ApiError>(r.body).message }
@@ -162,6 +192,7 @@ class Api private constructor(context: Context) {
         const val URL_POR_DEFECTO = "http://192.168.1.40:3000"
         const val DIA = 24L * 60 * 60 * 1000
         private const val CLAVE_URL = "url_api"
+        private const val CLAVE_MODO = "servidor_modo"
 
         /** Idiomas que ofrece la app: símbolo (/bible y /jw), código MEPS (/wol, /daily-text…) y nombre. */
         val IDIOMAS = listOf(
@@ -178,6 +209,39 @@ class Api private constructor(context: Context) {
             "it" to "Italiano",
             "de" to "Deutsch",
         )
+
+        internal fun clave(url: String): String =
+            MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+
+        /**
+         * Las descargas de versiones anteriores se guardaban con la dirección del servidor
+         * dentro de la clave; ahora la clave es común a ambos modos (`api:<ruta>`). Renombra
+         * lo ya descargado (la Biblia entera, el texto diario del año) para no perderlo.
+         */
+        internal fun migrarClaves(carpetaCache: File, base: String): Int {
+            var movidos = 0
+            fun renombra(carpeta: File, path: String) {
+                val viejo = File(carpeta, clave(base + path))
+                if (viejo.isFile && viejo.renameTo(File(carpeta, clave("api:$path")))) movidos++
+            }
+            carpetaCache.listFiles()?.filter { it.isDirectory }?.forEach { carpeta ->
+                val s = Regex("^biblia-([a-z]{2,3})$").find(carpeta.name)?.groupValues?.get(1)
+                if (s != null) {
+                    renombra(carpeta, "/api/v1/bible/$s/books")
+                    for (b in 1..66) {
+                        renombra(carpeta, "/api/v1/bible-info/$s/$b")
+                        for (c in 1..150) renombra(carpeta, "/api/v1/bible/$s/$b/$c")
+                    }
+                } else if (carpeta.name == "comun") {
+                    for (codigo in IDIOMAS.map { it.second }) {
+                        for (anio in 2024..2030) {
+                            renombra(carpeta, "/api/v1/daily-text/year?langwritten=$codigo&year=$anio")
+                        }
+                    }
+                }
+            }
+            return movidos
+        }
 
         /**
          * Subcarpeta de la caché para una URL: la Biblia va separada por idioma, para poder
