@@ -16,8 +16,7 @@ documento en el mismo cambio.
   terminado antes de su semana ya cuenta.
 
 La ficha (`DetalleEstudio.kt`) guarda enlace, preguntas, textos bíblicos, notas y
-«¿Qué voy a hacer con esto?». Para que el título viaje, su `Text` necesita
-`Modifier.tituloViajero(id, vista)` y ocupar solo su ancho, sin `weight`.
+«¿Qué voy a hacer con esto?».
 
 ## Datos
 
