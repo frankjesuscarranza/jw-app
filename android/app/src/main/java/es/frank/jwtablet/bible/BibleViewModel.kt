@@ -97,6 +97,29 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Cambia el idioma de la Biblia sin reiniciar la app: se vacía lo cargado y se
+     * vuelven a pedir los libros; la lista vieja queda en pantalla hasta que la nueva
+     * entra con su fundido.
+     */
+    fun cambiarBiblia(simbolo: String?) {
+        api.cambiarIdiomaBiblia(simbolo)
+        job?.cancel()
+        cache.clear()
+        pidiendoInfo.clear()
+        _info.value = emptyMap()
+        _infoFallida.value = emptySet()
+        _ui.update {
+            it.copy(
+                book = 1, chapter = 1, data = null, loading = false, error = null,
+                selected = null, scrollTo = null, restaurar = null, arrived = false,
+                marcados = emptyList(),
+            )
+        }
+        requestBooks()
+        loadBooks()
+    }
+
     fun retry() {
         if (_ui.value.books.isEmpty()) loadBooks()
         load()

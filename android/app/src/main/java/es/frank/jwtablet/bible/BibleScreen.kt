@@ -87,6 +87,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -321,6 +322,7 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
                     showPicker = false
                 },
                 onRetry = vm::loadBooks,
+                onCambiarBiblia = vm::cambiarBiblia,
                 onClose = { showPicker = false },
                 cerrable = pickerCerrable,
                 modifier = Modifier.fillMaxSize(),
@@ -1380,6 +1382,7 @@ private fun Picker(
     onCita: (book: Int, chapter: Int, verse: Int) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    onCambiarBiblia: (String?) -> Unit,
     cerrable: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -1414,7 +1417,7 @@ private fun Picker(
                     modifier = Modifier.padding(start = 12.dp).weight(1f),
                 )
             }
-            if (picked == null) SelectorBiblia()
+            if (picked == null) SelectorBiblia(onCambiarBiblia)
             if (picked != null) {
                 // Dentro de un libro, la X vuelve a la selección de libros.
                 IconButton(onClick = { onPickedBook(null) }) {
@@ -1446,8 +1449,10 @@ private fun Picker(
             ) { libro ->
                 if (libro == null) {
                     val configuracion = LocalConfiguration.current
+                    // Al cambiar de Biblia la lista nueva entra con un fundido suave.
+                    Crossfade(ui.books, animationSpec = tween(350), label = "cambio-biblia") { libros ->
                     if (configuracion.screenWidthDp > configuracion.screenHeightDp) {
-                        LibrosDeUnVistazo(ui.books, onPick, onPickedBook)
+                        LibrosDeUnVistazo(libros, onPick, onPickedBook)
                     } else LazyVerticalGrid(
                         columns = GridCells.Adaptive(128.dp),
                         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = CABECERA, bottom = 24.dp),
@@ -1472,14 +1477,15 @@ private fun Picker(
                                 LeyendaGrupos(GRUPOS_HEBREAS, Modifier.padding(bottom = 6.dp))
                             }
                         }
-                        items(ui.books.filter { it.number <= 39 }, key = { it.number }) { tile(it) }
+                        items(libros.filter { it.number <= 39 }, key = { it.number }) { tile(it) }
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 SectionLabel(T.griegas)
                                 LeyendaGrupos(GRUPOS_GRIEGAS, Modifier.padding(bottom = 6.dp))
                             }
                         }
-                        items(ui.books.filter { it.number >= 40 }, key = { it.number }) { tile(it) }
+                        items(libros.filter { it.number >= 40 }, key = { it.number }) { tile(it) }
+                    }
                     }
                 }
 
@@ -3071,39 +3077,52 @@ private fun HtmlText(
 /** El botón de la cabecera de «Libros de la Biblia»: enseña la Biblia en uso y
  *  despliega las disponibles, cada una con su botoncito de descargar o eliminar. */
 @Composable
-private fun SelectorBiblia() {
+private fun SelectorBiblia(onCambiar: (String?) -> Unit) {
     val contexto = LocalContext.current
     val api = remember(contexto) { Api.get(contexto) }
     val alcance = rememberCoroutineScope()
     var abierto by remember { mutableStateOf(false) }
+    // La Biblia elegida, como estado propio: el cambio ya no reinicia la pantalla.
+    var elegida by remember { mutableStateOf(api.bibliaSimbolo) }
     // Cambia al borrar una descarga, para releer el estado de los botoncitos.
     var refresco by remember { mutableIntStateOf(0) }
     val progreso by DescargadorBiblia.progreso.collectAsStateWithLifecycle()
+    // El menú se abre con el mismo ancho que el botón.
+    var anchoBoton by remember { mutableIntStateOf(0) }
 
-    Box {
-        OutlinedButton(onClick = { abierto = true }, contentPadding = PaddingValues(horizontal = 14.dp)) {
+    Box(Modifier.padding(end = 12.dp)) {
+        OutlinedButton(
+            onClick = { abierto = true },
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            modifier = Modifier.onSizeChanged { anchoBoton = it.width },
+        ) {
             Icon(
                 painterResource(R.drawable.ic_libro),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(8.dp))
-            Text(Api.IDIOMAS_BIBLIA.firstOrNull { it.first == api.bibliaSimbolo }?.second ?: api.bibliaSimbolo)
+            Text(Api.IDIOMAS_BIBLIA.firstOrNull { it.first == elegida }?.second ?: elegida)
             Icon(
                 painterResource(R.drawable.ic_desplegar),
                 contentDescription = null,
                 modifier = Modifier.padding(start = 4.dp).size(18.dp),
             )
         }
-        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+        DropdownMenu(
+            expanded = abierto,
+            onDismissRequest = { abierto = false },
+            // Al menos tan ancho como el botón; si un nombre necesita más, crece.
+            modifier = Modifier.widthIn(min = with(LocalDensity.current) { anchoBoton.toDp() }),
+        ) {
             Api.IDIOMAS_BIBLIA.forEach { (simbolo, nombre) ->
-                val actual = simbolo == api.bibliaSimbolo
+                val actual = simbolo == elegida
                 val bajando = progreso?.let { it.simbolo == simbolo && it.error == null && !it.terminada } == true
                 val completa = remember(refresco, progreso?.terminada) {
                     DescargadorBiblia.marcaCompleta(contexto, simbolo).isFile
                 }
                 DropdownMenuItem(
-                    text = { Text(nombre, fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal) },
+                    text = { Text(nombre, maxLines = 1, fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal) },
                     leadingIcon = {
                         if (actual) {
                             Icon(
@@ -3144,12 +3163,8 @@ private fun SelectorBiblia() {
                     onClick = {
                         abierto = false
                         if (!actual) {
-                            api.cambiarIdiomaBiblia(if (simbolo == api.simbolo) null else simbolo)
-                            // El contenido entero cambia de idioma: se empieza de cero.
-                            (contexto as? ComponentActivity)?.let {
-                                it.viewModelStore.clear()
-                                it.recreate()
-                            }
+                            elegida = simbolo
+                            onCambiar(if (simbolo == api.simbolo) null else simbolo)
                         }
                     },
                 )
