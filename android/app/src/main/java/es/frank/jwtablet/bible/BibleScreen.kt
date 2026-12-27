@@ -2112,9 +2112,9 @@ private fun datoConCitas(texto: String, color: Color, onCita: (Int, Int) -> Unit
         }
     }
 
-/** Celda compacta de un libro (abreviatura) para la rejilla de un solo vistazo. */
+/** Celda de un libro, con su nombre completo, para la rejilla de un solo vistazo. */
 @Composable
-private fun CeldaLibro(abrev: String, current: Boolean, tinte: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CeldaLibro(nombre: String, current: Boolean, tinte: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -2123,8 +2123,14 @@ private fun CeldaLibro(abrev: String, current: Boolean, tinte: Float, onClick: (
         contentColor = if (current) scheme.onPrimary else scheme.onSurface,
         modifier = modifier,
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = abrev, style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp), maxLines = 1)
+        Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text = nombre,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, lineHeight = 14.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -2156,6 +2162,8 @@ private fun LeyendaGrupos(grupos: List<GrupoDeLibros>, modifier: Modifier = Modi
  * Todos los libros a la vista (horizontal): abreviaturas en rejilla fija por testamento,
  * sin scroll, con la leyenda de cada grupo junto al rótulo de su sección.
  */
+private const val COLUMNAS_VISTAZO = 9
+
 @Composable
 private fun LibrosDeUnVistazo(
     libros: List<NumberedBook>,
@@ -2181,14 +2189,16 @@ private fun LibrosDeUnVistazo(
                 Modifier.fillMaxWidth().weight(pesoFilas),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                delGrupo.chunked(13).forEach { fila ->
+                delGrupo.chunked(COLUMNAS_VISTAZO).forEach { fila ->
                     Row(
                         Modifier.fillMaxWidth().weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         fila.forEach { b ->
                             CeldaLibro(
-                                abrev = abreviaturaDeLibro(b.number),
+                                // El espacio duro evita que «1 Samuel» se parta tras el número.
+                                nombre = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
+                                    .ifBlank { b.number.toString() },
                                 current = b.number == actual,
                                 tinte = tinteDeLibro(b.number),
                                 onClick = {
@@ -2197,12 +2207,12 @@ private fun LibrosDeUnVistazo(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
-                        repeat(13 - fila.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(COLUMNAS_VISTAZO - fila.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
         }
-        seccion(T.hebreas, GRUPOS_HEBREAS, libros.filter { it.number <= 39 }, 3f)
+        seccion(T.hebreas, GRUPOS_HEBREAS, libros.filter { it.number <= 39 }, 5f)
         Spacer(Modifier.height(10.dp))
         seccion(T.griegas, GRUPOS_GRIEGAS, libros.filter { it.number >= 40 }, 3f)
     }
