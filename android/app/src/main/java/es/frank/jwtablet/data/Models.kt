@@ -162,8 +162,9 @@ data class VerseRef(val book: Int, val chapter: Int, val verse: Int) {
     val id: String get() = (book * 1_000_000L + chapter * 1_000L + verse).toString()
 
     companion object {
+        /** Acepta también rangos («42012058-42012059», Lucas 12:58, 59): abre el primero. */
         fun parse(vs: String): VerseRef? {
-            val n = vs.toLongOrNull() ?: return null
+            val n = vs.trim().split('-', ',').first().toLongOrNull() ?: return null
             val ref = VerseRef((n / 1_000_000).toInt(), ((n / 1_000) % 1_000).toInt(), (n % 1_000).toInt())
             return ref.takeIf { it.book in 1..66 && it.chapter >= 1 }
         }

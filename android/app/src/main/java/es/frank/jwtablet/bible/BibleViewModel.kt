@@ -56,8 +56,8 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _ui = MutableStateFlow(
         BibleUi(
-            book = prefs.getInt("libro", 1),
-            chapter = prefs.getInt("capitulo", 1),
+            book = 1,
+            chapter = 1,
             fontSize = prefs.getFloat("letra", 20f),
             favoritos = prefs.getStringSet("favoritos", emptySet()).orEmpty().toSet(),
         )
@@ -116,7 +116,6 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
                 restaurar = null,
             )
         }
-        prefs.edit().putInt("libro", book).putInt("capitulo", chapter).apply()
         load()
     }
 
@@ -148,7 +147,6 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
                 restaurar = lugar.indice to lugar.desplazamiento,
             )
         }
-        prefs.edit().putInt("libro", lugar.libro).putInt("capitulo", lugar.capitulo).apply()
         load()
     }
 
@@ -248,7 +246,8 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val _askBooks = MutableStateFlow(false)
+    // Arranca pidiendo la lista de libros: la app no recuerda el último capítulo visitado.
+    private val _askBooks = MutableStateFlow(true)
 
     /** true cuando se ha pedido ver la lista de todos los libros (volver a pulsar «Biblia»). */
     val askBooks: StateFlow<Boolean> = _askBooks.asStateFlow()
