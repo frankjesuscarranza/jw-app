@@ -307,9 +307,10 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                     )
+                    val libreAdicional = remember(refresco) { Almacen.humano(Almacen.libre(adicional)) }
                     listOf(
                         false to T.almacenInterno,
-                        true to T.almacenAdicional(Almacen.humano(Almacen.libre(adicional))),
+                        true to T.almacenAdicional(libreAdicional),
                     ).forEach { (externo, nombre) ->
                         FilaElegible(nombre = nombre, elegido = enAdicional == externo, activa = !moviendo) {
                             alcance.launch {

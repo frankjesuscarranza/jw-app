@@ -35,7 +35,10 @@ data class Block(
     val ranges: List<VerseRange>,
     val kind: BlockKind,
     val gapBefore: Boolean,
-)
+) {
+    /** Medidas antiguas del bloque, halladas una vez por capítulo (fuera del equals). */
+    val medidas: List<Medidas.Medida> by lazy { Medidas.en(text.text) }
+}
 
 data class ReaderColors(
     val number: Color,

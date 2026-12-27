@@ -26,7 +26,10 @@ object Medidas {
         val nota: String? = null,
         /** Redacción propia: recibe la cantidad y la frase original. */
         val propia: ((Double, String) -> String)? = null,
-    )
+    ) {
+        /** El patrón exacto compilado una sola vez (antes se compilaba por palabra probada). */
+        val exacto: Regex by lazy { Regex("^(?:$patron)$") }
+    }
 
     // Precios orientativos del metal (€/g), para dar una idea; ajustar de vez en cuando.
     private const val PLATA_EUR_G = 1.7
@@ -98,7 +101,7 @@ object Medidas {
             ?: return@mapNotNull null
         if (m.groupValues[3].isNotEmpty()) cantidad += 0.5
         val palabra = m.groupValues[2].lowercase()
-        val unidad = UNIDADES.firstOrNull { Regex("^(?:${it.patron})$").matches(palabra) }
+        val unidad = UNIDADES.firstOrNull { it.exacto.matches(palabra) }
             ?: return@mapNotNull null
         val metal = m.groupValues[4].trim().removePrefix("de ").trim().ifEmpty { null }
         // El subrayado llega hasta «y medio», pero no incluye «de oro/plata».

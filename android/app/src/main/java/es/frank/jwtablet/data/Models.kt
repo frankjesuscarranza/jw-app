@@ -171,9 +171,11 @@ data class VerseRef(val book: Int, val chapter: Int, val verse: Int) {
     }
 }
 
+private val ETIQUETAS_DE_CITA = Regex("<[^>]+>")
+
 /** Las citas llegan con entidades HTML: "Mateo&nbsp;1:1". */
 fun String.plainCitation(): String =
-    replace("&nbsp;", " ").replace("&amp;", "&").replace(Regex("<[^>]+>"), "").trim()
+    replace("&nbsp;", " ").replace("&amp;", "&").replace(ETIQUETAS_DE_CITA, "").trim()
 
 /** Texto diario de un día. Las citas son enlaces `bible://libro/capítulo/versículo#n`, con n = posición en [scriptures]. */
 @Serializable

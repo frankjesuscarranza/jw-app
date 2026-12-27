@@ -1,6 +1,8 @@
 package es.frank.jwtablet.data
 
 import es.frank.jwtablet.ui.T
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -29,6 +31,15 @@ object FuentesDirectas {
     private const val AGENTE = "Mozilla/5.0 (compatible; JW-API/1.0)"
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    // Resultados caros que no cambian en toda la sesión, guardados en memoria: la tabla y
+    // los grupos del resumen (por símbolo) y el árbol del último año del texto diario. El
+    // candado hace que el año se baje y parsee una sola vez aunque lo pidan varios a la vez:
+    // los demás esperan y lo encuentran hecho (en memoria o ya en la caché de disco).
+    private val candadoAnio = Mutex()
+    @Volatile private var resumenEnMemoria: Triple<String, List<FilaDeLaTabla>, List<GrupoDeLibros>>? = null
+    @Volatile private var anioEnMemoria: Pair<String, JsonObject>? = null
+    private val UN_NUMERO = Regex("\\d+")
 
     /**
      * Resuelve una ruta de la API como lo haría el servidor: devuelve `{"data": …}`.
@@ -213,8 +224,11 @@ object FuentesDirectas {
             ?.get("url")?.jsonPrimitive?.content
 
         val paginas = PAGINAS_RESUMEN[simbolo]
-        val tabla = paginas?.let { InfoLibros.parseTabla(pagina(api, it.first)) } ?: emptyList()
-        val grupos = paginas?.let { InfoLibros.parseGrupos(pagina(api, it.second)) } ?: emptyList()
+        // La tabla y los grupos son los mismos para los 66 libros: se parsean una vez.
+        val resumen = resumenEnMemoria?.takeIf { it.first == simbolo }
+        val tabla = resumen?.second ?: paginas?.let { InfoLibros.parseTabla(pagina(api, it.first)) } ?: emptyList()
+        val grupos = resumen?.third ?: paginas?.let { InfoLibros.parseGrupos(pagina(api, it.second)) } ?: emptyList()
+        if (resumen == null && paginas != null) resumenEnMemoria = Triple(simbolo, tabla, grupos)
         val datos = infoUrl?.let { runCatching { InfoLibros.parseDatos(pagina(api, it)) }.getOrNull() } ?: emptyList()
 
         val normal = InfoLibros.normalizeBookName(nombre)
@@ -362,7 +376,7 @@ object FuentesDirectas {
             val descolocado = dias.firstOrNull { dia ->
                 val titulo = dia["title"]?.jsonPrimitive?.content.orEmpty()
                 val fecha = dia["date"]?.jsonPrimitive?.content.orEmpty()
-                Regex("\\d+").find(titulo)?.value?.toIntOrNull() != fecha.takeLast(2).toIntOrNull()
+                UN_NUMERO.find(titulo)?.value?.toIntOrNull() != fecha.takeLast(2).toIntOrNull()
             }
             if (dias.size != TextoDiarioEpub.diasDelAnio(anio) || descolocado != null) {
                 throw IllegalStateException(T.libroDelAnioNoCuadra(anio, dias.size))
@@ -384,10 +398,18 @@ object FuentesDirectas {
     /** El texto de un día: sale del año entero, que queda guardado en la caché. */
     private suspend fun textoDelDia(api: Api, codigo: String, fecha: String): String {
         val anio = fecha.take(4).toInt()
-        val r = api.getCached("/api/v1/daily-text/year?langwritten=$codigo&year=$anio", Api.DIA)
-        if (!r.ok) throw IllegalStateException(r.error ?: T.errorN(r.code, "daily-text/year"))
-        val datos = json.parseToJsonElement(r.body).jsonObject["data"]?.jsonObject
-            ?: throw IllegalStateException(T.sinLibroDelAnio(anio))
+        val claveAnio = "$codigo-$anio"
+        // El libro de un año no cambia: caché de disco de un año y árbol parseado en memoria.
+        val datos = candadoAnio.withLock {
+            anioEnMemoria?.takeIf { it.first == claveAnio }?.second ?: run {
+                val r = api.getCached("/api/v1/daily-text/year?langwritten=$codigo&year=$anio", 365 * Api.DIA)
+                if (!r.ok) throw IllegalStateException(r.error ?: T.errorN(r.code, "daily-text/year"))
+                val d = json.parseToJsonElement(r.body).jsonObject["data"]?.jsonObject
+                    ?: throw IllegalStateException(T.sinLibroDelAnio(anio))
+                anioEnMemoria = claveAnio to d
+                d
+            }
+        }
         val dia = datos["days"]?.jsonArray?.map { it.jsonObject }
             ?.firstOrNull { it["date"]?.jsonPrimitive?.content == fecha }
             ?: throw IllegalStateException(T.errorN(404, fecha))

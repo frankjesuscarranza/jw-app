@@ -47,8 +47,11 @@ actualiza este documento en el mismo cambio.
   visitado se resaltan: confundía. La ficha lleva su rótulo dentro del recuadro.
 - Lector (`ChapterText` + `VerseHtml.kt`): el HTML del capítulo se trocea en
   bloques una vez y se guarda en `BLOQUES_GUARDADOS` (LRU por identidad del
-  capítulo): volver a la pestaña no re-parsea. Números de versículo a 0,68 em,
-  todos del mismo color (`onSurfaceVariant`).
+  capítulo): volver a la pestaña no re-parsea. El troceo del capítulo que llega
+  se hace en un hilo aparte **antes** del relevo, así el fotograma del cambio no
+  carga con él. El ViewModel precarga además los capítulos vecinos (anterior y
+  siguiente, cruzando de libro) en cuanto se asienta uno. Números de versículo
+  a 0,68 em, todos del mismo color (`onSurfaceVariant`).
 - Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
   píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
   columna con scroll, el actual en círculo azul); nada de volver a la lista
@@ -61,6 +64,11 @@ actualiza este documento en el mismo cambio.
   texto nuevo entra fundiéndose. La portada solo acompaña al fundido si
   cambia el libro; entre capítulos queda fija. El esqueleto (con 220 ms de
   retardo) solo aparece en la primera carga, cuando aún no hay nada detrás.
+  Al abrir una cita (desde Inicio o una referencia) la colocación en el
+  versículo es instantánea y ocurre con el alfa a cero: se aterriza ya
+  colocado y el texto entra fundiéndose, sin viaje de scroll a la vista. Si el
+  selector de libros estaba delante, se cierra solo (`verLector` en el
+  ViewModel avisa de cada apertura).
 - Panel de anotaciones (pantalla ancha, `PanelAnotaciones`): a la derecha,
   plegado al abrir un libro desde el selector; se abre con el botón de la barra
   (ic_lista), al tocar un versículo o al pedir la introducción, con la
@@ -92,7 +100,14 @@ PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
   `files/biblioteca/` y, si ya está, lo abre con el visor de la tablet vía
   FileProvider (`@xml/rutas_compartidas`). Mantenerla pulsada permite
   eliminar la descarga.
-- Mientras llega el catálogo se pintan esqueletos; sin servidor, un aviso.
+- Mientras llega el catálogo se pintan esqueletos; sin servidor, un aviso. El
+  catálogo parseado queda memorizado en RAM (`Biblioteca.enMemoria`): entrar y
+  salir de la pestaña no re-parsea ni re-pide nada.
+- Las portadas muestran un esqueleto pulsante hasta que la imagen llega y se
+  funde encima (el fundido de 240 ms es global, del `ImageLoader` de Coil en
+  `MainActivity`; de la caché de memoria sale al instante, sin fundido). Qué
+  publicaciones están descargadas se mira con **una** lectura del directorio
+  por rejilla (`Biblioteca.descargadas`), no un acceso a disco por tarjeta.
 
 ## Volver de las citas (`navegacion/Historial.kt`)
 
@@ -156,6 +171,11 @@ Descargas · Servidor.
   servidor); ficha de los libros leyendo las páginas de jw.org (`InfoLibros`);
   fuente del comentario preguntando a wol.jw.org. Las rutas que la app no usa
   (pantalla de pruebas) responden 404 con aviso de que piden servidor propio.
+  Lo caro ya parseado se memoriza en RAM con candado: el resumen de libros
+  (tabla + grupos) y el JSON del año del texto diario se parsean una vez por
+  proceso, y el EPUB del año se guarda en disco 365 días (el año publicado no
+  cambia). Todos los regex de los parsers (`TextoDiarioEpub`, `InfoLibros`)
+  son constantes compiladas una vez, no por llamada.
 - `Almacen`: pesos y borrado de descargas (`bibliasDescargadas`, `borrarBiblia`,
   `pesoTextoDiario`, `mover`, `humano`).
 - `DescargadorBiblia`: objeto con su propio scope; la descarga sigue aunque se

@@ -56,9 +56,13 @@ class InicioViewModel(app: Application) : AndroidViewModel(app) {
     /** Libro guardado ya leído del disco, para no volver a abrirlo. */
     private var libro: DailyTextYear? = null
 
-    /** Días ya pedidos al servidor, para que ir y volver sea inmediato. */
-    private val vistos = HashMap<LocalDate, DailyText>()
-    private val enlaces = HashMap<LocalDate, String>()
+    /** Días ya pedidos al servidor, para que ir y volver sea inmediato (con tope LRU). */
+    private val vistos = object : LinkedHashMap<LocalDate, DailyText>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<LocalDate, DailyText>?) = size > 30
+    }
+    private val enlaces = object : LinkedHashMap<LocalDate, String>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<LocalDate, String>?) = size > 30
+    }
     private var job: Job? = null
 
     init {
@@ -161,7 +165,7 @@ class InicioViewModel(app: Application) : AndroidViewModel(app) {
         val anio = _ui.value.fecha.year
         _ui.update { it.copy(descargando = true, errorDescarga = null) }
         viewModelScope.launch {
-            val r = api.get("/api/v1/daily-text/year?langwritten=${Api.CODIGO}&year=$anio")
+            val r = api.getCached("/api/v1/daily-text/year?langwritten=${Api.CODIGO}&year=$anio", 365 * Api.DIA)
             val error = if (!r.ok) {
                 api.describe(r)
             } else {

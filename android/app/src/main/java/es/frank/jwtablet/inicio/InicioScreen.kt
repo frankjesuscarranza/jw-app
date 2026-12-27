@@ -534,9 +534,10 @@ private fun ExtractoCompleto(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 RotuloDePanel(T.extractoDe)
+                val referencia = remember(fuente.reference) { Publicaciones.describir(fuente.reference).texto }
                 // La referencia y el título del artículo, como un solo bloque uniforme.
                 Text(
-                    text = Publicaciones.describir(fuente.reference).texto,
+                    text = referencia,
                     style = MaterialTheme.typography.titleSmall,
                     fontFamily = Literata,
                     modifier = Modifier.padding(top = 6.dp),
@@ -820,6 +821,10 @@ private fun CitasEsqueleto(modifier: Modifier = Modifier) {
 }
 
 private val ENLACE_TEMA = Regex("<a href=\"bible://[^\"]+\">[^<]*</a>")
+private val SOLO_CIERRES = Regex("^(?:</?em>|[).\\s])*$")
+private val COLA_DEL_TEMA = Regex("(?:</?em>|[(\u2014\u2013\u200B\\s])+$")
+private val ABRE_EM = Regex("<em>")
+private val CIERRA_EM = Regex("</em>")
 
 /**
  * Separa la cita final del tema («... (Mat. 5:37).» o «...—Matt. 5:37.») para
@@ -828,12 +833,12 @@ private val ENLACE_TEMA = Regex("<a href=\"bible://[^\"]+\">[^<]*</a>")
 private fun partirTema(html: String): Pair<String, String>? {
     val enlace = ENLACE_TEMA.findAll(html).lastOrNull() ?: return null
     val cola = html.substring(enlace.range.last + 1)
-    if (!Regex("^(?:</?em>|[).\\s])*$").matches(cola)) return null
+    if (!SOLO_CIERRES.matches(cola)) return null
     var frase = html.substring(0, enlace.range.first)
-        .replace(Regex("(?:</?em>|[(\u2014\u2013\u200B\\s])+$"), "")
+        .replace(COLA_DEL_TEMA, "")
     if (frase.isBlank()) return null
     // Cierra las cursivas que quedaron abiertas para que el trozo sea válido.
-    val abiertas = Regex("<em>").findAll(frase).count() - Regex("</em>").findAll(frase).count()
+    val abiertas = ABRE_EM.findAll(frase).count() - CIERRA_EM.findAll(frase).count()
     repeat(maxOf(0, abiertas)) { frase += "</em>" }
     return frase to enlace.value
 }

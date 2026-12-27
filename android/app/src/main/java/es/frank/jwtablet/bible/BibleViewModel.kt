@@ -73,7 +73,6 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         loadBooks()
-        load()
     }
 
     fun loadBooks() {
@@ -104,6 +103,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun open(book: Int, chapter: Int, verse: Int? = null) {
+        _verLector.value++
         val target = verse?.takeIf { it > 0 }?.let { VerseRef(book, chapter, it).id }
         _ui.update {
             it.copy(
@@ -280,6 +280,11 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Cada open() pide ver el lector: con esto la pantalla cierra el selector aunque
+    // estuviera delante (una cita abierta desde Inicio debe aterrizar en el versículo).
+    private val _verLector = MutableStateFlow(0)
+    val verLector: StateFlow<Int> = _verLector.asStateFlow()
+
     // Arranca pidiendo la lista de libros: la app no recuerda el último capítulo visitado.
     private val _askBooks = MutableStateFlow(true)
 
@@ -323,11 +328,21 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         cache[key]?.let { cached ->
             _ui.update { it.copy(data = cached, loading = false, error = null) }
-            precargarSiguiente(s.book, s.chapter)
+            precargarVecinos(s.book, s.chapter)
             return
         }
         _ui.update { it.copy(data = null, loading = true, error = null) }
         job = viewModelScope.launch {
+            // Si la precarga está bajando justo este capítulo, se la espera y se aprovecha:
+            // nada de bajar lo mismo dos veces a la vez.
+            if (precargando == key) {
+                precarga?.join()
+                cache[key]?.let { listo ->
+                    _ui.update { it.copy(data = listo, loading = false) }
+                    precargarVecinos(s.book, s.chapter)
+                    return@launch
+                }
+            }
             val r = api.getCached(rutaCapitulo(key), 90 * Api.DIA)
             if (!r.ok) {
                 _ui.update { it.copy(loading = false, error = describe(r)) }
@@ -343,7 +358,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 cache[key] = chapter
                 _ui.update { it.copy(data = chapter, loading = false) }
-                precargarSiguiente(s.book, s.chapter)
+                precargarVecinos(s.book, s.chapter)
             }
         }
     }
@@ -352,27 +367,47 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     private var precarga: Job? = null
 
+    /** Clave que la precarga está bajando ahora mismo, si hay alguna. */
+    @Volatile private var precargando: String? = null
+
     /**
-     * Deja preparado el capítulo siguiente (en memoria y en disco) para que «Siguiente» sea
-     * inmediato. Solo uno a la vez y con poca prioridad: si se cambia de capítulo, se cancela.
+     * Deja preparados los capítulos vecinos (en memoria y en disco) para que las flechas
+     * sean inmediatas en los dos sentidos. Un solo trabajo de poca prioridad, el siguiente
+     * primero; si se cambia de capítulo, se cancela.
      */
-    private fun precargarSiguiente(book: Int, chapter: Int) {
-        val total = _ui.value.books.firstOrNull { it.number == book }?.book?.chapters ?: return
-        val (b, c) = when {
-            chapter < total -> book to chapter + 1
-            book < 66 -> book + 1 to 1
-            else -> return
-        }
-        val key = "$b/$c"
-        if (cache.containsKey(key)) return
+    private fun precargarVecinos(book: Int, chapter: Int) {
+        val libros = _ui.value.books
+        val total = libros.firstOrNull { it.number == book }?.book?.chapters ?: return
+        val vecinos = buildList {
+            when {
+                chapter < total -> add(book to chapter + 1)
+                book < 66 -> add(book + 1 to 1)
+            }
+            when {
+                chapter > 1 -> add(book to chapter - 1)
+                book > 1 -> {
+                    val cabo = libros.firstOrNull { it.number == book - 1 }?.book?.chapters
+                    if (cabo != null) add(book - 1 to cabo)
+                }
+            }
+        }.filter { (b, c) -> !cache.containsKey("$b/$c") }
+        if (vecinos.isEmpty()) return
         precarga?.cancel()
         precarga = viewModelScope.launch {
-            val r = api.getCached(rutaCapitulo(key), 90 * Api.DIA)
-            if (!r.ok) return@launch
-            val parsed = withContext(Dispatchers.Default) {
-                runCatching { api.json.decodeFromString<Envelope<Chapter>>(r.body).data }.getOrNull()
+            try {
+                for ((b, c) in vecinos) {
+                    val key = "$b/$c"
+                    precargando = key
+                    val r = api.getCached(rutaCapitulo(key), 90 * Api.DIA)
+                    if (!r.ok) continue
+                    val parsed = withContext(Dispatchers.Default) {
+                        runCatching { api.json.decodeFromString<Envelope<Chapter>>(r.body).data }.getOrNull()
+                    }
+                    if (parsed != null && parsed.verses.isNotEmpty()) cache[key] = parsed
+                }
+            } finally {
+                precargando = null
             }
-            if (parsed != null && parsed.verses.isNotEmpty()) cache[key] = parsed
         }
     }
 

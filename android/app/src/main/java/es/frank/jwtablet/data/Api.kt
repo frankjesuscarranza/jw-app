@@ -210,8 +210,17 @@ class Api private constructor(context: Context) {
             "de" to "Deutsch",
         )
 
-        internal fun clave(url: String): String =
-            MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        private const val HEX = "0123456789abcdef"
+
+        internal fun clave(url: String): String {
+            val resumen = MessageDigest.getInstance("SHA-1").digest(url.toByteArray())
+            val sb = StringBuilder(resumen.size * 2)
+            for (b in resumen) {
+                val v = b.toInt() and 0xFF
+                sb.append(HEX[v ushr 4]).append(HEX[v and 0x0F])
+            }
+            return sb.toString()
+        }
 
         /**
          * Las descargas de versiones anteriores se guardaban con la dirección del servidor
@@ -247,8 +256,10 @@ class Api private constructor(context: Context) {
          * Subcarpeta de la caché para una URL: la Biblia va separada por idioma, para poder
          * medirla y borrarla desde Descargas; el resto comparte carpeta.
          */
+        private val RUTA_DE_BIBLIA = Regex("/bible(?:-info)?/([a-z]{2,3})/")
+
         fun carpetaDeCache(url: String): String {
-            val biblia = Regex("/bible(?:-info)?/([a-z]{2,3})/").find(url)?.groupValues?.get(1)
+            val biblia = RUTA_DE_BIBLIA.find(url)?.groupValues?.get(1)
             return if (biblia != null) "biblia-$biblia" else "comun"
         }
 

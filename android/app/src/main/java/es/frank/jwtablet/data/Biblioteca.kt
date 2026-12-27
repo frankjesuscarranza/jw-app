@@ -89,22 +89,31 @@ object Biblioteca {
         )
     }.getOrNull()
 
+    // El catálogo de la sesión, por idioma: entrar y salir de la pestaña no re-parsea nada.
+    @Volatile private var enMemoria: Pair<String, List<Publicacion>>? = null
+
     /** Pide el catálogo entero (con caché de una semana) y descarta lo que falle. */
-    suspend fun cargar(api: Api): List<Publicacion> = coroutineScope {
-        val calma = Semaphore(4)
-        CATALOGO.map { ficha ->
-            async {
-                calma.withPermit {
-                    val path = if (ficha.esRevista) {
-                        "/api/v1/pub-media/watchtower?langwritten=${Api.CODIGO}"
-                    } else {
-                        "/api/v1/pub-media/publication?pub=${ficha.simbolo}&langwritten=${Api.CODIGO}"
+    suspend fun cargar(api: Api): List<Publicacion> {
+        enMemoria?.takeIf { it.first == Api.CODIGO }?.second?.let { return it }
+        val lista = coroutineScope {
+            val calma = Semaphore(4)
+            CATALOGO.map { ficha ->
+                async {
+                    calma.withPermit {
+                        val path = if (ficha.esRevista) {
+                            "/api/v1/pub-media/watchtower?langwritten=${Api.CODIGO}"
+                        } else {
+                            "/api/v1/pub-media/publication?pub=${ficha.simbolo}&langwritten=${Api.CODIGO}"
+                        }
+                        val r = api.getCached(path, CACHE_MS)
+                        // El parseo del JSON, fuera del hilo principal: son respuestas grandes.
+                        if (r.ok) withContext(Dispatchers.Default) { parsear(r.body, ficha) } else null
                     }
-                    val r = api.getCached(path, CACHE_MS)
-                    if (r.ok) parsear(r.body, ficha) else null
                 }
-            }
-        }.mapNotNull { it.await() }
+            }.mapNotNull { it.await() }
+        }
+        if (lista.isNotEmpty()) enMemoria = Api.CODIGO to lista
+        return lista
     }
 
     // ---- El PDF en la tablet ----
@@ -113,6 +122,11 @@ object Biblioteca {
 
     fun archivo(context: Context, simbolo: String): File =
         File(carpeta(context), "$simbolo.pdf")
+
+    /** Símbolos con PDF ya guardado: una sola lectura del directorio para toda la rejilla. */
+    fun descargadas(context: Context): Set<String> =
+        carpeta(context).list()?.mapNotNull { it.removeSuffix(".pdf").takeIf { _ -> it.endsWith(".pdf") } }
+            ?.toSet().orEmpty()
 
     /** Baja el PDF de jw.org a `files/biblioteca/`; primero a un temporal, por si se corta. */
     suspend fun descargar(context: Context, pub: Publicacion): Boolean = withContext(Dispatchers.IO) {

@@ -53,11 +53,39 @@ data class LibroParaCitas(val chapters: Int, val names: List<String>, val number
 
 object TextoDiarioEpub {
 
+    // Todos los regex compilados una sola vez: estas funciones corren 365 veces por año.
     private val ETIQUETAS = Regex("<[^>]+>")
     private val ESPACIOS = Regex("\\s+")
+    private val ENTIDAD_NBSP = Regex("&nbsp;|&#160;|&#xa0;", RegexOption.IGNORE_CASE)
+    private val CITA_ESCRITA = Regex("^(\\d?\\s?\\D+?)\\s+(\\d+)(?::(\\d+))?")
+    private val ITEM_OPF = Regex("<item\\b[^>]*>")
+    private val ID_OPF = Regex("\\bid=\"([^\"]+)\"")
+    private val HREF_OPF = Regex("\\bhref=\"([^\"]+)\"")
+    private val ITEMREF_OPF = Regex("<itemref\\b[^>]*\\bidref=\"([^\"]+)\"")
+    private val ANCLA_EXTRACTO = Regex("href=\"([^\"#]+)#pcitation\\d+\"")
+    private val SOLO_PARRAFOS = Regex("<(?!/?(?:strong|sup|em)>)[^>]+>")
+    private val PARRAFO_TEMA = Regex("<p\\b[^>]*class=\"themeScrp\"[^>]*>([\\s\\S]*?)</p>")
+    private val ENCABEZADO = Regex("<h2\\b[^>]*>([\\s\\S]*?)</h2>")
+    private val ABRE_CUERPO = Regex("<div class=\"bodyTxt\">")
+    private val CIERRA_CUERPO = Regex("<div class=\"groupExt\">|</body>")
+    private val ANCLA_DE_FUENTE = Regex("href=\"([^\"#]+)#pcitation(\\d+)\"")
+    private val TITULO_TRAS_PAGS = Regex("\\spágs?\\.\\s[\\d,\\s-]+\\s(.+)$")
+    private val NOTA_DEL_FINAL = Regex(
+        "id=\"citation(\\d+)\">\\s*<p class=\"extScrpCiteTxt\">\\s*<a href=\"#citationsource\\d+\">\\^\\s*<strong>\\(([\\s\\S]*?)\\)</strong></a>([\\s\\S]*?)</div>"
+    )
+    private val PARRAFO_VACIO = Regex("<p>\\s*</p>")
+    private val ABRE_PARRAFO = Regex("<p\\b[^>]*>")
+    private val ANCLA_INVISIBLE = Regex("<span id=\"p?citationsource\\d+\"></span>")
+    private val ENLACE = Regex("<a\\b([^>]*)>([\\s\\S]*?)</a>")
+    private val HREF_DE_ENLACE = Regex("\\bhref=\"([^\"]*)\"")
+    private val CITA_INTERNA = Regex("^#citation(\\d+)$")
+    private val HTTP = Regex("^https?:")
+    private val ATRIBUTOS_SOBRANTES = Regex("\\s(?:id|data-pid|class)=\"[^\"]*\"")
+    private val DIVS = Regex("</?div>")
+    private val ESPACIO_ANTES_DE_CIERRE = Regex("\\s+</p>")
 
     private fun decodeEntities(text: String): String = text
-        .replace(Regex("&nbsp;|&#160;|&#xa0;", RegexOption.IGNORE_CASE), " ")
+        .replace(ENTIDAD_NBSP, " ")
         .replace('\u00A0', ' ')
         .replace("&amp;", "&")
         .replace("&quot;", "\"")
@@ -88,7 +116,7 @@ object TextoDiarioEpub {
      */
     fun parseCita(label: String, index: Map<String, Pair<Int, Int>>): CitaDiaria? {
         val citation = stripTags(label)
-        val m = Regex("^(\\d?\\s?\\D+?)\\s+(\\d+)(?::(\\d+))?").find(citation.replace(".", "")) ?: return null
+        val m = CITA_ESCRITA.find(citation.replace(".", "")) ?: return null
         val (numero, capitulos) = index[normalizeBookName(m.groupValues[1])] ?: return null
         val primero = m.groupValues[2].toInt()
         val verso = m.groupValues[3]
@@ -103,13 +131,13 @@ object TextoDiarioEpub {
     /** Devuelve las páginas del EPUB en el orden de lectura (el «spine» del content.opf). */
     fun archivosDelSpine(opf: String): List<String> {
         val manifest = HashMap<String, String>()
-        for (item in Regex("<item\\b[^>]*>").findAll(opf)) {
-            val id = Regex("\\bid=\"([^\"]+)\"").find(item.value)?.groupValues?.get(1)
-            val href = Regex("\\bhref=\"([^\"]+)\"").find(item.value)?.groupValues?.get(1)
+        for (item in ITEM_OPF.findAll(opf)) {
+            val id = ID_OPF.find(item.value)?.groupValues?.get(1)
+            val href = HREF_OPF.find(item.value)?.groupValues?.get(1)
             if (id != null && href != null) manifest[id] = href
         }
         val archivos = ArrayList<String>()
-        for (ref in Regex("<itemref\\b[^>]*\\bidref=\"([^\"]+)\"").findAll(opf)) {
+        for (ref in ITEMREF_OPF.findAll(opf)) {
             manifest[ref.groupValues[1]]?.let { archivos.add(it) }
         }
         return archivos
@@ -117,17 +145,19 @@ object TextoDiarioEpub {
 
     /** Páginas de «texto extraído» a las que apunta la página de un día. */
     fun archivosDeExtractos(xhtml: String): List<String> =
-        Regex("href=\"([^\"#]+)#pcitation\\d+\"").findAll(xhtml)
+        ANCLA_EXTRACTO.findAll(xhtml)
             .map { it.groupValues[1] }.distinct().toList()
 
     private const val ANCLA_FUENTE =
         "<span id=\"pcitationsource\\d+\"></span><a href=\"[^\"#]+#pcitation\\d+\">(?:(?!</a>)[\\s\\S])*</a>"
 
+    private val TANDA_DE_FUENTES = Regex("(?:$ANCLA_FUENTE\\s*)+(?=</p>)")
+
     /** Deja un trozo de HTML del EPUB solo con párrafos, cursivas y números de párrafo. */
     private fun limpiarParrafos(html: String): List<String> = html
         .split("</p>")
         .map { p ->
-            p.replace(Regex("<(?!/?(?:strong|sup|em)>)[^>]+>"), "")
+            p.replace(SOLO_PARRAFOS, "")
                 .replace(ESPACIOS, " ")
                 .trim()
         }
@@ -144,29 +174,29 @@ object TextoDiarioEpub {
         index: Map<String, Pair<Int, Int>>,
         extracts: Map<String, String> = emptyMap(),
     ): PaginaDiaria? {
-        val themeMatch = Regex("<p\\b[^>]*class=\"themeScrp\"[^>]*>([\\s\\S]*?)</p>").find(xhtml) ?: return null
+        val themeMatch = PARRAFO_TEMA.find(xhtml) ?: return null
 
         // Con varios encabezados (el día 1 lleva también el del mes), el del día es el último.
-        val headings = Regex("<h2\\b[^>]*>([\\s\\S]*?)</h2>").findAll(xhtml).toList()
+        val headings = ENCABEZADO.findAll(xhtml).toList()
         val title = stripTags(headings.lastOrNull()?.groupValues?.get(1) ?: "")
 
-        val afterBody = xhtml.split(Regex("<div class=\"bodyTxt\">"), 2).getOrNull(1) ?: ""
-        var bodyRaw = afterBody.split(Regex("<div class=\"groupExt\">|</body>"), 2)[0]
+        val afterBody = xhtml.split(ABRE_CUERPO, 2).getOrNull(1) ?: ""
+        var bodyRaw = afterBody.split(CIERRA_CUERPO, 2)[0]
 
         // La referencia a la publicación: las anclas con las que acaba el párrafo del comentario.
         val sources = ArrayList<FuenteDiaria>()
-        val sourceRun = Regex("(?:$ANCLA_FUENTE\\s*)+(?=</p>)").find(bodyRaw)
+        val sourceRun = TANDA_DE_FUENTES.find(bodyRaw)
         if (sourceRun != null) {
             val parrafos = ArrayList<String>()
             var titulo = ""
-            for (ancla in Regex("href=\"([^\"#]+)#pcitation(\\d+)\"").findAll(sourceRun.value)) {
+            for (ancla in ANCLA_DE_FUENTE.findAll(sourceRun.value)) {
                 val extracto = Regex(
                     "<span id=\"pcitation${ancla.groupValues[2]}\"></span><strong>\\*\\*\\*([\\s\\S]*?)\\*\\*\\*</strong></a>([\\s\\S]*?)</div>"
                 ).find(extracts[ancla.groupValues[1]] ?: "") ?: continue
                 // Encabezado: «w24 julio pág. 25 Lecciones que aprendemos de los reyes de Israel».
                 val cabecera = stripTags(extracto.groupValues[1])
                 if (titulo.isEmpty()) {
-                    titulo = Regex("\\spágs?\\.\\s[\\d,\\s-]+\\s(.+)$").find(cabecera)?.groupValues?.get(1) ?: cabecera
+                    titulo = TITULO_TRAS_PAGS.find(cabecera)?.groupValues?.get(1) ?: cabecera
                 }
                 for (parrafo in limpiarParrafos(extracto.groupValues[2])) {
                     if (parrafo !in parrafos) parrafos.add(parrafo)
@@ -184,16 +214,13 @@ object TextoDiarioEpub {
 
         // Notas del final: número de cita → cita completa (siempre con el libro) y su texto.
         val notas = HashMap<String, CitaDiaria>()
-        val notaRegex = Regex(
-            "id=\"citation(\\d+)\">\\s*<p class=\"extScrpCiteTxt\">\\s*<a href=\"#citationsource\\d+\">\\^\\s*<strong>\\(([\\s\\S]*?)\\)</strong></a>([\\s\\S]*?)</div>"
-        )
-        for (nota in notaRegex.findAll(xhtml)) {
+        for (nota in NOTA_DEL_FINAL.findAll(xhtml)) {
             val cita = parseCita(nota.groupValues[2], index) ?: continue
             // El texto bíblico va hasta el primer párrafo vacío; lo de después son notas al pie.
-            val parrafos = (nota.groupValues[3].split(Regex("<p>\\s*</p>"), 2)[0])
+            val parrafos = (nota.groupValues[3].split(PARRAFO_VACIO, 2)[0])
                 .split("</p>")
                 .map { p ->
-                    p.replace(Regex("<p\\b[^>]*>"), "")
+                    p.replace(ABRE_PARRAFO, "")
                         .replace("*", "")
                         .replace(ESPACIOS, " ")
                         .trim()
@@ -204,12 +231,12 @@ object TextoDiarioEpub {
 
         val scriptures = ArrayList<CitaDiaria>()
         fun reescribir(html: String): String = html
-            .replace(Regex("<span id=\"p?citationsource\\d+\"></span>"), "")
-            .replace(Regex("<a\\b([^>]*)>([\\s\\S]*?)</a>")) { enlace ->
+            .replace(ANCLA_INVISIBLE, "")
+            .replace(ENLACE) { enlace ->
                 val attrs = enlace.groupValues[1]
                 val inner = enlace.groupValues[2]
-                val href = Regex("\\bhref=\"([^\"]*)\"").find(attrs)?.groupValues?.get(1) ?: ""
-                val citation = Regex("^#citation(\\d+)$").find(href)
+                val href = HREF_DE_ENLACE.find(attrs)?.groupValues?.get(1) ?: ""
+                val citation = CITA_INTERNA.find(href)
                 when {
                     citation != null -> {
                         val cita = notas[citation.groupValues[1]]
@@ -222,15 +249,15 @@ object TextoDiarioEpub {
                             "<a href=\"bible://${cita.book}/${cita.chapter}/${cita.verse}#$posicion\">$inner</a>"
                         }
                     }
-                    Regex("^https?:").containsMatchIn(href) -> "<a href=\"$href\">$inner</a>"
+                    HTTP.containsMatchIn(href) -> "<a href=\"$href\">$inner</a>"
                     // Enlace interno del EPUB a otra publicación: se deja como texto.
                     else -> inner
                 }
             }
-            .replace(Regex("\\s(?:id|data-pid|class)=\"[^\"]*\""), "")
-            .replace(Regex("</?div>"), "")
+            .replace(ATRIBUTOS_SOBRANTES, "")
+            .replace(DIVS, "")
             .replace(ESPACIOS, " ")
-            .replace(Regex("\\s+</p>"), "</p>")
+            .replace(ESPACIO_ANTES_DE_CIERRE, "</p>")
             .replace("<p></p>", "")
             .trim()
 

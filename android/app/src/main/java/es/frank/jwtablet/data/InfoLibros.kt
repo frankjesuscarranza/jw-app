@@ -34,32 +34,63 @@ object InfoLibros {
         "&quot;" to "\"",
     )
 
+    // Regex compilados una sola vez: htmlToText corre por cada celda de las tablas.
+    private val ETIQUETAS = Regex("<[^>]+>")
+    private val ENTIDAD_CON_NOMBRE = Regex("&(?:#39|amp|gt|lt|nbsp|quot);")
+    private val ENTIDAD_NUMERICA = Regex("&#(\\d+);")
+    private val ESPACIOS = Regex("\\s+")
+    private val DIACRITICOS = Regex("\\p{Mn}")
+    private val AEC = Regex("\\ba\\.\\s?e\\.\\s?c\\.")
+    private val EC_SUELTA = Regex("(^|[^.\\s])\\s?\\be\\.\\s?c\\.")
+    private val ACABA_EN_CIFRA = Regex("\\d$")
+    private val EC_ESCRITA = Regex("\\be\\. c\\.")
+    private val TABLA = Regex("<table[\\s\\S]*?</table>")
+    private val CABECERA_TABLA = Regex("<thead[\\s\\S]*?</thead>")
+    private val COLUMNA_COMPLETADO = Regex("COMPLET\\S*\\s*\\([^)]*\\)", RegexOption.IGNORE_CASE)
+    private val COLUMNA_ABARCADO = Regex("ABARCADO\\s*\\([^)]*\\)", RegexOption.IGNORE_CASE)
+    private val AEC_EN_CABECERA = Regex("a\\.\\s?e\\.\\s?c\\.")
+    private val EC_EN_CABECERA = Regex("e\\.\\s?c\\.")
+    private val FILA = Regex("<tr[\\s\\S]*?</tr>")
+    private val CELDA = Regex("<td[\\s\\S]*?</td>")
+    private val NUMEROS_CON_Y = Regex("((?:\\d, )*\\d) y (\\d) ([^\\s,]+)")
+    private val Y_INICIAL = Regex("^\\s*y\\s+")
+    private val Y_ENTRE_NOMBRES = Regex("\\s+y\\s+")
+    private val PARENTESIS = Regex("\\([^)]*\\)")
+    private val DOS_PUNTOS_FINALES = Regex(":\\s*$")
+    private val TITULO_O_PARRAFO = Regex("<(h3|p)\\b([^>]*)>([\\s\\S]*?)</\\1>")
+    private val CLASE_SE = Regex("class=\"[^\"]*\\bse\\b")
+    private val EMPIEZA_EN_NEGRITA = Regex("^\\s*<strong>")
+    private val ACABA_EN_NEGRITA = Regex("</strong>\\s*$")
+    private val TITULO_DATOS = Regex("<h2[^>]*>[^<]*(?:Datos interesantes|Interesting Facts)[^<]*</h2>", RegexOption.IGNORE_CASE)
+    private val LISTA = Regex("<ul[^>]*>([\\s\\S]*?)</ul>")
+    private val PUNTO_DE_LISTA = Regex("<li[\\s\\S]*?</li>")
+
     /** Quita las etiquetas y deja el texto limpio, con los espacios normalizados. */
     fun htmlToText(html: String): String = html
-        .replace(Regex("<[^>]+>"), "")
-        .replace(Regex("&(?:#39|amp|gt|lt|nbsp|quot);")) { ENTIDADES[it.value] ?: it.value }
-        .replace(Regex("&#(\\d+);")) { String(Character.toChars(it.groupValues[1].toInt())) }
-        .replace(Regex("\\s+"), " ")
+        .replace(ETIQUETAS, "")
+        .replace(ENTIDAD_CON_NOMBRE) { ENTIDADES[it.value] ?: it.value }
+        .replace(ENTIDAD_NUMERICA) { String(Character.toChars(it.groupValues[1].toInt())) }
+        .replace(ESPACIOS, " ")
         .trim()
 
     /** Para comparar nombres: minúsculas y sin tildes. */
     fun normalizeBookName(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}"), "")
+        .replace(DIACRITICOS, "")
         .lowercase()
-        .replace(Regex("\\s+"), " ")
+        .replace(ESPACIOS, " ")
         .trim()
 
     /** «a.e.c.» → «a. e. c.», como lo escribe la propia Biblia en el texto corrido. */
     private fun spaceEra(text: String): String = text
-        .replace(Regex("\\ba\\.\\s?e\\.\\s?c\\."), "a. e. c.")
-        .replace(Regex("(^|[^.\\s])\\s?\\be\\.\\s?c\\.")) { "${it.groupValues[1]} e. c." }
+        .replace(AEC, "a. e. c.")
+        .replace(EC_SUELTA) { "${it.groupValues[1]} e. c." }
         .trim()
 
     /** Añade la era a una fecha de la tabla si la columna la da por supuesta y acaba en año. */
     private fun withEra(cell: String?, era: String?): String? {
         if (cell == null) return null
         val text = spaceEra(cell)
-        if (era != null && Regex("\\d$").containsMatchIn(text) && !Regex("\\be\\. c\\.").containsMatchIn(text)) {
+        if (era != null && ACABA_EN_CIFRA.containsMatchIn(text) && !EC_ESCRITA.containsMatchIn(text)) {
             return "$text $era"
         }
         return text
@@ -72,22 +103,22 @@ object InfoLibros {
      */
     fun parseTabla(html: String): List<FilaDeLaTabla> {
         val filas = ArrayList<FilaDeLaTabla>()
-        for (tabla in Regex("<table[\\s\\S]*?</table>").findAll(html)) {
-            val cabecera = htmlToText(Regex("<thead[\\s\\S]*?</thead>").find(tabla.value)?.value ?: "")
+        for (tabla in TABLA.findAll(html)) {
+            val cabecera = htmlToText(CABECERA_TABLA.find(tabla.value)?.value ?: "")
             fun eraDe(columna: Regex): String? {
                 val m = columna.find(cabecera) ?: return null
                 return when {
-                    Regex("a\\.\\s?e\\.\\s?c\\.").containsMatchIn(m.value) -> "a. e. c."
-                    Regex("e\\.\\s?c\\.").containsMatchIn(m.value) -> "e. c."
+                    AEC_EN_CABECERA.containsMatchIn(m.value) -> "a. e. c."
+                    EC_EN_CABECERA.containsMatchIn(m.value) -> "e. c."
                     else -> null
                 }
             }
-            val eraCompletado = eraDe(Regex("COMPLET\\S*\\s*\\([^)]*\\)", RegexOption.IGNORE_CASE))
-            val eraAbarcado = eraDe(Regex("ABARCADO\\s*\\([^)]*\\)", RegexOption.IGNORE_CASE))
+            val eraCompletado = eraDe(COLUMNA_COMPLETADO)
+            val eraAbarcado = eraDe(COLUMNA_ABARCADO)
 
-            val cuerpo = tabla.value.replace(Regex("<thead[\\s\\S]*?</thead>"), "")
-            for (fila in Regex("<tr[\\s\\S]*?</tr>").findAll(cuerpo)) {
-                val celdas = Regex("<td[\\s\\S]*?</td>").findAll(fila.value)
+            val cuerpo = tabla.value.replace(CABECERA_TABLA, "")
+            for (fila in FILA.findAll(cuerpo)) {
+                val celdas = CELDA.findAll(fila.value)
                     .map { htmlToText(it.value).ifEmpty { null } }.toList()
                 if (celdas.size < 5 || celdas[0] == null) continue
                 filas.add(
@@ -109,12 +140,12 @@ object InfoLibros {
      * Crónicas» o «1, 2 y 3 Juan, y Judas».
      */
     fun splitNombres(lista: String): List<String> {
-        val expandida = lista.replace(Regex("((?:\\d, )*\\d) y (\\d) ([^\\s,]+)")) { m ->
+        val expandida = lista.replace(NUMEROS_CON_Y) { m ->
             (m.groupValues[1].split(", ") + m.groupValues[2]).joinToString(", ") { "$it ${m.groupValues[3]}" }
         }
         return expandida
             .split(",")
-            .flatMap { it.replace(Regex("^\\s*y\\s+"), "").split(Regex("\\s+y\\s+")) }
+            .flatMap { it.replace(Y_INICIAL, "").split(Y_ENTRE_NOMBRES) }
             .map { it.trim() }
             .filter { it.isNotEmpty() }
     }
@@ -122,8 +153,8 @@ object InfoLibros {
     /** «EL PENTATEUCO (5 LIBROS):» → «El pentateuco». */
     private fun nombreDelGrupo(titulo: String): String {
         val texto = htmlToText(titulo)
-            .replace(Regex("\\([^)]*\\)"), "")
-            .replace(Regex(":\\s*$"), "")
+            .replace(PARENTESIS, "")
+            .replace(DOS_PUNTOS_FINALES, "")
             .trim()
             .lowercase(Locale("es"))
         return texto.replaceFirstChar { it.uppercase(Locale("es")) }
@@ -145,7 +176,7 @@ object InfoLibros {
         val fin = html.indexOf("</article>", if (inicio < 0) 0 else inicio)
         val cuerpo = if (inicio < 0) "" else html.substring(inicio, if (fin < 0) html.length else fin)
 
-        for (m in Regex("<(h3|p)\\b([^>]*)>([\\s\\S]*?)</\\1>").findAll(cuerpo)) {
+        for (m in TITULO_O_PARRAFO.findAll(cuerpo)) {
             val (etiqueta, atributos, contenido) = Triple(m.groupValues[1], m.groupValues[2], m.groupValues[3])
             if (etiqueta == "h3") {
                 grupo = nombreDelGrupo(contenido)
@@ -153,11 +184,11 @@ object InfoLibros {
                 resumenes = 0
                 continue
             }
-            if (grupo == null || Regex("class=\"[^\"]*\\bse\\b").containsMatchIn(atributos)) continue
+            if (grupo == null || CLASE_SE.containsMatchIn(atributos)) continue
             val texto = htmlToText(contenido)
             if (texto.isEmpty()) continue
-            if (Regex("^\\s*<strong>").containsMatchIn(contenido) &&
-                Regex("</strong>\\s*$").containsMatchIn(contenido)
+            if (EMPIEZA_EN_NEGRITA.containsMatchIn(contenido) &&
+                ACABA_EN_NEGRITA.containsMatchIn(contenido)
             ) {
                 nombres = splitNombres(texto)
             } else if (nombres != null || resumenes == 0) {
@@ -174,9 +205,8 @@ object InfoLibros {
      * puntos de la lista que sigue a ese título. Muchos libros no los tienen.
      */
     fun parseDatos(html: String): List<String> {
-        val inicio = Regex("<h2[^>]*>[^<]*(?:Datos interesantes|Interesting Facts)[^<]*</h2>", RegexOption.IGNORE_CASE)
-            .find(html)?.range?.first ?: return emptyList()
-        val lista = Regex("<ul[^>]*>([\\s\\S]*?)</ul>").find(html.substring(inicio))?.groupValues?.get(1) ?: ""
-        return Regex("<li[\\s\\S]*?</li>").findAll(lista).map { htmlToText(it.value) }.filter { it.isNotEmpty() }.toList()
+        val inicio = TITULO_DATOS.find(html)?.range?.first ?: return emptyList()
+        val lista = LISTA.find(html.substring(inicio))?.groupValues?.get(1) ?: ""
+        return PUNTO_DE_LISTA.findAll(lista).map { htmlToText(it.value) }.filter { it.isNotEmpty() }.toList()
     }
 }

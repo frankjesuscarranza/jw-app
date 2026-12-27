@@ -105,8 +105,7 @@ private fun Recuadros(
     ) {
         if (esqueleto) {
             items(List(4) { it }, key = { "hueco$it" }) {
-                val pulso = rememberPulso()
-                Esqueleto(Modifier.fillMaxWidth().height(88.dp), pulso, radio = 16.dp)
+                Esqueleto(Modifier.fillMaxWidth().height(88.dp), rememberPulso(), radio = 16.dp)
             }
             return@LazyVerticalGrid
         }
@@ -194,6 +193,10 @@ private fun Estanteria(
     refresco: Int,
     onCambio: () -> Unit,
 ) {
+    // Una sola lectura del directorio para toda la rejilla (antes, un isFile por tarjeta
+    // cada vez que entraba en pantalla) y un solo pulso compartido por los esqueletos.
+    val contexto = LocalContext.current
+    val descargadas = remember(refresco) { Biblioteca.descargadas(contexto) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
@@ -202,7 +205,7 @@ private fun Estanteria(
         modifier = Modifier.fillMaxSize(),
     ) {
         items(pubs, key = { it.simbolo }) { pub ->
-            TarjetaPublicacion(pub, refresco, onCambio)
+            TarjetaPublicacion(pub, pub.simbolo in descargadas, onCambio)
         }
     }
 }
@@ -211,7 +214,7 @@ private fun Estanteria(
 @Composable
 private fun TarjetaPublicacion(
     pub: Biblioteca.Publicacion,
-    refresco: Int,
+    descargada: Boolean,
     onCambio: () -> Unit,
 ) {
     val contexto = LocalContext.current
@@ -219,9 +222,6 @@ private fun TarjetaPublicacion(
     var descargando by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
     var confirmarBorrado by remember { mutableStateOf(false) }
-    val descargada = remember(refresco, pub.simbolo) {
-        Biblioteca.archivo(contexto, pub.simbolo).isFile
-    }
 
     Column(
         Modifier
@@ -253,10 +253,17 @@ private fun TarjetaPublicacion(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             if (pub.portada != null) {
+                var cargada by remember(pub.portada) { mutableStateOf(false) }
+                if (!cargada) {
+                    // Esqueleto pulsante mientras llega; la imagen entra con su fundido.
+                    Esqueleto(Modifier.fillMaxSize(), rememberPulso(), radio = 0.dp)
+                }
                 AsyncImage(
-                    model = ImageRequest.Builder(contexto).data(pub.portada).crossfade(false).build(),
+                    model = ImageRequest.Builder(contexto).data(pub.portada).build(),
                     contentDescription = pub.titulo,
                     contentScale = ContentScale.Crop,
+                    onSuccess = { cargada = true },
+                    onError = { cargada = true },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

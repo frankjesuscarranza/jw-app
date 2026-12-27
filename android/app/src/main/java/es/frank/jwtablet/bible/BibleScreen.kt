@@ -5,6 +5,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import es.frank.jwtablet.ui.asentarEn
 import androidx.compose.animation.scaleIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -77,6 +79,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.runtime.mutableFloatStateOf
@@ -179,7 +182,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import es.frank.jwtablet.R
 import es.frank.jwtablet.data.Chapter
+import es.frank.jwtablet.data.Commentary
+import es.frank.jwtablet.data.CrossTarget
+import es.frank.jwtablet.data.Footnote
+import es.frank.jwtablet.data.Media
 import es.frank.jwtablet.data.NumberedBook
+import es.frank.jwtablet.data.Outline
+import es.frank.jwtablet.data.PubReference
 import es.frank.jwtablet.data.plainCitation
 import es.frank.jwtablet.data.sourceMatches
 import es.frank.jwtablet.data.thumbnailUrl
@@ -208,6 +217,19 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
             pickerCerrable = false
             showPicker = true
             vm.booksShown()
+        }
+    }
+
+    // Abrir un capítulo (una cita desde Inicio, un salto del lector) cierra el selector si
+    // estaba delante. Se recuerda el último aviso atendido para no cerrarlo al volver a la
+    // pestaña sin que haya pasado nada nuevo.
+    val verLector by vm.verLector.collectAsStateWithLifecycle()
+    var verLectorVisto by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(verLector) {
+        if (verLector != verLectorVisto) {
+            verLectorVisto = verLector
+            pickerBook = null
+            showPicker = false
         }
     }
 
@@ -577,7 +599,7 @@ private fun textoDeSeleccion(cap: Chapter, libro: String, capitulo: Int, vss: Li
     val cuerpo = versos.joinToString(" ") { v ->
         ETIQUETA_HTML.replace(v.content, " ")
             .replace("*", "")
-            .replace(Regex("\\s+"), " ")
+            .replace(VARIOS_ESPACIOS, " ")
             .trim()
             .removePrefix("${v.verseNumber}")
             .trim()
@@ -613,8 +635,13 @@ private fun Modifier.solapar(cuanto: Dp) = layout { medible, limites ->
     }
 }
 
-/** Lo que el lector tiene en pantalla: libro, ficha y capítulo van siempre a la par. */
-private class VistaLector(val libro: NumberedBook?, val info: BookInfo?, val capitulo: Chapter)
+/** Lo que el lector tiene en pantalla: libro, ficha, capítulo y sus notas, siempre a la par. */
+private class VistaLector(
+    val libro: NumberedBook?,
+    val info: BookInfo?,
+    val capitulo: Chapter,
+    val notas: Set<String>,
+)
 
 private fun versiculosConNotas(chapter: Chapter): Set<String> {
     val notas = chapter.commentaries.filter { !it.content.isNullOrBlank() }
@@ -643,6 +670,10 @@ private fun ChapterText(
     val scheme = MaterialTheme.colorScheme
     val margenArriba = with(LocalDensity.current) { (BARRA_LECTURA + 20.dp).toPx() }
     val tramoAsentar = with(LocalDensity.current) { 160.dp.toPx() }
+    // Siempre la misma lambda hacia los bloques: cada emisión de ui cambiaba su identidad
+    // y les quitaba el skipping a todos los bloques visibles.
+    val onVerseActual = rememberUpdatedState(onVerse)
+    val onVerseFijo = remember { { vs: String? -> onVerseActual.value(vs) } }
     // Todos los números de versículo del mismo color: la nota ya se anuncia por su marca.
     val colors = ReaderColors(
         number = scheme.onSurfaceVariant,
@@ -656,7 +687,7 @@ private fun ChapterText(
     // La portada solo acompaña al fundido cuando cambia el libro; entre capítulos queda fija.
     val fundirCabecera = remember { mutableStateOf(false) }
     val capMostrado = vista?.capitulo
-    val withNotes = remember(capMostrado) { capMostrado?.let { versiculosConNotas(it) } ?: emptySet() }
+    val withNotes = vista?.notas ?: emptySet()
     val blocks = remember(capMostrado, colors) { capMostrado?.let { bloquesCacheados(it, withNotes, colors) }.orEmpty() }
     val introId = remember(capMostrado) {
         capMostrado?.verses?.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000).toString() }
@@ -691,14 +722,24 @@ private fun ChapterText(
             return@LaunchedEffect
         }
         val esNuevo = anterior?.capitulo !== chapter
+        var notas: Set<String>? = null
         if (esNuevo) {
+            // Lo caro (las notas y el troceo en bloques), fuera del hilo principal y en
+            // paralelo con la despedida: la composición lo encontrará hecho en la caché,
+            // sin tirón en el fotograma del relevo.
+            val preparado = async(Dispatchers.Default) {
+                val vs = versiculosConNotas(chapter)
+                bloquesCacheados(chapter, vs, colors)
+                vs
+            }
             if (anterior != null) {
                 fundirCabecera.value = anterior.libro?.number != ui.currentBook?.number
                 aparicion.animateTo(0f, tween(90, easing = FastOutLinearInEasing))
             } else {
                 aparicion.snapTo(0f)
             }
-            vista = VistaLector(ui.currentBook, info, chapter)
+            notas = preparado.await()
+            vista = VistaLector(ui.currentBook, info, chapter, notas)
         }
         val atender = ui.scrollTick != scrollAtendido()
         if (atender) onScrollAtendido(ui.scrollTick)
@@ -706,14 +747,29 @@ private fun ChapterText(
         val target = ui.scrollTo.takeIf { atender }
         val index =
             if (target != null) {
-                bloquesCacheados(chapter, versiculosConNotas(chapter), colors)
+                bloquesCacheados(chapter, notas ?: versiculosConNotas(chapter), colors)
                     .indexOfFirst { b -> b.ranges.any { it.vs == target } }
             } else {
                 -1
             }
         val relevo = esNuevo && anterior != null
-        if ((relevo || atender) && volver == null && index < 0) listState.scrollToItem(0)
-        if (esNuevo) launch { aparicion.animateTo(1f, tween(260, easing = LinearOutSlowInEasing)) }
+        if (esNuevo) {
+            // A oscuras el scroll se coloca de golpe donde toque (nadie lo ve) y el texto
+            // aparece ya en su sitio con el fundido: nada de viajes al llegar.
+            when {
+                volver != null -> {
+                    empuje.floatValue = 0f
+                    listState.scrollToItem(volver.first, volver.second)
+                }
+                index >= 0 -> {
+                    empuje.floatValue = 0f
+                    listState.scrollToItem(index + 1, -margenArriba.roundToInt())
+                }
+                relevo || atender -> listState.scrollToItem(0)
+            }
+            aparicion.animateTo(1f, tween(260, easing = LinearOutSlowInEasing))
+            return@LaunchedEffect
+        }
         when {
             // Un solo gesto suave hasta el destino; el tope deja el versículo bajo la barra.
             volver != null -> {
@@ -724,6 +780,7 @@ private fun ChapterText(
                 empuje.floatValue = 0f
                 listState.asentarEn(index + 1, margenArriba.roundToInt(), tramoAsentar)
             }
+            atender -> listState.scrollToItem(0)
         }
     }
     // Dónde está la lectura, para volver a ella. Solo apunta números: no recompone nada.
@@ -794,7 +851,7 @@ private fun ChapterText(
                     translationX = empuje.floatValue * (1f - aparicion.value) * 22.dp.toPx()
                 },
             ) {
-                BlockText(blocks[i], ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerse)
+                BlockText(blocks[i], ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerseFijo)
             }
         }
         item(key = "pie") {
@@ -814,6 +871,8 @@ private fun ChapterText(
 }
 
 /** El texto del capítulo mientras llega: párrafos falsos del tamaño de la letra elegida. */
+
+private val LOCALE_ES = LocaleList("es")
 
 @Composable
 private fun TextoEsqueleto(fontSize: Float) {
@@ -855,7 +914,7 @@ private fun BlockText(
     }
 
     // Medidas antiguas: subrayadas; al tocarlas, una burbuja sobre la palabra con la conversión.
-    val medidas = remember(block) { Medidas.en(block.text.text) }
+    val medidas = block.medidas
     var medida by remember(block) { mutableStateOf<Medidas.Medida?>(null) }
     var trazado by remember(block) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -880,25 +939,28 @@ private fun BlockText(
     }
 
     // Como un libro: justificado con guiones en español y un partidor de líneas de párrafo.
-    val base = TextStyle(
-        fontFamily = Literata,
-        fontSize = fontSize.sp,
-        lineHeight = (fontSize * 1.62f).sp,
-        color = scheme.onSurface,
-        textAlign = TextAlign.Justify,
-        hyphens = Hyphens.Auto,
-        lineBreak = LineBreak.Paragraph,
-        localeList = LocaleList("es"),
-    )
-    val style = when (block.kind) {
-        BlockKind.HEADING -> base.copy(
-            fontStyle = FontStyle.Italic,
-            color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+    // Recordado: con cientos de bloques, nada de rehacer estilos en cada recomposición.
+    val style = remember(fontSize, block.kind, scheme) {
+        val base = TextStyle(
+            fontFamily = Literata,
+            fontSize = fontSize.sp,
+            lineHeight = (fontSize * 1.62f).sp,
+            color = scheme.onSurface,
+            textAlign = TextAlign.Justify,
+            hyphens = Hyphens.Auto,
+            lineBreak = LineBreak.Paragraph,
+            localeList = LOCALE_ES,
         )
-        // El verso mantiene su borde derecho natural.
-        BlockKind.POETRY, BlockKind.POETRY_INDENT -> base.copy(textAlign = TextAlign.Start)
-        else -> base
+        when (block.kind) {
+            BlockKind.HEADING -> base.copy(
+                fontStyle = FontStyle.Italic,
+                color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            // El verso mantiene su borde derecho natural.
+            BlockKind.POETRY, BlockKind.POETRY_INDENT -> base.copy(textAlign = TextAlign.Start)
+            else -> base
+        }
     }
     val start = when (block.kind) {
         BlockKind.POETRY -> 12.dp
@@ -916,11 +978,12 @@ private fun BlockText(
             .fillMaxWidth()
             .padding(start = start, top = top),
     ) {
-        val tinte = scheme.primary.copy(alpha = 0.09f)
+        val tinte = remember(scheme) { scheme.primary.copy(alpha = 0.09f) }
         val densidad = LocalDensity.current
         // Franjas de altura uniforme ancladas a la línea base, como un subrayador de verdad:
         // ni cajas gigantes en la línea del número de capítulo ni muescas en los voladitos.
-        val franjas = remember(resaltar, trazado, fontSize) {
+        val franjas = remember(resaltar, if (resaltar.isEmpty()) null else trazado, fontSize) {
+            if (resaltar.isEmpty()) return@remember emptyList()
             val t = trazado ?: return@remember emptyList()
             with(densidad) {
                 val arriba = (fontSize * 1.02f).sp.toPx()
@@ -1033,7 +1096,7 @@ private fun BlockText(
             onTextLayout = { trazado = it },
         )
         val m = medida
-        val t = trazado
+        val t = if (m != null) trazado else null
         if (m != null && t != null) {
             LaunchedEffect(m) {
                 delay(6_000)
@@ -1382,7 +1445,7 @@ private fun Picker(
                         val tile: @Composable (NumberedBook) -> Unit = { b ->
                             Tile(
                                 // El espacio duro evita que «1 Samuel» se parta entre el 1 y el nombre.
-                                label = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
+                                label = b.book.standardName.replaceFirst(NUMERO_INICIAL, "$1\u00A0")
                                     .ifBlank { b.number.toString() },
                                 current = false,
                                 onClick = {
@@ -1496,47 +1559,57 @@ private fun PortadaLibro(
     var fallo by remember(ancha) { mutableStateOf(false) }
     val imagen = if (ancha != null && !fallo) ancha else book.imagen("xl")
     var lista by remember(imagen) { mutableStateOf(imagen == null) }
+    var cargada by remember(imagen) { mutableStateOf(false) }
+    // El pulso del esqueleto sigue debajo mientras la imagen se funde, y se va después.
+    LaunchedEffect(cargada) {
+        if (cargada) {
+            delay(300)
+            lista = true
+        }
+    }
 
-    BoxWithConstraints(modifier.height(alto).clipToBounds()) {
-        val ancho = maxWidth
-        val columna = minOf(ancho - margenTexto * 2, anchoTexto)
-        val inicioTexto = (ancho - columna) / 2
-        val e = ((inicioTexto + columna * 0.5f) / ancho).coerceIn(0f, 1f)
-        val claro = (e + 0.16f).coerceAtMost(1f)
-        val zona = alto - arriba - abajo
-        // Centro del texto y cuánto baja al encogerse para quedar en medio de la barra.
-        val centroTexto = arriba + zona / 2
-        val centroX = inicioTexto + columna * 0.3f
-        val radioX = columna * 0.42f
-
+    // Box a secas: con BoxWithConstraints, cada fotograma de la animación del panel
+    // recomponía la portada entera (imagen y textos). Lo que dependía del ancho se
+    // calcula ahora al dibujar, a partir de size.width.
+    val zona = alto - arriba - abajo
+    // Centro del texto y cuánto baja al encogerse para quedar en medio de la barra.
+    val centroTexto = arriba + zona / 2
+    Box(modifier.height(alto).clipToBounds()) {
         if (!lista) {
             val pulso = rememberPulso()
             Esqueleto(Modifier.matchParentSize(), pulso, radio = 0.dp)
         }
         if (imagen != null) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(imagen).crossfade(false).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(imagen).build(),
                 contentDescription = book.images.firstOrNull()?.caption,
                 contentScale = ContentScale.Crop,
-                onSuccess = { lista = true },
+                onSuccess = { cargada = true },
                 onError = { if (imagen == ancha) fallo = true else lista = true },
                 modifier = Modifier.matchParentSize(),
             )
         }
         // Papel por la izquierda, donde va el texto; fundidos arriba y abajo; y un velo suave en
-        // óvalo solo detrás del texto. Todo se pinta en una sola pasada.
+        // óvalo solo detrás del texto. Todo se pinta en una sola pasada; lo fijo (la medida
+        // de la columna y el degradado del papel) se cachea por tamaño con drawWithCache.
         Box(
-            Modifier.matchParentSize().drawBehind {
+            Modifier.matchParentSize().drawWithCache {
+                val columna = minOf(size.width - margenTexto.toPx() * 2, anchoTexto.toPx())
+                val inicioTexto = (size.width - columna) / 2
+                val e = ((inicioTexto + columna * 0.5f) / size.width).coerceIn(0f, 1f)
+                val claro = (e + 0.16f).coerceAtMost(1f)
+                val centroX = inicioTexto + columna * 0.3f
+                val radioX = columna * 0.42f
+                val papel = Brush.horizontalGradient(
+                    0f to fondo.copy(alpha = 0.8f),
+                    e to fondo.copy(alpha = 0.45f),
+                    claro to Color.Transparent,
+                    1f to Color.Transparent,
+                )
+                onDrawBehind {
                 val enc = encogido()
                 val c = colapso()
-                drawRect(
-                    Brush.horizontalGradient(
-                        0f to fondo.copy(alpha = 0.8f),
-                        e to fondo.copy(alpha = 0.45f),
-                        claro to Color.Transparent,
-                        1f to Color.Transparent,
-                    )
-                )
+                drawRect(papel)
                 // Arriba: bajo la cabecera, que sigue en su sitio aunque la portada suba.
                 val finArriba = enc + arriba.toPx() + 44.dp.toPx()
                 drawRect(
@@ -1566,9 +1639,9 @@ private fun PortadaLibro(
                 )
                 if (zona > 0.dp) {
                     val bajada = c * ((arriba + barra / 2).toPx() + rango - centroTexto.toPx())
-                    val centro = Offset(centroX.toPx(), centroTexto.toPx() + bajada)
+                    val centro = Offset(centroX, centroTexto.toPx() + bajada)
                     val ry = zona.toPx() * 0.62f * (1f - 0.45f * c)
-                    scale(scaleX = radioX.toPx() / ry, scaleY = 1f, pivot = centro) {
+                    scale(scaleX = radioX / ry, scaleY = 1f, pivot = centro) {
                         drawCircle(
                             brush = Brush.radialGradient(
                                 0f to fondo.copy(alpha = 0.62f),
@@ -1589,6 +1662,7 @@ private fun PortadaLibro(
                         topLeft = Offset(0f, size.height - 1.dp.toPx()),
                         size = Size(size.width, 1.dp.toPx()),
                     )
+                }
                 }
             }
         )
@@ -2224,12 +2298,17 @@ private fun SeccionPegada(texto: String) {
     )
 }
 
+private val HUECO_ANTE_ERA = Regex("""(?<=\d) (?=[ae]\. )""")
+private val SIGLA_DE_ERA = Regex("""\b([acde])\. (?=\d|[aec]\.)""")
+
 /** Evita que «a. e. c.» o «c. 41» se partan entre dos líneas. */
 private fun sinCortes(texto: String): String =
     texto
-        .replace(Regex("""(?<=\d) (?=[ae]\. )"""), "\u00A0")
-        .replace(Regex("""\b([acde])\. (?=\d|[aec]\.)"""), "$1.\u00A0")
+        .replace(HUECO_ANTE_ERA, "\u00A0")
+        .replace(SIGLA_DE_ERA, "$1.\u00A0")
 
+private val VARIOS_ESPACIOS = Regex("\\s+")
+private val NUMERO_INICIAL = Regex("^(\\d) ")
 private val PARENTESIS = Regex("""\(([^()]*)\)""")
 private val CITA_DEL_LIBRO = Regex("""^\s*(\d{1,3}):(\d{1,3})""")
 
@@ -2347,7 +2426,7 @@ private fun LibrosDeUnVistazo(
                         fila.forEach { b ->
                             CeldaLibro(
                                 // El espacio duro evita que «1 Samuel» se parta tras el número.
-                                nombre = b.book.standardName.replaceFirst(Regex("^(\\d) "), "$1\u00A0")
+                                nombre = b.book.standardName.replaceFirst(NUMERO_INICIAL, "$1\u00A0")
                                     .ifBlank { b.number.toString() },
                                 tinte = tinteDeLibro(b.number),
                                 onClick = {
@@ -2418,7 +2497,7 @@ private val TITULO_Y_RANGO = Regex("^(.*?)\\s*\\(([^()]+)\\)$")
 private fun parseEsquema(html: String): List<EntradaEsquema> =
     ITEM_ESQUEMA.findAll(html).map { m ->
         val cuerpo = m.groupValues[2]
-        val plano = ETIQUETA_HTML.replace(cuerpo, " ").replace(Regex("\\s+"), " ").trim()
+        val plano = ETIQUETA_HTML.replace(cuerpo, " ").replace(VARIOS_ESPACIOS, " ").trim()
         val partes = TITULO_Y_RANGO.find(plano)
         EntradaEsquema(
             nivel = if ("se" in m.groupValues[1].split(' ')) 1 else 2,
@@ -2737,6 +2816,16 @@ private fun GrupoDeAnotaciones(
 
 /** Las secciones de notas de UN versículo: estudio, pies, referencias, multimedia, esquema. */
 @OptIn(ExperimentalLayoutApi::class)
+/** Las anotaciones de un versículo, ya filtradas del capítulo. */
+private data class NotasDelVersiculo(
+    val notes: List<Commentary>,
+    val footnotes: List<Footnote>,
+    val targets: List<CrossTarget>,
+    val media: List<Media>,
+    val pubs: List<PubReference>,
+    val outlines: List<Outline>,
+)
+
 @Composable
 private fun SeccionesDeNotas(
     chapter: Chapter,
@@ -2745,14 +2834,21 @@ private fun SeccionesDeNotas(
     onOpenVerse: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val n = vs.toLongOrNull() ?: 0L
-    val isIntro = vs.endsWith("000")
-    val notes = chapter.commentaries.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
-    val footnotes = chapter.footnotes.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
-    val targets = chapter.crossReferences.filter { sourceMatches(it.source, n) }.flatMap { it.targets }
-    val media = chapter.multimedia.filter { sourceMatches(it.source, n) }
-    val pubs = chapter.pubReferences.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
-    val outlines = if (isIntro) chapter.chapterOutlines.filter { !it.content.isNullOrBlank() } else emptyList()
+    // Recordado por (capítulo, versículo): estos seis filtros recorren todas las anotaciones
+    // del capítulo y se ejecutaban en cada recomposición de cada grupo del panel.
+    val anotaciones = remember(chapter, vs) {
+        val n = vs.toLongOrNull() ?: 0L
+        val isIntro = vs.endsWith("000")
+        NotasDelVersiculo(
+            notes = chapter.commentaries.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) },
+            footnotes = chapter.footnotes.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) },
+            targets = chapter.crossReferences.filter { sourceMatches(it.source, n) }.flatMap { it.targets },
+            media = chapter.multimedia.filter { sourceMatches(it.source, n) },
+            pubs = chapter.pubReferences.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) },
+            outlines = if (isIntro) chapter.chapterOutlines.filter { !it.content.isNullOrBlank() } else emptyList(),
+        )
+    }
+    val (notes, footnotes, targets, media, pubs, outlines) = anotaciones
 
     val empty = notes.isEmpty() && footnotes.isEmpty() && targets.isEmpty() &&
         media.isEmpty() && pubs.isEmpty() && outlines.isEmpty()

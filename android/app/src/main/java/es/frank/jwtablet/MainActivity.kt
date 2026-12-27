@@ -85,11 +85,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Imágenes: guardadas en disco aunque el servidor diga que caducan (las portadas no
-        // cambian), sin fundidos y con un límite de memoria moderado.
+        // cambian), con un fundido corto al llegar (de la memoria salen sin fundido, al
+        // instante) y un límite de memoria moderado.
         Coil.setImageLoader(
             ImageLoader.Builder(applicationContext)
                 .respectCacheHeaders(false)
-                .crossfade(false)
+                .crossfade(240)
                 .memoryCache { MemoryCache.Builder(applicationContext).maxSizePercent(0.15).build() }
                 .diskCache {
                     DiskCache.Builder()
