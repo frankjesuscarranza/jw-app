@@ -1,4 +1,4 @@
-package es.frank.jwtablet.desktop.ui
+package es.frank.jwtablet.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.sp
 
-/** Literata cargada desde recursos del classpath JVM para escritorio Linux. */
+/** Literata: serif hecha para leer libros en pantalla, cargada desde recursos JVM. */
 val Literata = FontFamily(
     Font(resource = "font/literata_regular.ttf", weight = FontWeight.Normal, style = FontStyle.Normal),
     Font(resource = "font/literata_italic.ttf", weight = FontWeight.Normal, style = FontStyle.Italic),
@@ -38,7 +38,6 @@ val TipografiaJw = Typography(
     bodySmall = Base.bodySmall.copy(fontFamily = Literata, lineHeight = 18.sp, letterSpacing = 0.1.sp),
 )
 
-// Paleta «Alba»: lino, tinta y lapislázuli con dorado (idéntica a Android).
 private val Alba = lightColorScheme(
     primary = Color(0xFF3F5E8E),
     onPrimary = Color(0xFFFFFFFF),
@@ -95,7 +94,7 @@ private val Oscuro = darkColorScheme(
 )
 
 @Composable
-fun JwDesktopTheme(content: @Composable () -> Unit) {
+fun JwTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = Alba,
         typography = TipografiaJw,
