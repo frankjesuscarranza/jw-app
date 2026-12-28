@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.EnBiblia
+import es.frank.jwtablet.navegacion.EnReuniones
 import es.frank.jwtablet.navegacion.EnTextoDiario
 import es.frank.jwtablet.navegacion.Historial
 import android.content.Intent
@@ -136,6 +137,7 @@ private fun App() {
                 biblia.volverA(lugar)
                 seccion = BIBLIA
             }
+            is EnReuniones -> seccion = REUNIONES
             null -> Unit
         }
     }
@@ -175,7 +177,14 @@ private fun App() {
                         BIBLIOTECA -> BibliotecaScreen()
                         // Secciones libres: cada fork desarrolla aquí su versión.
                         ESTUDIO -> PorDesarrollar(T.estudio, R.drawable.ic_estudio)
-                        REUNIONES -> ReunionesScreen(viewModel())
+                        REUNIONES -> ReunionesScreen(
+                            vm = viewModel(),
+                            onAbrirVersiculo = { libro, capitulo, versiculo ->
+                                Historial.apilar(EnReuniones(T.volverA(T.reuniones)))
+                                biblia.open(libro, capitulo, versiculo)
+                                seccion = BIBLIA
+                            },
+                        )
                         else -> PruebasScreen()
                     }
                 }

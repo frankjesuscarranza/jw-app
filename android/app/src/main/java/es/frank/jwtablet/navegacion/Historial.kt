@@ -14,6 +14,9 @@ sealed interface Lugar {
 /** El texto diario de un día, con lo que se había bajado en la página. */
 data class EnTextoDiario(val fecha: LocalDate, val scroll: Int, override val aviso: String) : Lugar
 
+/** La pestaña Reuniones tal como quedó (el propio ViewModel conserva semana y pantalla). */
+data class EnReuniones(override val aviso: String) : Lugar
+
 /** Un capítulo de la Biblia, con el versículo marcado y la posición exacta de la lectura. */
 data class EnBiblia(
     val libro: Int,

@@ -1,9 +1,11 @@
 package es.frank.jwtablet.reuniones
 
 import android.app.Application
+import androidx.compose.foundation.ScrollState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import es.frank.jwtablet.data.Api
+import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.Envelope
 import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.MeetingsWeek
@@ -30,6 +32,8 @@ data class ReunionesUi(
     val pantalla: String? = null,
     /** Cita de publicación abierta en el diálogo, o null. */
     val cita: CitaAbierta? = null,
+    /** Índice de libros de la Biblia, para detectar citas escritas en los textos. */
+    val indiceCitas: Map<String, Pair<Int, Int>> = emptyMap(),
 ) {
     val esEstaSemana: Boolean get() = lunes == lunesDeHoy
 }
@@ -66,8 +70,17 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
     }
     private var job: Job? = null
 
+    /** El scroll de la pestaña, aquí para que sobreviva a los saltos a la Biblia. */
+    val scroll = ScrollState(0)
+
     init {
         mostrar(_ui.value.lunes)
+        // El índice de libros de la Biblia, para detectar las citas escritas
+        // («Eze 9:4») en los textos del programa y hacerlas tocables.
+        viewModelScope.launch {
+            val indice = runCatching { CitasEnTexto.indice(api) }.getOrDefault(emptyMap())
+            if (indice.isNotEmpty()) _ui.update { it.copy(indiceCitas = indice) }
+        }
     }
 
     fun abrir(pantalla: String) = _ui.update { it.copy(pantalla = pantalla) }

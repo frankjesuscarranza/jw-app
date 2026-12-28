@@ -160,7 +160,19 @@ y cada una abre su propia pantalla:
   color junto al título, el nombre del cancionero en mayúsculas pequeñas,
   un filete y la letra centrada verso a verso, con el estribillo marcado: Si
   el extracto no llega, el diálogo enseña un mensaje claro y traducido con un
-  botón «Reintentar» (nada de errores técnicos en pantalla). su enlace /wol/pc/ viene
+  botón «Reintentar» (nada de errores técnicos en pantalla).
+- **Citas bíblicas tocables en cualquier texto**: `data/CitasEnTexto.kt` detecta
+  las citas escritas («Eze 9:4», «HECH. 17:11») en texto plano con un patrón
+  construido a partir de los nombres y abreviaturas reales de los libros
+  (`/bible/{símbolo}/books`, cacheado 30 días) y las interpreta con el
+  `parseCita` del texto diario: vale para cualquier idioma y publicación sin
+  mapas a mano. En Reuniones (`TextoConCitas`, repartido por un
+  `CompositionLocal`) salen en el color primario y al tocarlas abren el
+  pasaje en la pestaña Biblia apilando «Volver a Reuniones» en el
+  `Historial` (`EnReuniones`); el scroll de la pestaña vive en el ViewModel
+  para sobrevivir al salto. Se aplica a los párrafos del programa, la
+  lectura semanal, el artículo de La Atalaya y los extractos de los
+  diálogos. La detección es local: el servidor no interviene. su enlace /wol/pc/ viene
   en el propio título, y en la Atalaya en la cabecera (campo `songRef`).
 - **Estudio de La Atalaya**: título, tema y canción centrados; los
   subtítulos son secciones plegables (granate, con contador) y dentro van

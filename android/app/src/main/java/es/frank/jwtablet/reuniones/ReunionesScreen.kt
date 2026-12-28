@@ -33,7 +33,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +47,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextIndent
@@ -56,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import es.frank.jwtablet.R
+import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.MeetingPart
 import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.MeetingsWeek
@@ -78,15 +85,21 @@ private val GRANATE = Color(0xFF7D5A28)
  * en secciones plegables y con las citas de publicación abribles al toque.
  */
 @Composable
-fun ReunionesScreen(vm: ReunionesViewModel) {
+fun ReunionesScreen(
+    vm: ReunionesViewModel,
+    onAbrirVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit = { _, _, _ -> },
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     BackHandler(enabled = ui.pantalla != null) { vm.volver() }
 
+    CompositionLocalProvider(
+        LocalContextoDeCitas provides ContextoDeCitas(ui.indiceCitas, onAbrirVersiculo),
+    ) {
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(vm.scroll)
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -147,6 +160,7 @@ fun ReunionesScreen(vm: ReunionesViewModel) {
 
     ui.cita?.let { cita ->
         DialogoCita(cita, onCerrar = vm::cerrarCita, onReintentar = { vm.abrirCita(cita.ref) })
+    }
     }
 }
 
@@ -360,7 +374,7 @@ private fun PantallaVidaYMinisterio(
                 modifier = Modifier.size(17.dp),
             )
             Spacer(Modifier.width(10.dp))
-            Text(
+            TextoConCitas(
                 semana.reading,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -431,7 +445,7 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
     )
     parte.body.forEach { parrafo ->
         // Sangría francesa, como el impreso: la primera línea sale al margen.
-        Text(
+        TextoConCitas(
             parrafo,
             style = MaterialTheme.typography.bodyLarge.copy(
                 textIndent = TextIndent(firstLine = 0.sp, restLine = 16.sp),
@@ -518,6 +532,53 @@ private fun ChipDeCita(ref: MeetingRef, color: Color, onCita: (MeetingRef) -> Un
             }
         }
     }
+}
+
+/** Lo que necesitan los textos para enlazar sus citas bíblicas con la Biblia. */
+private data class ContextoDeCitas(
+    val indice: Map<String, Pair<Int, Int>>,
+    val onVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
+)
+
+private val LocalContextoDeCitas = compositionLocalOf { ContextoDeCitas(emptyMap()) { _, _, _ -> } }
+
+/**
+ * Un texto cuyas citas bíblicas escritas («Eze 9:4») salen en el color primario
+ * y al tocarlas abren el pasaje en la pestaña Biblia, como en el texto diario.
+ */
+@Composable
+private fun TextoConCitas(
+    texto: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+) {
+    val contexto = LocalContextoDeCitas.current
+    val tramos = remember(texto, contexto.indice) { CitasEnTexto.detectar(texto, contexto.indice) }
+    if (tramos.isEmpty()) {
+        Text(texto, style = style, color = color, fontWeight = fontWeight, modifier = modifier)
+        return
+    }
+    val alTocar = rememberUpdatedState(contexto.onVersiculo)
+    val enlace = MaterialTheme.colorScheme.primary
+    val anotado = remember(texto, tramos, enlace) {
+        buildAnnotatedString {
+            append(texto)
+            for (t in tramos) {
+                addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "cita",
+                        styles = TextLinkStyles(style = SpanStyle(color = enlace)),
+                        linkInteractionListener = { alTocar.value(t.libro, t.capitulo, t.versiculo) },
+                    ),
+                    t.inicio,
+                    t.fin,
+                )
+            }
+        }
+    }
+    Text(anotado, style = style, color = color, fontWeight = fontWeight, modifier = modifier)
 }
 
 /** El número del cántico si la cita es una canción («Canción 119» → 119). */
@@ -629,7 +690,7 @@ private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: (
                     )
 
                     numero == null -> cita.extracto?.paragraphs?.forEach { parrafo ->
-                        Text(
+                        TextoConCitas(
                             parrafo,
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(bottom = 10.dp),
@@ -686,12 +747,13 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: 
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
     )
     if (estudio.theme.isNotEmpty()) {
-        Text(
+        TextoConCitas(
             estudio.theme,
-            style = MaterialTheme.typography.bodyLarge,
-            fontStyle = FontStyle.Italic,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontStyle = FontStyle.Italic,
+                textAlign = TextAlign.Center,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
         )
     }
@@ -721,7 +783,7 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: 
 @Composable
 private fun ParteDeArticulo(parte: MeetingPart) {
     when (parte.type) {
-        "pregunta" -> Text(
+        "pregunta" -> TextoConCitas(
             parte.text,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
@@ -731,7 +793,7 @@ private fun ParteDeArticulo(parte: MeetingPart) {
 
         "imagen" -> Ilustracion(parte.image, parte.imageCaption)
 
-        else -> Text(
+        else -> TextoConCitas(
             parte.text,
             style = MaterialTheme.typography.bodyLarge.copy(
                 textIndent = TextIndent(firstLine = 0.sp, restLine = 16.sp),
