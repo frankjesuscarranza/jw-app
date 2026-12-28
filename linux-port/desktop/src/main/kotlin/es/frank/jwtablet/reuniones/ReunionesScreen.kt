@@ -4,6 +4,10 @@ import es.frank.jwtablet.ui.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import jw_app_linux.desktop.generated.resources.ic_estudio
@@ -316,58 +320,67 @@ private fun SeccionPlegable(
 ) {
     var abierta by remember(titulo) { mutableStateOf(true) }
     val giro by animateFloatAsState(if (abierta) 90f else 0f, label = "chevron")
-    // Como en la Guía de actividades impresa: icono cuadrado, título en
-    // mayúsculas a la izquierda y una regla del color del bloque debajo.
+    // La sección entera va encapsulada en una tarjeta con un velo de su color;
+    // dentro, la cabecera como en la Guía de actividades impresa: icono
+    // cuadrado, título en mayúsculas a la izquierda y una regla del color.
     Surface(
-        onClick = { abierta = !abierta },
-        color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth().padding(top = 26.dp),
+        color = color.copy(alpha = 0.05f),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icono != null) {
-                    Box(
-                        Modifier.size(34.dp).background(color, RoundedCornerShape(6.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Surface(
+                onClick = { abierta = !abierta },
+                color = Color.Transparent,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (icono != null) {
+                            Box(
+                                Modifier.size(34.dp).background(color, RoundedCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(icono),
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                titulo.uppercase(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = color,
+                            )
+                            Text(
+                                contador,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Icon(
-                            painterResource(icono),
+                            painterResource(Res.drawable.ic_siguiente),
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
+                            tint = color,
+                            modifier = Modifier.size(18.dp).rotate(giro),
                         )
                     }
-                    Spacer(Modifier.width(14.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        titulo.uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                    HorizontalDivider(
                         color = color,
-                    )
-                    Text(
-                        contador,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        thickness = 2.dp,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                Icon(
-                    painterResource(Res.drawable.ic_siguiente),
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(18.dp).rotate(giro),
-                )
             }
-            HorizontalDivider(
-                color = color,
-                thickness = 2.dp,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            AnimatedVisibility(visible = abierta) {
+                Column(Modifier.fillMaxWidth(), content = contenido)
+            }
         }
-    }
-    AnimatedVisibility(visible = abierta) {
-        Column(Modifier.fillMaxWidth(), content = contenido)
     }
 }
 
@@ -460,7 +473,7 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
                 Column {
                     TituloDeParte(parte, color)
                     Row {
-                        Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte) }
+                        Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte, color) }
                         Spacer(Modifier.width(24.dp))
                         Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
                     }
@@ -482,7 +495,7 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
 @Composable
 private fun TituloYCuerpo(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
     TituloDeParte(parte, color)
-    CuerpoDeParte(parte)
+    CuerpoDeParte(parte, color)
     ChipsDeParte(parte, color, onCita)
 }
 
@@ -518,16 +531,33 @@ private fun TituloDeParte(parte: MeetingPart, color: Color) {
  * pregunta: va más separada y lleva debajo su comentario de preparación.
  */
 @Composable
-private fun CuerpoDeParte(parte: MeetingPart) {
+private fun CuerpoDeParte(parte: MeetingPart, color: Color) {
+    if (parte.body.isEmpty()) return
     val preguntas = esPuntoDePerlas(parte.text)
-    parte.body.forEach { parrafo ->
-        TextoConCitas(
-            parrafo,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 14.dp, top = if (preguntas) 16.dp else 8.dp),
-        )
-        if (preguntas) {
-            NotaDePreparacion(parrafo)
+    val acento = color.copy(alpha = 0.22f)
+    // Una barrita del color del bloque recorre el cuerpo por la izquierda, para
+    // que los párrafos queden recogidos bajo su título (se pinta en fase de
+    // dibujo, sin recomponer).
+    Column(
+        Modifier
+            .padding(top = 2.dp)
+            .drawBehind {
+                drawRoundRect(
+                    color = acento,
+                    size = Size(3.dp.toPx(), size.height),
+                    cornerRadius = CornerRadius(1.5.dp.toPx()),
+                )
+            },
+    ) {
+        parte.body.forEach { parrafo ->
+            TextoConCitas(
+                parrafo,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 14.dp, top = if (preguntas) 16.dp else 8.dp),
+            )
+            if (preguntas) {
+                NotaDePreparacion(parrafo)
+            }
         }
     }
 }
@@ -667,24 +697,27 @@ private fun FilaDeCancion(texto: String, ref: MeetingRef?, onCita: (MeetingRef) 
 /** Una cita de publicación (lmd, th, rr…) que se abre en un diálogo al tocarla. */
 @Composable
 private fun ChipDeCita(ref: MeetingRef, color: Color, onCita: (MeetingRef) -> Unit) {
+    // Discreto: papel sobre papel, con un borde finísimo del color del bloque,
+    // para que no pese más que el propio texto del punto.
     Surface(
         onClick = { onCita(ref) },
-        color = color.copy(alpha = 0.10f),
+        color = MaterialTheme.colorScheme.surface,
         contentColor = color,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.22f)),
         modifier = Modifier.padding(end = 8.dp, top = 3.dp, bottom = 3.dp),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 7.dp)) {
+        Column(Modifier.padding(horizontal = 11.dp, vertical = 5.dp)) {
             // El nombre de la publicación delante; la referencia abreviada, debajo.
             Text(
                 ref.pub.ifEmpty { ref.label },
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             if (ref.pub.isNotEmpty()) {
                 Text(
                     ref.label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

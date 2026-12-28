@@ -150,7 +150,12 @@ y cada una abre su propia pantalla:
   la derecha del texto, como en una revista, para no comerse media pantalla
   de alto; y al tocar cualquier ilustración se abre ampliada en un visor a
   pantalla completa con fondo oscuro, que se cierra tocando en cualquier
-  parte o con su cruz). En «Busquemos perlas escondidas» cada pregunta va
+  parte o con su cruz). Cada sección (Tesoros, Maestros, Vida Cristiana,
+  y las de la Atalaya) va **encapsulada en una tarjeta** con un velo de su
+  color y esquinas redondeadas; dentro, el cuerpo de cada punto queda
+  recogido con una barrita lateral del color del bloque (pintada en fase de
+  dibujo), y las citas son chips discretos: papel sobre papel con un borde
+  finísimo del color. En «Busquemos perlas escondidas» cada pregunta va
   separada y lleva debajo un **comentario de preparación** propio: un
   «Añadir comentario» discreto abre el campo de texto y lo guardado queda
   como un apunte en su tarjetita (editable al tocarlo), guardado en

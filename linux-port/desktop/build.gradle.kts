@@ -24,7 +24,7 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-val versionApp = "0.6.24"
+val versionApp = "0.6.25"
 
 compose.desktop {
     application {
