@@ -210,7 +210,7 @@ fun PerfilScreen(
                 when {
                     enMarcha == null -> {}
                     enMarcha.error != null -> Text(
-                        text = enMarcha.error,
+                        text = enMarcha.error.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 2.dp),

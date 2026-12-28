@@ -99,7 +99,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.fromHtml
+import es.frank.jwtablet.ui.htmlAAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -768,8 +768,8 @@ private fun TextoHtml(
         // El parseo (lo caro) se guarda y comparte; cada pantalla solo engancha su oyente.
         val clave = "${colorEnlace.value}|$html"
         val crudo = synchronized(HTML_GUARDADO) { HTML_GUARDADO[clave] } ?: run {
-            val parsed = AnnotatedString.fromHtml(
-                htmlString = html,
+            val parsed = htmlAAnnotatedString(
+                html = html,
                 linkStyles = TextLinkStyles(style = SpanStyle(color = colorEnlace)),
             )
             val recortado = parsed.subSequence(0, parsed.text.trimEnd().length)

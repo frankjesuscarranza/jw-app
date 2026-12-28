@@ -99,7 +99,7 @@ class PreferenciasArchivoLinux(private val archivo: File) : Preferencias {
     companion object {
         private const val SEPARADOR_CONJUNTO = '\u001F'
 
-        internal fun moverAtomico(origen: File, destino: File) {
+        fun moverAtomico(origen: File, destino: File) {
             destino.parentFile?.mkdirs()
             runCatching {
                 Files.move(

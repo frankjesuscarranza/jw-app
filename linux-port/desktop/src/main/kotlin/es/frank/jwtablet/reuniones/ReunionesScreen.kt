@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -251,7 +252,7 @@ private fun TituloApartado(texto: String, color: Color) {
 }
 
 @Composable
-private fun FilaConIcono(icono: Int, texto: String, negrita: Boolean = false) {
+private fun FilaConIcono(icono: DrawableResource, texto: String, negrita: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
         Icon(
             painterResource(icono),
@@ -289,7 +290,7 @@ private fun SeccionPlegable(
     titulo: String,
     color: Color,
     contador: String,
-    icono: Int? = null,
+    icono: DrawableResource? = null,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     var abierta by remember(titulo) { mutableStateOf(true) }

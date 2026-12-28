@@ -170,7 +170,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.fromHtml
+import es.frank.jwtablet.ui.htmlAAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -3064,9 +3064,9 @@ private fun HtmlText(
     val linkColor = MaterialTheme.colorScheme.primary
     val open = rememberUpdatedState(onOpenVerse)
     val text = remember(html, linkColor) {
-        val parsed = AnnotatedString.fromHtml(
+        val parsed = htmlAAnnotatedString(
             // Un respiro entre párrafos: el HTML llega con los <p> pegados.
-            htmlString = PARRAFO_PEGADO.replace(html.replace("\r\n", "\n").trim(), "</p><br><p"),
+            html = PARRAFO_PEGADO.replace(html.replace("\r\n", "\n").trim(), "</p><br><p"),
             linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor)),
             linkInteractionListener = LinkInteractionListener { link ->
                 val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener

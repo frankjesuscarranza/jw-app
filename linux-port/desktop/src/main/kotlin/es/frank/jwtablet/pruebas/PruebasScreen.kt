@@ -149,7 +149,8 @@ class PruebasViewModel(entorno: EntornoPlataforma) : ViewModel() {
     }
 
     private fun formatear(r: HttpResult): Pair<List<String>, Boolean> {
-        if (r.error != null) return listOf(r.error) to false
+        val err = r.error
+        if (err != null) return listOf(err) to false
         val texto = runCatching {
             bonito.encodeToString(JsonElement.serializer(), bonito.parseToJsonElement(r.body))
         }.getOrDefault(r.body)
