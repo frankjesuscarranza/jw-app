@@ -52,7 +52,20 @@ object Actualizador {
         val api = Api.get(app)
         if (!aMano) {
             val hace = System.currentTimeMillis() - api.prefs.getLong("actualizador_visto", 0)
-            if (hace < CADA_CUANTO || _estado.value.comprobando || _estado.value.nueva.isNotEmpty()) return
+            if (hace < CADA_CUANTO || _estado.value.comprobando || _estado.value.nueva.isNotEmpty()) {
+                // Dentro de la tregua no se vuelve a preguntar a GitHub, pero la última
+                // respuesta guardada sirve para que el aviso de arranque salga igual.
+                if (_estado.value.nueva.isEmpty() && !_estado.value.comprobando) {
+                    val nueva = api.prefs.getString("actualizador_nueva", "").orEmpty()
+                    val url = api.prefs.getString("actualizador_url", "").orEmpty()
+                    val instalada = app.packageManager
+                        .getPackageInfo(app.packageName, 0).versionName.orEmpty()
+                    if (nueva.isNotEmpty() && url.isNotEmpty() && esMasNueva(nueva, instalada)) {
+                        _estado.update { it.copy(nueva = nueva, url = url) }
+                    }
+                }
+                return
+            }
         }
         _estado.update { it.copy(comprobando = true, alDia = false, error = null) }
         alcance.launch {
@@ -71,8 +84,16 @@ object Actualizador {
                 val instalada = app.packageManager
                     .getPackageInfo(app.packageName, 0).versionName.orEmpty()
                 if (esMasNueva(version, instalada) && url.isNotEmpty()) {
+                    api.prefs.edit()
+                        .putString("actualizador_nueva", version)
+                        .putString("actualizador_url", url)
+                        .apply()
                     _estado.update { it.copy(comprobando = false, nueva = version, url = url) }
                 } else {
+                    api.prefs.edit()
+                        .remove("actualizador_nueva")
+                        .remove("actualizador_url")
+                        .apply()
                     _estado.update { it.copy(comprobando = false, alDia = true) }
                 }
             }.getOrElse { e ->

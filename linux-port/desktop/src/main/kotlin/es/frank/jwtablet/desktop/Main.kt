@@ -57,7 +57,6 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
 import es.frank.jwtablet.data.Actualizador
 import java.awt.Dimension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -251,8 +250,8 @@ private fun App(
 
 /**
  * Avisito de «Actualización disponible»: aparece arriba a la derecha al arrancar si
- * hay versión nueva en GitHub, se esconde solo a los pocos segundos y, al pulsarlo,
- * abre la descarga de la versión nueva en el navegador.
+ * hay versión nueva en GitHub y se queda hasta que se cierre con su cruz; al
+ * pulsarlo, abre la descarga de la versión nueva en el navegador.
  */
 @Composable
 private fun AvisoActualizacion(entorno: EntornoPlataforma, modifier: Modifier = Modifier) {
@@ -260,12 +259,6 @@ private fun AvisoActualizacion(entorno: EntornoPlataforma, modifier: Modifier = 
     LaunchedEffect(Unit) { Actualizador.comprobar(entorno) }
 
     var oculto by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(estado.nueva) {
-        if (estado.nueva.isNotEmpty()) {
-            delay(10_000)
-            oculto = true
-        }
-    }
 
     AnimatedVisibility(
         visible = estado.nueva.isNotEmpty() && !oculto,
@@ -281,28 +274,39 @@ private fun AvisoActualizacion(entorno: EntornoPlataforma, modifier: Modifier = 
             border = BorderStroke(1.dp, scheme.outlineVariant),
             shadowElevation = 4.dp,
         ) {
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable {
-                        Actualizador.abrirDescarga(entorno)
-                        oculto = true
-                    }
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painterResource(Res.drawable.ic_descargar),
-                    contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    T.actualizacionDisponible(estado.nueva),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable {
+                            Actualizador.abrirDescarga(entorno)
+                            oculto = true
+                        }
+                        .padding(start = 16.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painterResource(Res.drawable.ic_descargar),
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        T.actualizacionDisponible(estado.nueva),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+                Box(Modifier.width(1.dp).height(20.dp).background(scheme.outlineVariant))
+                IconButton(onClick = { oculto = true }, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        painterResource(Res.drawable.ic_cerrar),
+                        contentDescription = T.cerrar,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

@@ -218,11 +218,14 @@ instalador del sistema (FileProvider + `REQUEST_INSTALL_PACKAGES`; Android
 pide una vez el permiso de instalar desde esta app).
 
 Además, al arrancar la app se hace la misma comprobación y, si hay versión
-nueva, aparece unos diez segundos un avisito en forma de píldora arriba a la
-derecha («Actualización disponible · 0.6.x», `AvisoActualizacion` en
-`MainActivity.kt`); tocarlo descarga e instala directamente. Los ports de
-escritorio llevan el mismo aviso en su `Main.kt`, que al pulsarlo abre la
-descarga de la versión nueva en el navegador.
+nueva, aparece un avisito en forma de píldora arriba a la derecha
+(«Actualización disponible · 0.6.x», `AvisoActualizacion` en
+`MainActivity.kt`), que se queda hasta cerrarlo con su cruz; tocarlo descarga
+e instala directamente. La última respuesta de GitHub se guarda en
+preferencias para que el aviso salga en cada arranque sin esperar a que pase
+la tregua de seis horas entre comprobaciones. Los ports de escritorio llevan
+el mismo aviso en su `Main.kt`, que al pulsarlo abre la descarga de la
+versión nueva en el navegador.
 
 - **Idioma de la aplicación** (es/en/cat): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`. Los textos viven en `ui/Idioma.kt`

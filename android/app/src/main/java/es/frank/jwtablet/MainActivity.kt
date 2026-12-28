@@ -64,7 +64,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import kotlinx.coroutines.delay
 import es.frank.jwtablet.data.Actualizador
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
@@ -223,7 +222,7 @@ private fun App() {
 
 /**
  * Avisito de «Actualización disponible»: aparece arriba a la derecha al arrancar
- * si hay versión nueva en GitHub, se esconde solo a los pocos segundos y, al
+ * si hay versión nueva en GitHub y se queda hasta que se cierre con su cruz; al
  * tocarlo, descarga el APK y abre el instalador del sistema.
  */
 @Composable
@@ -234,15 +233,11 @@ private fun AvisoActualizacion(modifier: Modifier = Modifier) {
 
     var oculto by rememberSaveable { mutableStateOf(false) }
     var descargo by remember { mutableStateOf(false) }
-    LaunchedEffect(estado.nueva, estado.descargando) {
+    LaunchedEffect(estado.descargando) {
         when {
             estado.descargando -> descargo = true
             // Tras la descarga se abre el instalador: el aviso ya hizo su trabajo.
             descargo -> oculto = true
-            estado.nueva.isNotEmpty() -> {
-                delay(10_000)
-                oculto = true
-            }
         }
     }
 
@@ -260,25 +255,36 @@ private fun AvisoActualizacion(modifier: Modifier = Modifier) {
             border = BorderStroke(1.dp, scheme.outlineVariant),
             shadowElevation = 4.dp,
         ) {
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable(enabled = !estado.descargando) { Actualizador.descargarEInstalar(contexto) }
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_descargar),
-                    contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    if (estado.descargando) T.descargandoApk else T.actualizacionDisponible(estado.nueva),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(enabled = !estado.descargando) { Actualizador.descargarEInstalar(contexto) }
+                        .padding(start = 16.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_descargar),
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (estado.descargando) T.descargandoApk else T.actualizacionDisponible(estado.nueva),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+                Box(Modifier.width(1.dp).height(20.dp).background(scheme.outlineVariant))
+                IconButton(onClick = { oculto = true }, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_cerrar),
+                        contentDescription = T.cerrar,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
