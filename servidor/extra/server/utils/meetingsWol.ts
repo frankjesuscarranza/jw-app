@@ -127,12 +127,18 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
   const cuerpo = contenidoMwb.replace(CABECERA, '')
   const partes: MeetingPart[] = []
   const elementos = [...cuerpo.matchAll(ELEMENTO)]
+  // Algunas semanas la ilustración viene entre la cabecera del bloque y su
+  // primer punto: se guarda aquí y la hereda el punto siguiente.
+  let figuraPendiente: [string, string] = ['', '']
   elementos.forEach((m, i) => {
     const [, nivel, atributos, interior] = m
     const texto = limpiar(interior)
     if (!texto) return
     const tipo = nivel === '2' ? 'seccion' : atributos.includes('dc-icon--music') ? 'cancion' : 'punto'
     if (tipo === 'seccion') {
+      const hastaSeccion = i + 1 < elementos.length ? elementos[i + 1].index : cuerpo.length
+      const trozoSeccion = cuerpo.substring((m.index ?? 0) + m[0].length, hastaSeccion)
+      figuraPendiente = imagenDe(trozoSeccion.match(FIGURA)?.[0], host)
       partes.push({ type: tipo, text: texto, detail: '', body: [], image: '', imageCaption: '', refs: [] })
       return
     }
@@ -145,8 +151,16 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
       const d = DURACION_SUELTA.exec(limpiar(trozo))
       if (d && d.index < 20) duracion = d[1].trim()
     }
-    // La ilustración del punto, si la hay; su pie deja de contar como párrafo.
-    const [imagen, pie] = imagenDe(trozo.match(FIGURA)?.[0], host)
+    // La ilustración del punto, si la hay (o la heredada de la cabecera de su
+    // bloque); su pie deja de contar como párrafo.
+    let [imagen, pie] = imagenDe(trozo.match(FIGURA)?.[0], host)
+    // Solo los puntos la heredan: una canción intermedia no la gasta.
+    if (tipo === 'punto') {
+      if (!imagen && figuraPendiente[0]) {
+        ;[imagen, pie] = figuraPendiente
+      }
+      figuraPendiente = ['', '']
+    }
     // Las citas de publicación del punto (lmd, th, rr…), para abrirlas al toque.
     // Una cita partida en varios enlaces seguidos del mismo pasaje («w25.08 31
     // párrs. 1, 2,» + «6») vuelve a ser una sola: etiquetas juntas y las rutas
@@ -222,7 +236,7 @@ const wolOptions = {
 }
 
 /**
- * Baja y parsea la semana entera; cacheada un día. La «v8» de la clave debe ir
+ * Baja y parsea la semana entera; cacheada un día. La «v9» de la clave debe ir
  * a la par con la `v` que manda la app en la ruta /meetings.
  */
 const fetchWeek = defineCachedFunction(
@@ -290,7 +304,7 @@ const fetchWeek = defineCachedFunction(
   },
   {
     getKey: (langwritten: JwLangCode, year: number, week: number) =>
-      `v8-${langwritten}-${year}-${week}`,
+      `v9-${langwritten}-${year}-${week}`,
     maxAge: 60 * 60 * 24,
     name: 'meetingsWolService.fetchWeek'
   }

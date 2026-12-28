@@ -414,6 +414,10 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
         }
         return
     }
+    // La ilustración del punto va encima del título, como en el cuaderno.
+    if (parte.image.isNotEmpty()) {
+        Ilustracion(parte.image, parte.imageCaption)
+    }
     // «1. Título en su color (10 mins.)», como en la Guía impresa: la duración
     // va al final de la misma línea, más pequeña y tenue.
     val tenue = MaterialTheme.colorScheme.onSurfaceVariant
@@ -449,9 +453,6 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
         FlowRow(modifier = Modifier.padding(start = 14.dp, top = 8.dp)) {
             parte.refs.forEach { ref -> ChipDeCita(ref, color, onCita) }
         }
-    }
-    if (parte.image.isNotEmpty()) {
-        Ilustracion(parte.image, parte.imageCaption)
     }
 }
 

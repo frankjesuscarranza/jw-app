@@ -143,7 +143,9 @@ y cada una abre su propia pantalla:
   entradas, el chevron y una regla del color debajo. Cada punto va a la
   izquierda como el impreso —«1. Título (10 mins.)», con la duración al
   final de la línea en tenue—, sus párrafos con sangría francesa, su
-  ilustración con pie (`AsyncImage` de Coil, ancho contenido y centrada) y
+  ilustración con pie encima del título, como el impreso (`AsyncImage` de
+  Coil, ancho contenido y centrada; si la figura viene pegada a la cabecera
+  del bloque, la hereda su primer punto) y
   sus **citas
   de publicación tocables** (lmd, th, rr, w, it…): chips con el nombre real
   de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y

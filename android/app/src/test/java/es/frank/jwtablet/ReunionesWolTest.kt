@@ -144,4 +144,17 @@ class ReunionesWolTest {
         val etiquetas = conLmd.flatMap { it.refs }.map { it.label }
         assertTrue(etiquetas.any { it.contains("lección") })
     }
+
+    @Test
+    fun `la figura pegada a la cabecera del bloque la hereda su primer punto`() {
+        val programa = ReunionesWol.programa(fixture("wol-mwb.html"), "https://wol.jw.org")
+        // En el fixture hay una figura pegada a la cabecera «SEAMOS MEJORES MAESTROS»:
+        // debe acabar en el primer punto del bloque, no perderse.
+        val indiceSeccion = programa.indexOfFirst { it.type == "seccion" && "MAESTROS" in it.text }
+        val primerPunto = programa.drop(indiceSeccion + 1).first { it.type == "punto" }
+        assertTrue(primerPunto.image.endsWith("/888"))
+        assertTrue(primerPunto.imageCaption.startsWith("Pie heredado"))
+        // Y la sección en sí no lleva imagen.
+        assertTrue(programa[indiceSeccion].image.isEmpty())
+    }
 }

@@ -71,6 +71,9 @@ object ReunionesWol {
         val cuerpo = CABECERA.replace(contenidoMwb, "")
         val partes = mutableListOf<MeetingPart>()
         val elementos = ELEMENTO.findAll(cuerpo).toList()
+        // Algunas semanas la ilustración viene entre la cabecera del bloque y su
+        // primer punto: se guarda aquí y la hereda el punto siguiente.
+        var figuraPendiente = "" to ""
         for ((i, m) in elementos.withIndex()) {
             val (nivel, atributos, interior) = m.destructured
             val texto = limpiar(interior)
@@ -81,6 +84,8 @@ object ReunionesWol {
                 else -> "punto"
             }
             if (tipo == "seccion") {
+                val hasta = if (i + 1 < elementos.size) elementos[i + 1].range.first else cuerpo.length
+                figuraPendiente = imagenDe(FIGURA.find(cuerpo.substring(m.range.last + 1, hasta))?.value, host)
                 partes += MeetingPart(tipo, texto)
             } else {
                 var (limpio, duracion) = sinDuracion(texto)
@@ -93,8 +98,17 @@ object ReunionesWol {
                         duracion = it.groupValues[1].trim()
                     }
                 }
-                // La ilustración del punto, si la hay; su pie deja de contar como párrafo.
-                val (imagen, pie) = imagenDe(FIGURA.find(trozo)?.value, host)
+                // La ilustración del punto, si la hay (o la heredada de la cabecera
+                // de su bloque); su pie deja de contar como párrafo.
+                var (imagen, pie) = imagenDe(FIGURA.find(trozo)?.value, host)
+                // Solo los puntos la heredan: una canción intermedia no la gasta.
+                if (tipo == "punto") {
+                    if (imagen.isEmpty() && figuraPendiente.first.isNotEmpty()) {
+                        imagen = figuraPendiente.first
+                        pie = figuraPendiente.second
+                    }
+                    figuraPendiente = "" to ""
+                }
                 // Las citas de publicación del punto (lmd, th, rr…), para abrirlas al toque.
                 val citas = fusionarCitas(
                     CITA_PC.findAll(trozo)
