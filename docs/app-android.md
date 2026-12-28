@@ -142,7 +142,7 @@ y cada una abre su propia pantalla:
   Nuestra Vida Cristiana en rojo), el título en mayúsculas, el contador de
   entradas, el chevron y una regla del color debajo. Cada punto va a la
   izquierda como el impreso —«1. Título (10 mins.)», con la duración al
-  final de la línea en tenue—, sus párrafos con sangría francesa, su
+  final de la línea en tenue—, sus párrafos alineados, su
   ilustración con pie encima del título, como el impreso (`AsyncImage` de
   Coil, al ancho de la columna de lectura; si la figura viene pegada a la
   cabecera del bloque, la hereda su primer punto) y

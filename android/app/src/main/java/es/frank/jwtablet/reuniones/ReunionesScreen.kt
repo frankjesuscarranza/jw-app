@@ -53,7 +53,6 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -444,12 +443,9 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
         modifier = Modifier.padding(top = 20.dp),
     )
     parte.body.forEach { parrafo ->
-        // Sangría francesa, como el impreso: la primera línea sale al margen.
         TextoConCitas(
             parrafo,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                textIndent = TextIndent(firstLine = 0.sp, restLine = 16.sp),
-            ),
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = 14.dp, top = 8.dp),
         )
     }
@@ -795,9 +791,7 @@ private fun ParteDeArticulo(parte: MeetingPart) {
 
         else -> TextoConCitas(
             parte.text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                textIndent = TextIndent(firstLine = 0.sp, restLine = 16.sp),
-            ),
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 8.dp),
         )
     }
