@@ -20,8 +20,8 @@ android {
         applicationId = "es.frank.jwtablet"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "0.6.21"
+        versionCode = 40
+        versionName = "0.6.22"
     }
 
     buildTypes {

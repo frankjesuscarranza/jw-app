@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -417,10 +418,34 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
         )
         return
     }
-    // La ilustración del punto va encima del título, como en el cuaderno.
+    // La ilustración va encima del título, como en el cuaderno; pero en pantalla
+    // ancha (tablet horizontal, PC) iría al ancho entero y se comería media
+    // pantalla de alto, así que ahí se pone a la derecha del texto, como en una
+    // revista. Solo las partes con imagen miden su ancho.
     if (parte.image.isNotEmpty()) {
-        Ilustracion(parte.image, parte.imageCaption)
+        BoxWithConstraints {
+            if (maxWidth >= 700.dp) {
+                Row {
+                    Column(Modifier.weight(0.58f)) { TituloYCuerpo(parte, color, onCita) }
+                    Spacer(Modifier.width(24.dp))
+                    Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
+                }
+            } else {
+                Column {
+                    Ilustracion(parte.image, parte.imageCaption)
+                    TituloYCuerpo(parte, color, onCita)
+                }
+            }
+        }
+        return
     }
+    TituloYCuerpo(parte, color, onCita)
+}
+
+/** El título del punto, sus párrafos y sus citas, sin la ilustración. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TituloYCuerpo(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
     // «1. Título en su color (10 mins.)», como en la Guía impresa: la duración
     // va al final de la misma línea, más pequeña y tenue.
     val tenue = MaterialTheme.colorScheme.onSurfaceVariant
@@ -799,8 +824,8 @@ private fun ParteDeArticulo(parte: MeetingPart) {
 
 /** Una ilustración al ancho de la columna de lectura, con su pie debajo. */
 @Composable
-private fun Ilustracion(imagen: String, pie: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+private fun Ilustracion(imagen: String, pie: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(top = 16.dp)) {
         AsyncImage(
             model = imagen,
             contentDescription = pie.ifEmpty { null },

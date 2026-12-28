@@ -145,7 +145,10 @@ y cada una abre su propia pantalla:
   final de la línea en tenue—, sus párrafos alineados, su
   ilustración con pie encima del título, como el impreso (`AsyncImage` de
   Coil, al ancho de la columna de lectura; si la figura viene pegada a la
-  cabecera del bloque, la hereda su primer punto) y
+  cabecera del bloque, la hereda su primer punto; en pantalla ancha —columna
+  de 700 dp o más: tablet horizontal y escritorio— la ilustración se pone a
+  la derecha del texto, como en una revista, para no comerse media pantalla
+  de alto) y
   sus **citas
   de publicación tocables** (lmd, th, rr, w, it…): chips con el nombre real
   de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
