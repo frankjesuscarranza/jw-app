@@ -116,7 +116,7 @@ class PreferenciasArchivoLinux(private val archivo: File) : Preferencias {
 }
 
 /** Integración con escritorios Linux (Wayland/X11/Flatpak vía xdg-open y portapapeles AWT). */
-class IntegracionLinux(override val versionInstalada: String = "0.6.23") : IntegracionSistema {
+class IntegracionLinux(override val versionInstalada: String = "0.6.24") : IntegracionSistema {
     override val soportaCompartirNativo: Boolean = false
 
     override fun abrirPdf(archivo: File): Boolean =
@@ -142,7 +142,7 @@ class IntegracionLinux(override val versionInstalada: String = "0.6.23") : Integ
     }.getOrDefault(false)
 }
 
-fun crearEntornoLinux(version: String = "0.6.23"): EntornoPlataforma {
+fun crearEntornoLinux(version: String = "0.6.24"): EntornoPlataforma {
     val rutas = RutasLinux()
     return EntornoPlataforma(
         rutas = rutas,

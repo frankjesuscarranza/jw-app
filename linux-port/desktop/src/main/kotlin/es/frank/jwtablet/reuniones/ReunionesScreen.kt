@@ -4,6 +4,9 @@ import es.frank.jwtablet.ui.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import jw_app_linux.desktop.generated.resources.ic_estudio
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -119,6 +122,7 @@ fun ReunionesScreen(
 
     CompositionLocalProvider(
         LocalContextoDeCitas provides ContextoDeCitas(ui.indiceCitas, onAbrirVersiculo),
+        LocalNotas provides recordarNotas(vm = vm, prefijo = "nota_reu_${ui.lunes}"),
     ) {
     Column(
         Modifier
@@ -450,10 +454,17 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
     if (parte.image.isNotEmpty()) {
         BoxWithConstraints {
             if (maxWidth >= 700.dp) {
-                Row {
-                    Column(Modifier.weight(0.58f)) { TituloYCuerpo(parte, color, onCita) }
-                    Spacer(Modifier.width(24.dp))
-                    Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
+                // El título cruza todo el ancho; debajo, los párrafos a la izquierda
+                // con la ilustración a la derecha; y las citas al final, otra vez a
+                // todo el ancho, para que los chips quepan en una sola línea.
+                Column {
+                    TituloDeParte(parte, color)
+                    Row {
+                        Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte) }
+                        Spacer(Modifier.width(24.dp))
+                        Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
+                    }
+                    ChipsDeParte(parte, color, onCita)
                 }
             } else {
                 Column {
@@ -468,11 +479,19 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
 }
 
 /** El título del punto, sus párrafos y sus citas, sin la ilustración. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TituloYCuerpo(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
-    // «1. Título en su color (10 mins.)», como en la Guía impresa: la duración
-    // va al final de la misma línea, más pequeña y tenue.
+    TituloDeParte(parte, color)
+    CuerpoDeParte(parte)
+    ChipsDeParte(parte, color, onCita)
+}
+
+/**
+ * «1. Título en su color (10 mins.)», como en la Guía impresa: la duración
+ * va al final de la misma línea, más pequeña y tenue.
+ */
+@Composable
+private fun TituloDeParte(parte: MeetingPart, color: Color) {
     val tenue = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
         buildAnnotatedString {
@@ -492,13 +511,106 @@ private fun TituloYCuerpo(parte: MeetingPart, color: Color, onCita: (MeetingRef)
         color = color,
         modifier = Modifier.padding(top = 20.dp),
     )
+}
+
+/**
+ * Los párrafos del punto. En «Busquemos perlas escondidas» cada párrafo es una
+ * pregunta: va más separada y lleva debajo su comentario de preparación.
+ */
+@Composable
+private fun CuerpoDeParte(parte: MeetingPart) {
+    val preguntas = esPuntoDePerlas(parte.text)
     parte.body.forEach { parrafo ->
         TextoConCitas(
             parrafo,
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 14.dp, top = 8.dp),
+            modifier = Modifier.padding(start = 14.dp, top = if (preguntas) 16.dp else 8.dp),
         )
+        if (preguntas) {
+            NotaDePreparacion(parrafo)
+        }
     }
+}
+
+/** «Busquemos perlas escondidas», en cualquiera de los idiomas del contenido. */
+private fun esPuntoDePerlas(titulo: String): Boolean {
+    val t = titulo.lowercase()
+    return "perlas" in t || "gems" in t || "perles" in t
+}
+
+/**
+ * El comentario personal de preparación bajo una pregunta: si no hay nada aún,
+ * un «Añadir comentario» discreto; al tocarlo se abre el campo de texto, y lo
+ * guardado queda como un apunte en su tarjetita, que se edita volviéndolo a tocar.
+ */
+@Composable
+private fun NotaDePreparacion(pregunta: String) {
+    val notas = LocalNotas.current
+    var texto by rememberSaveable(pregunta, notas) { mutableStateOf(notas.leer(pregunta)) }
+    var editando by rememberSaveable(pregunta, notas) { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(start = 14.dp)) {
+        when {
+            editando -> {
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it },
+                    placeholder = { Text(T.comentarioPista) },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                TextButton(
+                    onClick = {
+                        notas.guardar(pregunta, texto)
+                        texto = texto.trim()
+                        editando = false
+                    },
+                ) { Text(T.guardar) }
+            }
+            texto.isNotBlank() -> Surface(
+                onClick = { editando = true },
+                color = scheme.secondaryContainer.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Text(
+                    texto,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+            else -> Surface(
+                onClick = { editando = true },
+                color = Color.Transparent,
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                ) {
+                    Icon(
+                        painterResource(Res.drawable.ic_estudio),
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        T.anadirComentario,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+/** Las citas de publicación del punto, en chips que fluyen en línea. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipsDeParte(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
     if (parte.refs.isNotEmpty()) {
         FlowRow(modifier = Modifier.padding(start = 14.dp, top = 8.dp)) {
             parte.refs.forEach { ref -> ChipDeCita(ref, color, onCita) }
@@ -585,6 +697,22 @@ private data class ContextoDeCitas(
     val indice: Map<String, Pair<Int, Int>>,
     val onVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
 )
+
+/** Lee y guarda los comentarios de preparación (clave: semana y pregunta). */
+private class Notas(val leer: (String) -> String, val guardar: (String, String) -> Unit)
+
+private val LocalNotas = compositionLocalOf { Notas({ "" }, { _, _ -> }) }
+
+@Composable
+private fun recordarNotas(vm: ReunionesViewModel, prefijo: String): Notas = remember(prefijo) {
+    val prefs = vm.entorno.preferencias
+    Notas(
+        leer = { pregunta -> prefs.leerTexto("${prefijo}_${pregunta.hashCode()}").orEmpty() },
+        guardar = { pregunta, texto ->
+            prefs.guardarTexto("${prefijo}_${pregunta.hashCode()}", texto.trim().ifBlank { null })
+        },
+    )
+}
 
 private val LocalContextoDeCitas = compositionLocalOf { ContextoDeCitas(emptyMap()) { _, _, _ -> } }
 

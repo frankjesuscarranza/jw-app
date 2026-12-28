@@ -44,7 +44,7 @@ data class CitaAbierta(
 
 internal fun lunesDe(fecha: LocalDate): LocalDate = fecha.with(DayOfWeek.MONDAY)
 
-class ReunionesViewModel(entorno: EntornoPlataforma) : ViewModel() {
+class ReunionesViewModel(val entorno: EntornoPlataforma) : ViewModel() {
 
     companion object {
         const val VIDA_Y_MINISTERIO = "vym"

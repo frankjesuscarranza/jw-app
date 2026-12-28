@@ -328,6 +328,12 @@ object T {
         "El mode integrat treu el contingut directament de jw.org. Si tens un servidor jw-api propi, tria'l aquí.",
     )
     val guardar get() = t("Guardar", "Save", "Desa")
+    val anadirComentario get() = t("Añadir comentario", "Add a comment", "Afegeix un comentari")
+    val comentarioPista get() = t(
+        "Escribe tu comentario de preparación",
+        "Write your preparation note",
+        "Escriu el teu comentari de preparació",
+    )
     fun libroNoGuardado(anio: Int) = t(
         "El libro de $anio no está guardado en la tablet. Se descarga desde Inicio.",
         "The $anio book isn't saved on the tablet. It can be downloaded from Home.",

@@ -150,7 +150,12 @@ y cada una abre su propia pantalla:
   la derecha del texto, como en una revista, para no comerse media pantalla
   de alto; y al tocar cualquier ilustración se abre ampliada en un visor a
   pantalla completa con fondo oscuro, que se cierra tocando en cualquier
-  parte o con su cruz) y
+  parte o con su cruz). En «Busquemos perlas escondidas» cada pregunta va
+  separada y lleva debajo un **comentario de preparación** propio: un
+  «Añadir comentario» discreto abre el campo de texto y lo guardado queda
+  como un apunte en su tarjetita (editable al tocarlo), guardado en
+  preferencias por semana y pregunta (`NotaDePreparacion`). Cada punto
+  lleva también
   sus **citas
   de publicación tocables** (lmd, th, rr, w, it…): chips con el nombre real
   de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
