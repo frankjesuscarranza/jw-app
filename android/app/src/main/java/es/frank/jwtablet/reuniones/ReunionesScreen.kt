@@ -441,15 +441,27 @@ private fun ChipDeCita(ref: MeetingRef, color: Color, onCita: (MeetingRef) -> Un
         onClick = { onCita(ref) },
         color = color.copy(alpha = 0.10f),
         contentColor = color,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
     ) {
-        Text(
-            ref.label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-        )
+        ) {
+            // El nombre de la publicación delante; la referencia abreviada, debajo.
+            Text(
+                ref.pub.ifEmpty { ref.label },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (ref.pub.isNotEmpty()) {
+                Text(
+                    ref.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -460,12 +472,23 @@ private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
         onDismissRequest = onCerrar,
         confirmButton = { TextButton(onClick = onCerrar) { Text(T.cerrar) } },
         title = {
-            Text(
-                cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label,
-                style = MaterialTheme.typography.titleLarge,
-                fontFamily = Literata,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Column {
+                Text(
+                    cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = Literata,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                val pub = cita.extracto?.pub.orEmpty().ifEmpty { cita.ref.pub }
+                if (pub.isNotEmpty()) {
+                    Text(
+                        pub,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
         },
         text = {
             Column(

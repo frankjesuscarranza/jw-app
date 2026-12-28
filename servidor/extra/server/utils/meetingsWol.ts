@@ -15,6 +15,8 @@ import { wolRepository } from '#server/repository/wol'
 export interface MeetingRef {
   label: string
   path: string
+  /** El nombre de la publicación citada, para que el botón se entienda. */
+  pub: string
 }
 
 export interface MeetingPart {
@@ -161,7 +163,7 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
         anterior.label = `${anterior.label} ${label}`.replace(ESPACIOS, ' ').trim()
         anterior.path = `${anterior.path},${cita[1]}`
       } else {
-        refs.push({ label, path: cita[1] })
+        refs.push({ label, path: cita[1], pub: '' })
       }
     }
     partes.push({
@@ -220,7 +222,7 @@ const wolOptions = {
 }
 
 /**
- * Baja y parsea la semana entera; cacheada un día. La «v7» de la clave debe ir
+ * Baja y parsea la semana entera; cacheada un día. La «v8» de la clave debe ir
  * a la par con la `v` que manda la app en la ruta /meetings.
  */
 const fetchWeek = defineCachedFunction(
@@ -246,12 +248,37 @@ const fetchWeek = defineCachedFunction(
         $fetch<{ title: string; content: string }>(`${host}/wol/d/${library}/${id}`, wolOptions)
       const [mwb, w] = await Promise.all([documento(ids[0]), documento(ids[1])])
 
+      const vm = programa(mwb.content, host)
+
+      // El nombre de la publicación de cada cita (La Atalaya, Disfruta de la
+      // vida…), para que el botón se entienda sin saberse las abreviaturas.
+      const rutas = [...new Set(vm.flatMap((p) => p.refs.map((r) => r.path.split(',')[0])))]
+      const nombres = new Map<string, string>()
+      await Promise.all(
+        rutas.map(async (ruta) => {
+          try {
+            const doc = await $fetch<{ items: { publicationTitle?: string }[] }>(
+              `${host}${ruta}`,
+              wolOptions
+            )
+            nombres.set(ruta, doc.items?.[0]?.publicationTitle ?? '')
+          } catch {
+            nombres.set(ruta, '')
+          }
+        })
+      )
+      for (const parte of vm) {
+        for (const ref of parte.refs) {
+          ref.pub = nombres.get(ref.path.split(',')[0]) ?? ''
+        }
+      }
+
       return {
         week: limpiar(mwb.title),
         reading: lectura(mwb.content),
         vmTitle: titulos[0],
         wtTitle: titulos[1],
-        vm: programa(mwb.content, host),
+        vm,
         wt: { ...atalaya(w.content, w.title), body: articulo(w.content, host) }
       }
     } catch (error) {
@@ -263,7 +290,7 @@ const fetchWeek = defineCachedFunction(
   },
   {
     getKey: (langwritten: JwLangCode, year: number, week: number) =>
-      `v7-${langwritten}-${year}-${week}`,
+      `v8-${langwritten}-${year}-${week}`,
     maxAge: 60 * 60 * 24,
     name: 'meetingsWolService.fetchWeek'
   }

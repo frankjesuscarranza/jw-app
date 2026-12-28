@@ -252,13 +252,22 @@ data class MeetingPart(
     val refs: List<MeetingRef> = emptyList(),
 )
 
-/** Una cita de publicación de un punto del programa: «lmd lección 1 punto 4». */
+/**
+ * Una cita de publicación de un punto del programa: «lmd lección 1 punto 4»,
+ * con el nombre de la publicación («Disfruta de la vida…») para que el botón
+ * se entienda sin saberse las abreviaturas.
+ */
 @Serializable
-data class MeetingRef(val label: String, val path: String)
+data class MeetingRef(val label: String, val path: String, val pub: String = "")
 
 /** El extracto citado de una publicación, pedido a la Biblioteca en línea. */
 @Serializable
-data class WolExtract(val title: String = "", val paragraphs: List<String> = emptyList())
+data class WolExtract(
+    val title: String = "",
+    val paragraphs: List<String> = emptyList(),
+    /** El nombre de la publicación citada: «La Atalaya (estudio)». */
+    val pub: String = "",
+)
 
 /** La ficha del estudio de La Atalaya de la semana. */
 @Serializable

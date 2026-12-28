@@ -88,7 +88,7 @@ object FuentesDirectas {
         Regex("^/api/v1/meetings\\?langwritten=(\\w+)&year=(\\d{4})&week=(\\d{1,2})(?:&v=\\d+)?$") to { _, m ->
             reuniones(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3].toInt())
         },
-        Regex("^/api/v1/wol-extract\\?langwritten=(\\w+)&path=([^&]+)$") to { _, m ->
+        Regex("^/api/v1/wol-extract\\?langwritten=(\\w+)&path=([^&]+?)(?:&v=\\d+)?$") to { _, m ->
             extractoDePublicacion(m.groupValues[1], java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"))
         },
         Regex("^/api/v1/daily-text\\?langwritten=(\\w+)&date=(\\d{4})-(\\d{2})-(\\d{2})$") to { api, m ->
@@ -581,6 +581,7 @@ object FuentesDirectas {
         val cuerpo = buildJsonObject {
             put("title", item["title"]?.jsonPrimitive?.content.orEmpty())
             put("paragraphs", buildJsonArray { parrafos.forEach { add(it) } })
+            put("pub", item["publicationTitle"]?.jsonPrimitive?.content.orEmpty())
         }
         return """{"data":$cuerpo}"""
     }
@@ -603,12 +604,33 @@ object FuentesDirectas {
 
         val (tituloSemana, mwb) = documento(idMwb)
         val (tituloArticulo, w) = documento(idW)
+        // El nombre de la publicación de cada cita (La Atalaya, Disfruta de la
+        // vida…), para que el botón se entienda sin saberse las abreviaturas.
+        val nombres = HashMap<String, String>()
+        fun nombreDePublicacion(ruta: String): String = nombres.getOrPut(ruta) {
+            runCatching {
+                json.parseToJsonElement(bajar("$host$ruta", json = true)).jsonObject
+                    .get("items")?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("publicationTitle")?.jsonPrimitive?.content.orEmpty()
+            }.getOrDefault("")
+        }
+
         val datos = MeetingsWeek(
             week = Regex("<[^>]+>").replace(tituloSemana, "").trim(),
             reading = ReunionesWol.lectura(mwb),
             vmTitle = tituloVm,
             wtTitle = tituloWt,
-            vm = ReunionesWol.programa(mwb, host),
+            vm = ReunionesWol.programa(mwb, host).map { parte ->
+                if (parte.refs.isEmpty()) {
+                    parte
+                } else {
+                    parte.copy(
+                        refs = parte.refs.map {
+                            it.copy(pub = nombreDePublicacion(it.path.substringBefore(',')))
+                        },
+                    )
+                }
+            },
             wt = ReunionesWol.atalaya(w, tituloArticulo)
                 .copy(body = ReunionesWol.articulo(w, host)),
         )

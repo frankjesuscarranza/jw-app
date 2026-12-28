@@ -86,7 +86,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
             var fallo: String? = null
             for (ruta in ref.path.split(',')) {
                 val r = api.getCached(
-                    "/api/v1/wol-extract?langwritten=${Api.CODIGO}&path=${java.net.URLEncoder.encode(ruta, "UTF-8")}",
+                    "/api/v1/wol-extract?langwritten=${Api.CODIGO}&path=${java.net.URLEncoder.encode(ruta, "UTF-8")}&v=2",
                     30 * Api.DIA,
                 )
                 val extracto = if (r.ok) {
@@ -131,7 +131,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
             val anio = lunes.get(campos.weekBasedYear())
             val numero = lunes.get(campos.weekOfWeekBasedYear())
             val r = api.getCached(
-                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=7",
+                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=8",
                 30 * Api.DIA,
             )
             val semana = if (r.ok) {

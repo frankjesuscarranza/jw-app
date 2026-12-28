@@ -51,13 +51,18 @@ export const parrafosDeExtracto = (pcContent: string): string[] => {
 
 /** Baja y limpia un extracto; cacheado 30 días: las publicaciones no cambian. */
 const fetchExtract = defineCachedFunction(
-  async (langwritten: JwLangCode, path: string): Promise<{ title: string; paragraphs: string[] }> => {
+  async (
+    langwritten: JwLangCode,
+    path: string
+  ): Promise<{ title: string; paragraphs: string[]; pub: string }> => {
     try {
       const home = (await wolRepository.fetchHomepage(langwritten)).url
       const host = /^(https:\/\/[^/]+)\//.exec(home)?.[1]
       if (!host) throw apiInternalError(`Unexpected WOL homepage '${home}'`)
 
-      const doc = await $fetch<{ items: { title?: string; content?: string }[] }>(
+      const doc = await $fetch<{
+        items: { title?: string; content?: string; publicationTitle?: string }[]
+      }>(
         `${host}${path}`,
         {
           headers: {
@@ -69,7 +74,11 @@ const fetchExtract = defineCachedFunction(
       )
       const item = doc.items?.[0]
       if (!item?.content) throw apiNotFoundError(`No extract found at '${path}'`)
-      return { title: item.title ?? '', paragraphs: parrafosDeExtracto(item.content) }
+      return {
+        title: item.title ?? '',
+        paragraphs: parrafosDeExtracto(item.content),
+        pub: item.publicationTitle ?? ''
+      }
     } catch (error) {
       throw toFetchApiError(error, {
         notFoundMessage: `No extract found at '${path}'`,
@@ -78,7 +87,7 @@ const fetchExtract = defineCachedFunction(
     }
   },
   {
-    getKey: (langwritten: JwLangCode, path: string) => `v1-${langwritten}-${path}`,
+    getKey: (langwritten: JwLangCode, path: string) => `v2-${langwritten}-${path}`,
     maxAge: 60 * 60 * 24 * 30,
     name: 'wolExtractService.fetchExtract'
   }
