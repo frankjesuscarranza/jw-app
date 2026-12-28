@@ -25,7 +25,8 @@ Esto, hoy, es una app **para tablets Android**. Las demás plataformas están si
 |---|---|---|
 | **Tablet** (Android) | `████████░░` | En desarrollo activo: es lo que hay en *Releases* |
 | **Móvil** (Android) | `█░░░░░░░░░` | **Sin hacer.** Es el mismo APK y la interfaz se adapta a pantallas estrechas, pero nadie la ha probado ni pulido en un móvil |
-| **Escritorio** (PC) | `░░░░░░░░░░` | **Sin hacer.** Ni empezado |
+| **Escritorio** (PC — Linux) | `████████░░` | Funcional en Linux (X11/Wayland) con Compose Desktop y `.AppImage` en *Releases* |
+| **Escritorio** (PC — Windows / macOS) | `░░░░░░░░░░` | **Sin hacer.** Aún no empezado |
 
 Lo que ya hace la app de tablet (las casillas se van marcando):
 
@@ -45,6 +46,7 @@ Lo que ya hace la app de tablet (las casillas se van marcando):
 | Carpeta | Qué es |
 |---|---|
 | `android/` | La app de tablet. Se compila con Gradle y sale un APK instalable. |
+| `linux-port/` | El port de escritorio para Linux (X11/Wayland) con Compose Multiplatform y paquete `.AppImage`. |
 | `servidor/` | Opcional: cómo montar un servidor de datos propio (Docker) con la [jw-api](https://github.com/mtdvlpr-org/jw-api) más unas rutas propias para el texto diario. |
 
 ## Instalar la app de tablet
