@@ -142,8 +142,12 @@ y cada una abre su propia pantalla:
   vectores en `res/drawable/`—, contador de entradas y chevron). Cada punto
   va centrado con su duración, sus párrafos de desarrollo, su ilustración
   con pie (`AsyncImage` de Coil, ancho contenido y centrada) y sus **citas
-  de publicación tocables** (lmd, th, rr, w, it…): chips que abren un
-  diálogo con el extracto citado (título y párrafos limpios). Una cita
+  de publicación tocables** (lmd, th, rr, w, it…): chips con el nombre real
+  de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
+  maestros») encima de la referencia abreviada —el nombre sale del
+  `publicationTitle` que da wol al construir la semana, nada de mapas a
+  mano—, y que abren un diálogo con el extracto citado (título, publicación
+  y párrafos limpios). Una cita
   partida en varios enlaces seguidos del mismo pasaje se fusiona en un chip;
   sus rutas van separadas por comas y el diálogo las encadena.
 - **Estudio de La Atalaya**: título, tema y canción centrados; los
