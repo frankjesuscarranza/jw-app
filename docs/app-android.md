@@ -135,13 +135,16 @@ tarjetas, una encima de otra, **Vida y Ministerio** (lectura bíblica y
 canción) y **Estudio de La Atalaya** (título del artículo y su texto base),
 y cada una abre su propia pantalla:
 
-- **Vida y Ministerio**: el programa entero al estilo de la Guía de
-  actividades, con sus tres bloques como **secciones plegables** (cabecera
-  teñida como en jw.org —Tesoros en verde azulado, Maestros en dorado,
-  Nuestra Vida Cristiana en rojo— con su icono propio —gema, espiga, ovejas:
-  vectores en `res/drawable/`—, contador de entradas y chevron). Cada punto
-  va centrado con su duración, sus párrafos de desarrollo, su ilustración
-  con pie (`AsyncImage` de Coil, ancho contenido y centrada) y sus **citas
+- **Vida y Ministerio**: el programa con la maqueta de la Guía de
+  actividades impresa: cada bloque es una **sección plegable** cuya cabecera
+  lleva el icono cuadrado del color del bloque (gema, espiga, ovejas:
+  vectores en `res/drawable/`; Tesoros en verde azulado, Maestros en dorado,
+  Nuestra Vida Cristiana en rojo), el título en mayúsculas, el contador de
+  entradas, el chevron y una regla del color debajo. Cada punto va a la
+  izquierda como el impreso —«1. Título (10 mins.)», con la duración al
+  final de la línea en tenue—, sus párrafos con sangría francesa, su
+  ilustración con pie (`AsyncImage` de Coil, ancho contenido y centrada) y
+  sus **citas
   de publicación tocables** (lmd, th, rr, w, it…): chips con el nombre real
   de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
   maestros») encima de la referencia abreviada —el nombre sale del

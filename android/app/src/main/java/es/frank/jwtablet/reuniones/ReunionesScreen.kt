@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +44,12 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -265,48 +271,53 @@ private fun SeccionPlegable(
 ) {
     var abierta by remember(titulo) { mutableStateOf(true) }
     val giro by animateFloatAsState(if (abierta) 90f else 0f, label = "chevron")
+    // Como en la Guía de actividades impresa: icono cuadrado, título en
+    // mayúsculas a la izquierda y una regla del color del bloque debajo.
     Surface(
         onClick = { abierta = !abierta },
-        color = color.copy(alpha = 0.10f),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth().padding(top = 26.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            if (icono != null) {
-                Box(
-                    Modifier.size(28.dp).background(color, RoundedCornerShape(6.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(icono),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(21.dp),
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icono != null) {
+                    Box(
+                        Modifier.size(34.dp).background(color, RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(icono),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        titulo.uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = color,
+                    )
+                    Text(
+                        contador,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    titulo,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = color,
-                )
-                Text(
-                    contador,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    painterResource(R.drawable.ic_siguiente),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(18.dp).rotate(giro),
                 )
             }
-            Icon(
-                painterResource(R.drawable.ic_siguiente),
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(18.dp).rotate(giro),
+            HorizontalDivider(
+                color = color,
+                thickness = 2.dp,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
@@ -339,13 +350,20 @@ private fun PantallaVidaYMinisterio(
 ) {
     BotonVolver(onVolver)
     if (semana.reading.isNotEmpty()) {
-        Text(
-            semana.reading,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+            Icon(
+                painterResource(R.drawable.ic_libro),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(17.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                semana.reading,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 
     // Cada bloque tiñe sus puntos: Tesoros en verde azulado, Maestros en dorado,
@@ -379,8 +397,7 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
     if (parte.type == "cancion") {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            modifier = Modifier.padding(top = 14.dp),
         ) {
             Icon(
                 painterResource(R.drawable.ic_cancionero),
@@ -397,35 +414,39 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
         }
         return
     }
+    // «1. Título en su color (10 mins.)», como en la Guía impresa: la duración
+    // va al final de la misma línea, más pequeña y tenue.
+    val tenue = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
-        parte.text,
+        buildAnnotatedString {
+            append(parte.text)
+            if (parte.detail.isNotEmpty()) {
+                withStyle(
+                    SpanStyle(
+                        color = tenue,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                ) { append(" (${parte.detail})") }
+            }
+        },
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = color,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+        modifier = Modifier.padding(top = 20.dp),
     )
-    if (parte.detail.isNotEmpty()) {
-        Text(
-            "(${parte.detail})",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-        )
-    }
     parte.body.forEach { parrafo ->
+        // Sangría francesa, como el impreso: la primera línea sale al margen.
         Text(
             parrafo,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyLarge.copy(
+                textIndent = TextIndent(firstLine = 0.sp, restLine = 16.sp),
+            ),
+            modifier = Modifier.padding(start = 14.dp, top = 8.dp),
         )
     }
     if (parte.refs.isNotEmpty()) {
-        FlowRow(
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-        ) {
+        FlowRow(modifier = Modifier.padding(start = 14.dp, top = 8.dp)) {
             parte.refs.forEach { ref -> ChipDeCita(ref, color, onCita) }
         }
     }
@@ -442,12 +463,9 @@ private fun ChipDeCita(ref: MeetingRef, color: Color, onCita: (MeetingRef) -> Un
         color = color.copy(alpha = 0.10f),
         contentColor = color,
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+        modifier = Modifier.padding(end = 8.dp, top = 3.dp, bottom = 3.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-        ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 7.dp)) {
             // El nombre de la publicación delante; la referencia abreviada, debajo.
             Text(
                 ref.pub.ifEmpty { ref.label },
@@ -605,7 +623,9 @@ private fun ParteDeArticulo(parte: MeetingPart) {
 
         else -> Text(
             parte.text,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                textIndent = TextIndent(firstLine = 0.sp, restLine = 16.sp),
+            ),
             modifier = Modifier.padding(top = 8.dp),
         )
     }
