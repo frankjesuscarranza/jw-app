@@ -10,9 +10,11 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import es.frank.jwtablet.ui.T
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.graphics.painter.Painter
+import es.frank.jwtablet.ui.Plegable
+import es.frank.jwtablet.ui.giroAlPlegar
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.VerticalDivider
@@ -203,12 +205,12 @@ fun InicioScreen(
         val alTocarCita: (Int, Int, Int, Int?) -> Unit = { libro, capitulo, versiculo, indice ->
             val valida = indice?.let { texto?.scriptures?.getOrNull(it) }?.takeIf { it.text.isNotBlank() }
             if (valida != null && indice != null) {
-                val estabaCerrado = !panelAbierto
+                val estabaCerrado = !panelAbierto || !citasDesplegadas
                 panelAbierto = true
                 citasDesplegadas = true
                 citaResaltada = indice to (citaResaltada.second + 1)
                 scope.launch {
-                    // Si el panel estaba recogido, que termine de abrirse antes de deslizarlo.
+                    // Si el panel o las citas estaban recogidos, que terminen de abrirse antes de deslizar.
                     if (estabaCerrado) delay(320)
                     // Un solo gesto suave hasta la cita, también cuando queda hacia arriba.
                     estadoCitas.asentarEn(indice, 0, tramoCitas)
@@ -261,7 +263,7 @@ fun InicioScreen(
                         .clickable { citasDesplegadas = !citasDesplegadas }
                         .padding(start = 28.dp, end = 12.dp, top = 4.dp),
                 ) {
-                    RotuloDePanel(T.textosCitados)
+                    RotuloDePanel(T.textosCitados, painterResource(R.drawable.ic_libro))
                     Icon(
                         painter = painterResource(R.drawable.ic_desplegar),
                         contentDescription = null,
@@ -269,7 +271,7 @@ fun InicioScreen(
                         modifier = Modifier
                             .padding(start = 6.dp)
                             .size(18.dp)
-                            .rotate(if (citasDesplegadas) 180f else 0f),
+                            .giroAlPlegar(citasDesplegadas),
                     )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { panelAbierto = false }) {
@@ -293,9 +295,11 @@ fun InicioScreen(
                     if (texto == null && ui.error == null) {
                         item { CitasEsqueleto() }
                     }
-                    val citas = if (citasDesplegadas) texto?.scriptures.orEmpty() else emptyList()
+                    // Plegadas, las citas siguen en la lista con alto cero: así se animan
+                    // y sus posiciones no cambian.
+                    val citas = texto?.scriptures.orEmpty()
                     itemsIndexed(citas) { i, s ->
-                        Column {
+                        Plegable(citasDesplegadas) {
                             if (i > 0) SeparadorDeTextos()
                             CitaDelDia(
                                 cita = s,
@@ -304,6 +308,7 @@ fun InicioScreen(
                                 onAbrir = { onAbrirVersiculo(s.book, s.chapter, s.verse) },
                                 modifier = Modifier.padding(top = if (i == 0) 10.dp else 0.dp),
                             )
+                            if (i == citas.lastIndex) Spacer(Modifier.height(18.dp))
                         }
                     }
                     itemsIndexed(texto?.sources.orEmpty()) { i, origen ->
@@ -313,7 +318,7 @@ fun InicioScreen(
                                 fuente = origen,
                                 abriendo = abriendoArticulo,
                                 onVerArticulo = { verArticulo(origen) },
-                                modifier = Modifier.padding(top = if (i == 0) { if (citasDesplegadas) 30.dp else 12.dp } else 0.dp),
+                                modifier = Modifier.padding(top = if (i == 0) 12.dp else 0.dp),
                             )
                         }
                     }
@@ -503,16 +508,20 @@ private fun CitaDelDia(
 }
 
 /** Rótulo de sección del panel («TEXTOS CITADOS», «EXTRACTO DE»): azul y en negrita,
- *  como el FICHA de la Biblia. */
+ *  como el FICHA de la Biblia, con un iconito delante. */
 @Composable
-private fun RotuloDePanel(texto: String, modifier: Modifier = Modifier) {
-    Text(
-        text = texto,
-        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 1.5.sp),
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier,
-    )
+private fun RotuloDePanel(texto: String, icono: Painter, modifier: Modifier = Modifier) {
+    val azul = MaterialTheme.colorScheme.primary
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(icono, contentDescription = null, tint = azul, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 1.5.sp),
+            fontWeight = FontWeight.Bold,
+            color = azul,
+        )
+    }
 }
 
 /** Un extracto en la columna derecha, plegado: al tocarlo se abre con sus párrafos. */
@@ -533,7 +542,7 @@ private fun ExtractoCompleto(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                RotuloDePanel(T.extractoDe)
+                RotuloDePanel(T.extractoDe, painterResource(R.drawable.ic_revista))
                 val referencia = remember(fuente.reference) { Publicaciones.describir(fuente.reference).texto }
                 // La referencia y el título del artículo, como un solo bloque uniforme.
                 Text(
@@ -555,25 +564,23 @@ private fun ExtractoCompleto(
                 painter = painterResource(R.drawable.ic_desplegar),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp).rotate(if (abierto) 180f else 0f),
+                modifier = Modifier.padding(start = 8.dp).giroAlPlegar(abierto),
             )
         }
-        AnimatedVisibility(visible = abierto) {
-            Column {
-                TextoHtml(
-                    html = fuente.text,
-                    style = TextStyle(
-                        fontFamily = Literata,
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    ),
-                    onCita = { _, _, _, _ -> },
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                TextButton(onClick = onVerArticulo, enabled = !abriendo) {
-                    Text(if (abriendo) T.abriendo else T.verArticulo)
-                }
+        Plegable(abierto) {
+            TextoHtml(
+                html = fuente.text,
+                style = TextStyle(
+                    fontFamily = Literata,
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                ),
+                onCita = { _, _, _, _ -> },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            TextButton(onClick = onVerArticulo, enabled = !abriendo) {
+                Text(if (abriendo) T.abriendo else T.verArticulo)
             }
         }
     }
@@ -588,7 +595,7 @@ private fun ExtractoDe(fuente: Source, onClick: () -> Unit, modifier: Modifier =
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
     ) {
-        RotuloDePanel(T.extractoDe)
+        RotuloDePanel(T.extractoDe, painterResource(R.drawable.ic_revista))
         Text(
             text = referencia.texto,
             style = MaterialTheme.typography.titleSmall,

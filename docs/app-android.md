@@ -19,8 +19,9 @@ actualiza este documento en el mismo cambio.
 - `InicioScreen`: el texto diario del día con el panel «TEXTOS CITADOS» al lado
   (horizontal, 420 dp) o debajo (vertical, 400 dp). Los rótulos «TEXTOS
   CITADOS» y «EXTRACTO DE» comparten estilo (`RotuloDePanel`: azul primario,
-  negrita, 13,5 sp espaciado, como el FICHA de la Biblia); el primero
-  pliega/despliega las citas (desplegadas por defecto; «EXTRACTO DE» queda
+  negrita, 13,5 sp espaciado, como el FICHA de la Biblia) y llevan delante un
+  iconito: la Biblia de la pestaña y una revista; el primero
+  pliega/despliega con `Plegable` las citas (desplegadas por defecto; «EXTRACTO DE» queda
   siempre), y la referencia y el título del artículo van juntos en Literata
   con el mismo cuerpo. El panel se puede recoger y
   reabrir desde la cabecera («Textos citados y fuentes»).
@@ -153,22 +154,29 @@ y cada una abre su propia pantalla:
   parte o con su cruz). Cada sección (Tesoros, Maestros, Vida Cristiana,
   y las de la Atalaya) va **encapsulada en una tarjeta** con un velo de su
   color y esquinas redondeadas; dentro, el cuerpo de cada punto queda
-  recogido con una barrita lateral del color del bloque (pintada en fase de
-  dibujo), y las citas son chips discretos: papel sobre papel con un borde
-  finísimo del color. En «Busquemos perlas escondidas» cada pregunta va
+  recogido, desde el primer párrafo hasta la última referencia, con una
+  barrita lateral del color del bloque (`barraLateral`, pintada en fase de
+  dibujo). En «Busquemos perlas escondidas» cada pregunta va
   separada y lleva debajo un **comentario de preparación** propio: un
-  «Añadir comentario» discreto abre el campo de texto y lo guardado queda
-  como un apunte en su tarjetita (editable al tocarlo), guardado en
-  preferencias por semana y pregunta (`NotaDePreparacion`). Cada punto
+  «Añadir comentario» discreto abre el campo de texto (con el «Guardar»
+  dentro, para que no lo tape el teclado) y lo guardado queda
+  como un apunte en su tarjetita (editable al tocarlo; vacío, se quita),
+  guardado en preferencias por semana y pregunta (`NotaDePreparacion`). La
+  última pregunta, «¿Qué perlas espirituales has encontrado…?», admite
+  **varios comentarios independientes** con un «+» (`NotasDePerlas`), que se
+  guardan como lista JSON (`data/ListaDeNotas.kt`, que también recoge el
+  comentario único de la 0.6.24 y la 0.6.25). Cada punto
   lleva también
   sus **citas
-  de publicación tocables** (lmd, th, rr, w, it…): chips con el nombre real
+  de publicación tocables** (lmd, th, rr, w, it…) al pie de los párrafos,
+  escritas como texto y no como botones (`Referencia`): la abreviatura en
+  azul, igual que las citas bíblicas, y detrás en cursiva tenue el nombre real
   de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
-  maestros») encima de la referencia abreviada —el nombre sale del
+  maestros») —el nombre sale del
   `publicationTitle` que da wol al construir la semana, nada de mapas a
   mano—, y que abren un diálogo con el extracto citado (título, publicación
   y párrafos limpios). Una cita
-  partida en varios enlaces seguidos del mismo pasaje se fusiona en un chip;
+  partida en varios enlaces seguidos del mismo pasaje se fusiona en una sola referencia;
   sus rutas van separadas por comas y el diálogo las encadena. Las
   canciones son enlaces («Canción 119» en el color primario, sin subrayar)
   que abren la letra del cántico con la maqueta del cancionero: número en

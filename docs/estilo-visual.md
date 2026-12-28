@@ -30,7 +30,7 @@ Lino, tinta y lapislázuli con dorado. Definida en `ui/Theme.kt`:
 - Rótulos de sección en mayúsculas con espaciado (p. ej. TEXTOS CITADOS,
   ESCRITURAS HEBREOARAMEAS); el rótulo FICHA va en `labelLarge` 13,5 sp Bold,
   y los del panel de Inicio (TEXTOS CITADOS, EXTRACTO DE) comparten ese mismo
-  estilo en azul `primary` (`RotuloDePanel`).
+  estilo en azul `primary`, con un iconito de 16 dp delante (`RotuloDePanel`).
 
 ## Tonos de los grupos de libros
 
@@ -52,6 +52,10 @@ recomposiciones puntuales de transición sí. Las que existen:
 - Cambio de capítulo: fundido de salida 90 ms + entrada con empuje lateral.
 - Panel de citas: despliegue con `expandHorizontally`/`expandVertically`;
   deslizamiento a la cita con `asentarEn` (un solo gesto, `FrenadaSuave`).
+- Plegar y desplegar (textos citados, extractos, secciones de Reuniones,
+  introducción y notas de la Biblia): siempre `Plegable` (`ui/Plegado.kt`),
+  crecer/encoger desde arriba con un fundido ligero (260/220 ms), y la flecha
+  gira a la vez con `giroAlPlegar`, en fase de dibujo.
 - Pulso de cita: resalte que decae 2,4 s; la seleccionada conserva alfa 0,06.
 - Velos de fundido (FICHA, panel de info): gradiente `DstIn` dibujado, activo
   solo al scrollear.

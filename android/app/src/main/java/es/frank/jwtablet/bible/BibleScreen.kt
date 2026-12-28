@@ -3,6 +3,8 @@ package es.frank.jwtablet.bible
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
+import es.frank.jwtablet.ui.Plegable
+import es.frank.jwtablet.ui.giroAlPlegar
 import es.frank.jwtablet.ui.asentarEn
 import androidx.compose.animation.scaleIn
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.ColorScheme
 import androidx.compose.foundation.lazy.LazyListScope
 import es.frank.jwtablet.ui.T
@@ -2610,32 +2611,35 @@ private fun NotesPanel(
                     val abiertoEste = v in desplegados
                     item(key = "cab$v") {
                         val numero = chapter.verses.firstOrNull { it.vsID == v }?.verseNumber ?: 0
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { if (abiertoEste) desplegados.remove(v) else desplegados.add(v) }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = T.versiculoN(numero),
-                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
-                                fontFamily = Literata,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (abiertoEste) scheme.primary else scheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                painter = painterResource(R.drawable.ic_desplegar),
-                                contentDescription = null,
-                                tint = scheme.onSurfaceVariant,
-                                modifier = Modifier.rotate(if (abiertoEste) 180f else 0f),
-                            )
+                        Column {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { if (abiertoEste) desplegados.remove(v) else desplegados.add(v) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = T.versiculoN(numero),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                                    fontFamily = Literata,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (abiertoEste) scheme.primary else scheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_desplegar),
+                                    contentDescription = null,
+                                    tint = scheme.onSurfaceVariant,
+                                    modifier = Modifier.giroAlPlegar(abiertoEste),
+                                )
+                            }
+                            Plegable(abiertoEste) {
+                                Spacer(Modifier.height(12.dp))
+                                SeccionesDeNotas(chapter, v, body, onOpenVerse)
+                            }
                         }
-                    }
-                    if (abiertoEste) {
-                        item(key = "sec$v") { SeccionesDeNotas(chapter, v, body, onOpenVerse) }
                     }
                     item(key = "div$v") {
                         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
@@ -2731,10 +2735,10 @@ private fun PanelAnotaciones(
                             painter = painterResource(R.drawable.ic_desplegar),
                             contentDescription = null,
                             tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.rotate(if (introAbierta) 180f else 0f),
+                            modifier = Modifier.giroAlPlegar(introAbierta),
                         )
                     }
-                    if (introAbierta) {
+                    Plegable(introAbierta) {
                         Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                             SeccionesDeNotas(chapter, introVs, body, onOpenVerse)
                         }

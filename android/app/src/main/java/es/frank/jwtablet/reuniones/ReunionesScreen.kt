@@ -2,9 +2,11 @@ package es.frank.jwtablet.reuniones
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.painter.Painter
+import es.frank.jwtablet.data.ListaDeNotas
+import es.frank.jwtablet.ui.Plegable
+import es.frank.jwtablet.ui.giroAlPlegar
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -67,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -310,7 +311,6 @@ private fun SeccionPlegable(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     var abierta by remember(titulo) { mutableStateOf(true) }
-    val giro by animateFloatAsState(if (abierta) 90f else 0f, label = "chevron")
     // La sección entera va encapsulada en una tarjeta con un velo de su color;
     // dentro, la cabecera como en la Guía de actividades impresa: icono
     // cuadrado, título en mayúsculas a la izquierda y una regla del color.
@@ -358,7 +358,7 @@ private fun SeccionPlegable(
                             painterResource(R.drawable.ic_siguiente),
                             contentDescription = null,
                             tint = color,
-                            modifier = Modifier.size(18.dp).rotate(giro),
+                            modifier = Modifier.size(18.dp).giroAlPlegar(abierta, 90f),
                         )
                     }
                     HorizontalDivider(
@@ -368,9 +368,7 @@ private fun SeccionPlegable(
                     )
                 }
             }
-            AnimatedVisibility(visible = abierta) {
-                Column(Modifier.fillMaxWidth(), content = contenido)
-            }
+            Plegable(abierta, Modifier.fillMaxWidth(), contenido)
         }
     }
 }
@@ -440,7 +438,6 @@ private fun PantallaVidaYMinisterio(
 }
 
 /** Un punto o canción del programa, con su duración, párrafos, citas e ilustración. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
     if (parte.type == "cancion") {
@@ -459,16 +456,18 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
         BoxWithConstraints {
             if (maxWidth >= 700.dp) {
                 // El título cruza todo el ancho; debajo, los párrafos a la izquierda
-                // con la ilustración a la derecha; y las citas al final, otra vez a
-                // todo el ancho, para que los chips quepan en una sola línea.
+                // con la ilustración a la derecha; y las referencias al final, otra
+                // vez a todo el ancho, para que quepan en una sola línea.
                 Column {
                     TituloDeParte(parte, color)
-                    Row {
-                        Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte, color) }
-                        Spacer(Modifier.width(24.dp))
-                        Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
+                    Column(Modifier.barraLateral(color)) {
+                        Row {
+                            Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte) }
+                            Spacer(Modifier.width(24.dp))
+                            Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
+                        }
+                        ReferenciasDeParte(parte, onCita)
                     }
-                    ChipsDeParte(parte, color, onCita)
                 }
             } else {
                 Column {
@@ -482,12 +481,27 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
     TituloYCuerpo(parte, color, onCita)
 }
 
-/** El título del punto, sus párrafos y sus citas, sin la ilustración. */
+/** El título del punto y, recogidos por la barrita, sus párrafos y sus referencias. */
 @Composable
 private fun TituloYCuerpo(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
     TituloDeParte(parte, color)
-    CuerpoDeParte(parte, color)
-    ChipsDeParte(parte, color, onCita)
+    if (parte.body.isEmpty() && parte.refs.isEmpty()) return
+    Column(Modifier.barraLateral(color)) {
+        CuerpoDeParte(parte)
+        ReferenciasDeParte(parte, onCita)
+    }
+}
+
+/**
+ * La barrita del color del bloque que recorre el punto por la izquierda, desde el
+ * primer párrafo hasta la última referencia (se pinta en fase de dibujo).
+ */
+private fun Modifier.barraLateral(color: Color): Modifier = padding(top = 2.dp).drawBehind {
+    drawRoundRect(
+        color = color.copy(alpha = 0.22f),
+        size = Size(3.dp.toPx(), size.height),
+        cornerRadius = CornerRadius(1.5.dp.toPx()),
+    )
 }
 
 /**
@@ -519,43 +533,31 @@ private fun TituloDeParte(parte: MeetingPart, color: Color) {
 
 /**
  * Los párrafos del punto. En «Busquemos perlas escondidas» cada párrafo es una
- * pregunta: va más separada y lleva debajo su comentario de preparación.
+ * pregunta: va más separada y lleva debajo su comentario de preparación. La última,
+ * «¿Qué perlas espirituales has encontrado…?», admite varios.
  */
 @Composable
-private fun CuerpoDeParte(parte: MeetingPart, color: Color) {
-    if (parte.body.isEmpty()) return
-    val preguntas = esPuntoDePerlas(parte.text)
-    val acento = color.copy(alpha = 0.22f)
-    // Una barrita del color del bloque recorre el cuerpo por la izquierda, para
-    // que los párrafos queden recogidos bajo su título (se pinta en fase de
-    // dibujo, sin recomponer).
-    Column(
-        Modifier
-            .padding(top = 2.dp)
-            .drawBehind {
-                drawRoundRect(
-                    color = acento,
-                    size = Size(3.dp.toPx(), size.height),
-                    cornerRadius = CornerRadius(1.5.dp.toPx()),
-                )
-            },
-    ) {
-        parte.body.forEach { parrafo ->
-            TextoConCitas(
-                parrafo,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(start = 14.dp, top = if (preguntas) 16.dp else 8.dp),
-            )
-            if (preguntas) {
+private fun CuerpoDeParte(parte: MeetingPart) {
+    val preguntas = hablaDePerlas(parte.text)
+    parte.body.forEachIndexed { i, parrafo ->
+        TextoConCitas(
+            parrafo,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 14.dp, top = if (preguntas) 16.dp else 8.dp),
+        )
+        if (preguntas) {
+            if (i == parte.body.lastIndex && hablaDePerlas(parrafo)) {
+                NotasDePerlas(parrafo)
+            } else {
                 NotaDePreparacion(parrafo)
             }
         }
     }
 }
 
-/** «Busquemos perlas escondidas», en cualquiera de los idiomas del contenido. */
-private fun esPuntoDePerlas(titulo: String): Boolean {
-    val t = titulo.lowercase()
+/** Si el texto menciona las perlas escondidas, en cualquiera de los idiomas del contenido. */
+private fun hablaDePerlas(texto: String): Boolean {
+    val t = texto.lowercase()
     return "perlas" in t || "gems" in t || "perles" in t
 }
 
@@ -567,75 +569,114 @@ private fun esPuntoDePerlas(titulo: String): Boolean {
 @Composable
 private fun NotaDePreparacion(pregunta: String) {
     val notas = LocalNotas.current
-    var texto by rememberSaveable(pregunta, notas) { mutableStateOf(notas.leer(pregunta)) }
-    var editando by rememberSaveable(pregunta, notas) { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
+    var texto by remember(pregunta, notas) { mutableStateOf(notas.leer(pregunta)) }
+    var editando by rememberSaveable(pregunta) { mutableStateOf(false) }
     Column(Modifier.padding(start = 14.dp)) {
         when {
-            editando -> {
-                OutlinedTextField(
-                    value = texto,
-                    onValueChange = { texto = it },
-                    placeholder = { Text(T.comentarioPista) },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-                TextButton(
-                    onClick = {
-                        notas.guardar(pregunta, texto)
-                        texto = texto.trim()
-                        editando = false
-                    },
-                ) { Text(T.guardar) }
+            editando -> CampoDeNota(texto) {
+                notas.guardar(pregunta, it)
+                texto = it.trim()
+                editando = false
             }
-            texto.isNotBlank() -> Surface(
-                onClick = { editando = true },
-                color = scheme.secondaryContainer.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.padding(top = 8.dp),
-            ) {
-                Text(
-                    texto,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-            }
-            else -> Surface(
-                onClick = { editando = true },
-                color = Color.Transparent,
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_estudio),
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        T.anadirComentario,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-            }
+            texto.isNotBlank() -> TarjetaDeNota(texto) { editando = true }
+            else -> BotonDeNota(painterResource(R.drawable.ic_estudio)) { editando = true }
         }
     }
 }
 
+/**
+ * Varios comentarios independientes bajo una misma pregunta: cada uno en su tarjetita
+ * y, al final, un «+» que añade otro. Guardar uno vacío lo quita.
+ */
+@Composable
+private fun NotasDePerlas(pregunta: String) {
+    val notas = LocalNotas.current
+    var lista by remember(pregunta, notas) { mutableStateOf(notas.leerVarias(pregunta)) }
+    // La posición que se está editando; la siguiente a la última es un comentario nuevo.
+    var editando by rememberSaveable(pregunta) { mutableStateOf<Int?>(null) }
+    val guardar: (Int, String) -> Unit = { i, texto ->
+        val nueva = lista.toMutableList()
+        if (i < nueva.size) nueva[i] = texto.trim() else nueva.add(texto.trim())
+        lista = nueva.filter { it.isNotEmpty() }
+        notas.guardarVarias(pregunta, lista)
+        editando = null
+    }
+    Column(Modifier.padding(start = 14.dp)) {
+        lista.forEachIndexed { i, texto ->
+            if (editando == i) {
+                CampoDeNota(texto) { guardar(i, it) }
+            } else {
+                // Con otro campo abierto no se salta, para no perder lo que se está escribiendo.
+                TarjetaDeNota(texto) { if (editando == null) editando = i }
+            }
+        }
+        when (editando) {
+            null -> BotonDeNota(painterResource(R.drawable.ic_anadir)) { editando = lista.size }
+            lista.size -> CampoDeNota("") { guardar(lista.size, it) }
+        }
+    }
+}
 
-/** Las citas de publicación del punto, en chips que fluyen en línea. */
+/** El campo donde se escribe un comentario, con su «Guardar» dentro. */
+@Composable
+private fun CampoDeNota(inicial: String, onGuardar: (String) -> Unit) {
+    var texto by rememberSaveable { mutableStateOf(inicial) }
+    OutlinedTextField(
+        value = texto,
+        onValueChange = { texto = it },
+        placeholder = { Text(T.comentarioPista) },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        // Dentro del campo: debajo lo taparía el teclado de la tablet.
+        trailingIcon = {
+            TextButton(onClick = { onGuardar(texto) }, modifier = Modifier.padding(end = 6.dp)) { Text(T.guardar) }
+        },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
+/** Un comentario ya guardado; al tocarlo se edita. */
+@Composable
+private fun TarjetaDeNota(texto: String, onEditar: () -> Unit) {
+    Text(
+        texto,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))
+            .clickable(onClick = onEditar)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    )
+}
+
+/** El «Añadir comentario» discreto que abre el campo. */
+@Composable
+private fun BotonDeNota(icono: Painter, onClick: () -> Unit) {
+    val tenue = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(end = 10.dp, top = 10.dp, bottom = 10.dp),
+    ) {
+        Icon(icono, contentDescription = null, tint = tenue, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(T.anadirComentario, style = MaterialTheme.typography.labelLarge, color = tenue)
+    }
+}
+
+/** Las publicaciones que cita el punto, al pie de sus párrafos como notas de una revista. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipsDeParte(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
-    if (parte.refs.isNotEmpty()) {
-        FlowRow(modifier = Modifier.padding(start = 14.dp, top = 8.dp)) {
-            parte.refs.forEach { ref -> ChipDeCita(ref, color, onCita) }
-        }
+private fun ReferenciasDeParte(parte: MeetingPart, onCita: (MeetingRef) -> Unit) {
+    if (parte.refs.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        modifier = Modifier.padding(start = 14.dp, top = 4.dp),
+    ) {
+        parte.refs.forEach { ref -> Referencia(ref) { onCita(ref) } }
     }
 }
 
@@ -685,35 +726,27 @@ private fun FilaDeCancion(texto: String, ref: MeetingRef?, onCita: (MeetingRef) 
     }
 }
 
-/** Una cita de publicación (lmd, th, rr…) que se abre en un diálogo al tocarla. */
+/**
+ * Una referencia (lmd, th, rr…) escrita como texto: la abreviatura en azul, igual que
+ * las citas bíblicas, y el nombre de la publicación en cursiva tenue. Abre el extracto.
+ */
 @Composable
-private fun ChipDeCita(ref: MeetingRef, color: Color, onCita: (MeetingRef) -> Unit) {
-    // Discreto: papel sobre papel, con un borde finísimo del color del bloque,
-    // para que no pese más que el propio texto del punto.
-    Surface(
-        onClick = { onCita(ref) },
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = color,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.22f)),
-        modifier = Modifier.padding(end = 8.dp, top = 3.dp, bottom = 3.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 11.dp, vertical = 5.dp)) {
-            // El nombre de la publicación delante; la referencia abreviada, debajo.
-            Text(
-                ref.pub.ifEmpty { ref.label },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+private fun Referencia(ref: MeetingRef, onClick: () -> Unit) {
+    val enlace = MaterialTheme.colorScheme.primary
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = enlace)) { append(ref.label) }
             if (ref.pub.isNotEmpty()) {
-                Text(
-                    ref.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("  ${ref.pub}") }
             }
-        }
-    }
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+    )
 }
 
 /** Lo que necesitan los textos para enlazar sus citas bíblicas con la Biblia. */
@@ -723,21 +756,36 @@ private data class ContextoDeCitas(
 )
 
 /** Lee y guarda los comentarios de preparación (clave: semana y pregunta). */
-private class Notas(val leer: (String) -> String, val guardar: (String, String) -> Unit)
+private class Notas(
+    private val leerClave: (String) -> String?,
+    private val guardarClave: (String, String?) -> Unit,
+) {
+    fun leer(pregunta: String): String = leerClave(clave(pregunta)).orEmpty()
 
-private val LocalNotas = compositionLocalOf { Notas({ "" }, { _, _ -> }) }
+    fun guardar(pregunta: String, texto: String) =
+        guardarClave(clave(pregunta), texto.trim().ifEmpty { null })
+
+    fun leerVarias(pregunta: String): List<String> =
+        ListaDeNotas.leer(guardado = leerClave(claveLista(pregunta)), suelta = leerClave(clave(pregunta)))
+
+    fun guardarVarias(pregunta: String, notas: List<String>) {
+        guardarClave(claveLista(pregunta), ListaDeNotas.escribir(notas))
+        guardarClave(clave(pregunta), null)
+    }
+
+    private fun clave(pregunta: String) = "${pregunta.hashCode()}"
+    private fun claveLista(pregunta: String) = "${clave(pregunta)}_lista"
+}
+
+private val LocalNotas = compositionLocalOf { Notas({ null }, { _, _ -> }) }
 
 @Composable
 private fun recordarNotas(contexto: android.content.Context, prefijo: String): Notas = remember(prefijo) {
     val prefs = Api.get(contexto).prefs
     Notas(
-        leer = { pregunta -> prefs.getString("${prefijo}_${pregunta.hashCode()}", "").orEmpty() },
-        guardar = { pregunta, texto ->
-            prefs.edit().apply {
-                val clave = "${prefijo}_${pregunta.hashCode()}"
-                if (texto.isBlank()) remove(clave) else putString(clave, texto.trim())
-            }.apply()
-        },
+        leerClave = { clave -> prefs.getString("${prefijo}_$clave", null) },
+        // Con un valor null, putString borra la clave.
+        guardarClave = { clave, texto -> prefs.edit().putString("${prefijo}_$clave", texto).apply() },
     )
 }
 
