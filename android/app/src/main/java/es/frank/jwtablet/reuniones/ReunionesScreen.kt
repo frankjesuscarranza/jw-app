@@ -47,7 +47,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
@@ -479,7 +478,7 @@ private fun FilaDeCancion(texto: String, ref: MeetingRef?, onCita: (MeetingRef) 
                     } else {
                         append(texto.substring(0, donde))
                         withStyle(
-                            SpanStyle(color = enlace, textDecoration = TextDecoration.Underline),
+                            SpanStyle(color = enlace, fontWeight = FontWeight.SemiBold),
                         ) { append(tramo) }
                         append(texto.substring(donde + tramo.length))
                     }
@@ -519,27 +518,80 @@ private fun ChipDeCita(ref: MeetingRef, color: Color, onCita: (MeetingRef) -> Un
     }
 }
 
-/** El diálogo con el extracto de la cita: título de la publicación y párrafos citados. */
+/** El número del cántico si la cita es una canción («Canción 119» → 119). */
+private fun numeroDeCancion(etiqueta: String): String? =
+    Regex("(?iu)^(canci[oó]n|song|can[çc][oó])\\s*(\\d+)").find(etiqueta)?.groupValues?.get(2)
+
+/**
+ * El diálogo con el extracto de la cita. Para un cántico, la maqueta del
+ * cancionero: número y título centrados, el nombre del cancionero en
+ * mayúsculas pequeñas, un filete y la letra centrada verso a verso.
+ */
 @Composable
 private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
+    val numero = numeroDeCancion(cita.ref.label)
+    val titulo = cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label
+    val pub = cita.extracto?.pub.orEmpty().ifEmpty { cita.ref.pub }
     AlertDialog(
         onDismissRequest = onCerrar,
         confirmButton = { TextButton(onClick = onCerrar) { Text(T.cerrar) } },
         title = {
-            Column {
-                Text(
-                    cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = Literata,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                val pub = cita.extracto?.pub.orEmpty().ifEmpty { cita.ref.pub }
-                if (pub.isNotEmpty()) {
+            if (numero == null) {
+                Column {
                     Text(
-                        pub,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
+                        titulo,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontFamily = Literata,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (pub.isNotEmpty()) {
+                        Text(
+                            pub,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_cancionero),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    if (pub.isNotEmpty()) {
+                        Text(
+                            pub.uppercase(),
+                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    // «119 · Necesitamos una fe fuerte», con el número en el color primario.
+                    val primario = MaterialTheme.colorScheme.primary
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = primario)) { append(numero) }
+                            append("  ")
+                            append(titulo)
+                        },
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontFamily = Literata,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Box(
+                        Modifier
+                            .padding(top = 12.dp)
+                            .size(width = 56.dp, height = 2.dp)
+                            .background(primario, RoundedCornerShape(1.dp)),
                     )
                 }
             }
@@ -547,8 +599,10 @@ private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
         text = {
             Column(
                 Modifier
+                    .fillMaxWidth()
                     .heightIn(max = 540.dp)
                     .verticalScroll(rememberScrollState()),
+                horizontalAlignment = if (numero == null) Alignment.Start else Alignment.CenterHorizontally,
             ) {
                 when {
                     cita.cargando -> Box(
@@ -562,11 +616,31 @@ private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    else -> cita.extracto?.paragraphs?.forEach { parrafo ->
+                    numero == null -> cita.extracto?.paragraphs?.forEach { parrafo ->
                         Text(
                             parrafo,
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                    }
+
+                    else -> cita.extracto?.paragraphs?.forEach { verso ->
+                        val esMarca = Regex("^\\([^)]+\\)\$").matches(verso)
+                        val nuevaEstrofa = Regex("^\\d+\\.").containsMatchIn(verso)
+                        Text(
+                            if (esMarca) verso.trim('(', ')').uppercase() else verso,
+                            style = if (esMarca) {
+                                MaterialTheme.typography.labelLarge.copy(letterSpacing = 2.sp)
+                            } else {
+                                MaterialTheme.typography.bodyLarge
+                            },
+                            color = if (esMarca) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = if (esMarca || nuevaEstrofa) 16.dp else 3.dp),
                         )
                     }
                 }

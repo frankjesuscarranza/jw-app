@@ -155,8 +155,10 @@ y cada una abre su propia pantalla:
   y párrafos limpios). Una cita
   partida en varios enlaces seguidos del mismo pasaje se fusiona en un chip;
   sus rutas van separadas por comas y el diálogo las encadena. Las
-  canciones son enlaces («Canción 119» en el color primario, subrayado) que
-  abren la letra del cántico en el mismo diálogo: su enlace /wol/pc/ viene
+  canciones son enlaces («Canción 119» en el color primario, sin subrayar)
+  que abren la letra del cántico con la maqueta del cancionero: número en
+  color junto al título, el nombre del cancionero en mayúsculas pequeñas,
+  un filete y la letra centrada verso a verso, con el estribillo marcado: su enlace /wol/pc/ viene
   en el propio título, y en la Atalaya en la cabecera (campo `songRef`).
 - **Estudio de La Atalaya**: título, tema y canción centrados; los
   subtítulos son secciones plegables (granate, con contador) y dentro van
