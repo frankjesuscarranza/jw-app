@@ -282,6 +282,7 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                 ),
         ) {
             val estrecha = maxWidth < 680.dp
+            val holgada = maxWidth >= 1000.dp
             Row(
                 Modifier.fillMaxWidth().height(if (estrecha) 58.dp else 48.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (estrecha) 0.dp else 8.dp, Alignment.CenterHorizontally),
@@ -305,8 +306,12 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                                 Text(nombre, style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, maxLines = 1, softWrap = false)
                             }
                         } else {
+                            // En vertical caben las seis pestañas solo a su ancho natural;
+                            // el mínimo ancho es para que se vean parejas cuando sobra sitio.
                             Row(
-                                Modifier.widthIn(min = 120.dp).padding(horizontal = 18.dp, vertical = 7.dp),
+                                Modifier
+                                    .widthIn(min = if (holgada) 120.dp else 0.dp)
+                                    .padding(horizontal = if (holgada) 18.dp else 12.dp, vertical = 7.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

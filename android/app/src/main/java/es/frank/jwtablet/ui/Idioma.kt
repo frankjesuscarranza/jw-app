@@ -69,6 +69,11 @@ object T {
     val pruebasDeLaApi get() = t("Pruebas de la API", "API tests", "Proves de l'API")
     val olvidar get() = t("Olvidar", "Dismiss", "Descarta")
     val reintentar get() = t("Reintentar", "Try again", "Torna-ho a provar")
+    val citaNoCargada get() = t(
+        "No se pudo cargar. Comprueba la conexión o el servidor.",
+        "Couldn't load it. Check your connection or the server.",
+        "No s'ha pogut carregar. Comprova la connexió o el servidor.",
+    )
     val cerrar get() = t("Cerrar", "Close", "Tanca")
 
     // Texto diario

@@ -158,7 +158,9 @@ y cada una abre su propia pantalla:
   canciones son enlaces («Canción 119» en el color primario, sin subrayar)
   que abren la letra del cántico con la maqueta del cancionero: número en
   color junto al título, el nombre del cancionero en mayúsculas pequeñas,
-  un filete y la letra centrada verso a verso, con el estribillo marcado: su enlace /wol/pc/ viene
+  un filete y la letra centrada verso a verso, con el estribillo marcado: Si
+  el extracto no llega, el diálogo enseña un mensaje claro y traducido con un
+  botón «Reintentar» (nada de errores técnicos en pantalla). su enlace /wol/pc/ viene
   en el propio título, y en la Atalaya en la cabecera (campo `songRef`).
 - **Estudio de La Atalaya**: título, tema y canción centrados; los
   subtítulos son secciones plegables (granate, con contador) y dentro van

@@ -95,7 +95,8 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
                     null
                 }
                 if (extracto == null) {
-                    fallo = r.error ?: T.errorN(r.code, "wol-extract")
+                    // Nada de mensajes técnicos en pantalla: una frase clara y traducida.
+                    fallo = T.citaNoCargada
                     break
                 }
                 if (titulo.isEmpty()) titulo = extracto.title

@@ -145,7 +145,9 @@ fun ReunionesScreen(vm: ReunionesViewModel) {
         }
     }
 
-    ui.cita?.let { cita -> DialogoCita(cita, onCerrar = vm::cerrarCita) }
+    ui.cita?.let { cita ->
+        DialogoCita(cita, onCerrar = vm::cerrarCita, onReintentar = { vm.abrirCita(cita.ref) })
+    }
 }
 
 // ───────────────────────── La portada ─────────────────────────
@@ -528,13 +530,21 @@ private fun numeroDeCancion(etiqueta: String): String? =
  * mayúsculas pequeñas, un filete y la letra centrada verso a verso.
  */
 @Composable
-private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
+private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: () -> Unit) {
     val numero = numeroDeCancion(cita.ref.label)
     val titulo = cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label
+    // Mientras no hay extracto el título es la propia etiqueta («Canción 162»):
+    // anteponerle el número lo duplicaría.
+    val tituloConNumero = numero != null && !titulo.equals(cita.ref.label, ignoreCase = true)
     val pub = cita.extracto?.pub.orEmpty().ifEmpty { cita.ref.pub }
     AlertDialog(
         onDismissRequest = onCerrar,
         confirmButton = { TextButton(onClick = onCerrar) { Text(T.cerrar) } },
+        dismissButton = if (cita.error != null) {
+            { TextButton(onClick = onReintentar) { Text(T.reintentar) } }
+        } else {
+            null
+        },
         title = {
             if (numero == null) {
                 Column {
@@ -577,8 +587,10 @@ private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
                     val primario = MaterialTheme.colorScheme.primary
                     Text(
                         buildAnnotatedString {
-                            withStyle(SpanStyle(color = primario)) { append(numero) }
-                            append("  ")
+                            if (tituloConNumero) {
+                                withStyle(SpanStyle(color = primario)) { append(numero) }
+                                append("  ")
+                            }
                             append(titulo)
                         },
                         style = MaterialTheme.typography.headlineSmall,
