@@ -1,8 +1,11 @@
 package es.frank.jwtablet.reuniones
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import es.frank.jwtablet.ui.Ampliable
+import es.frank.jwtablet.ui.LocalVisor
 import androidx.compose.ui.graphics.painter.Painter
 import es.frank.jwtablet.data.ListaDeNotas
 import es.frank.jwtablet.ui.Plegable
@@ -14,21 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import es.frank.jwtablet.data.Api
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1050,19 +1039,23 @@ private fun ParteDeArticulo(parte: MeetingPart) {
     }
 }
 
-/** Una ilustración al ancho de la columna, con su pie; al tocarla se amplía. */
+/** Una ilustración al ancho de la columna, con su pie; al tocarla crece hasta llenar la pantalla. */
 @Composable
 private fun Ilustracion(imagen: String, pie: String, modifier: Modifier = Modifier) {
-    var ampliada by remember { mutableStateOf(false) }
+    val visor = LocalVisor.current
+    val ampliable = remember(imagen, pie) { Ampliable(imagen, pie) }
     Column(modifier.fillMaxWidth().padding(top = 16.dp)) {
         AsyncImage(
             model = imagen,
             contentDescription = pie.ifEmpty { null },
             contentScale = ContentScale.FillWidth,
+            onSuccess = { ampliable.pintada = it.painter },
             modifier = Modifier
                 .fillMaxWidth()
+                .onPlaced { ampliable.lugar = it }
+                .graphicsLayer { alpha = if (visor.esLaAbierta(ampliable)) 0f else 1f }
                 .clip(RoundedCornerShape(12.dp))
-                .clickable { ampliada = true },
+                .clickable { visor.abrir(ampliable) },
         )
         if (pie.isNotEmpty()) {
             Text(
@@ -1072,77 +1065,6 @@ private fun Ilustracion(imagen: String, pie: String, modifier: Modifier = Modifi
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
-        }
-    }
-
-    if (ampliada) {
-        VisorDeIlustracion(imagen, pie) { ampliada = false }
-    }
-}
-
-/**
- * Visor de ilustración a pantalla completa: fondo oscurecido, la imagen entera
- * con su pie y una cruz; entra y sale con un fundido suave. Se cierra tocando
- * en cualquier parte.
- */
-@Composable
-private fun VisorDeIlustracion(imagen: String, pie: String, onCerrar: () -> Unit) {
-    // El fundido se lleva a mano: visible pasa a true nada más abrirse y a false
-    // al cerrar, esperando a que acabe la animación antes de quitar el diálogo.
-    var visible by remember { mutableStateOf(false) }
-    val alcance = rememberCoroutineScope()
-    val cerrar: () -> Unit = {
-        visible = false
-        alcance.launch {
-            delay(150)
-            onCerrar()
-        }
-    }
-    LaunchedEffect(Unit) { visible = true }
-    Dialog(onDismissRequest = cerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(170)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.9f),
-            exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.94f),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.85f))
-                    .pointerInput(Unit) { detectTapGestures { cerrar() } }
-                    .padding(28.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AsyncImage(
-                        model = imagen,
-                        contentDescription = pie.ifEmpty { null },
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.weight(1f, fill = false).fillMaxWidth().clip(RoundedCornerShape(16.dp)),
-                    )
-                    if (pie.isNotEmpty()) {
-                        Text(
-                            pie,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontStyle = FontStyle.Italic,
-                            color = Color.White.copy(alpha = 0.85f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 14.dp),
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = cerrar,
-                    modifier = Modifier.align(Alignment.TopEnd).size(44.dp),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_cerrar),
-                        contentDescription = T.cerrar,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
         }
     }
 }

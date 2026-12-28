@@ -127,6 +127,8 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     fun open(book: Int, chapter: Int, verse: Int? = null) {
         _verLector.value++
+        // Se va directo al lector: que la pantalla no monte antes la lista de libros.
+        _askBooks.value = false
         val target = verse?.takeIf { it > 0 }?.let { VerseRef(book, chapter, it).id }
         _ui.update {
             it.copy(
@@ -372,7 +374,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val parsed = withContext(Dispatchers.Default) {
-                runCatching { api.json.decodeFromString<Envelope<Chapter>>(r.body).data }
+                runCatching { api.json.decodeFromString<Envelope<Chapter>>(r.body).data?.also { it.indice } }
             }
             val chapter = parsed.getOrNull()
             if (chapter == null || chapter.verses.isEmpty()) {
@@ -424,7 +426,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
                     val r = api.getCached(rutaCapitulo(key), 90 * Api.DIA)
                     if (!r.ok) continue
                     val parsed = withContext(Dispatchers.Default) {
-                        runCatching { api.json.decodeFromString<Envelope<Chapter>>(r.body).data }.getOrNull()
+                        runCatching { api.json.decodeFromString<Envelope<Chapter>>(r.body).data?.also { it.indice } }.getOrNull()
                     }
                     if (parsed != null && parsed.verses.isNotEmpty()) cache[key] = parsed
                 }

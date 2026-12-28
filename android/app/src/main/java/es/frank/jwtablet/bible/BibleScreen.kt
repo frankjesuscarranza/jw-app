@@ -3,6 +3,8 @@ package es.frank.jwtablet.bible
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.withFrameNanos
 import es.frank.jwtablet.ui.Plegable
 import es.frank.jwtablet.ui.giroAlPlegar
 import es.frank.jwtablet.ui.asentarEn
@@ -189,19 +191,17 @@ import androidx.compose.material3.DropdownMenuItem
 import es.frank.jwtablet.data.Almacen
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.Chapter
-import es.frank.jwtablet.data.Commentary
 import es.frank.jwtablet.data.DescargadorBiblia
-import es.frank.jwtablet.data.CrossTarget
-import es.frank.jwtablet.data.Footnote
-import es.frank.jwtablet.data.Media
 import es.frank.jwtablet.data.NumberedBook
-import es.frank.jwtablet.data.Outline
-import es.frank.jwtablet.data.PubReference
 import es.frank.jwtablet.data.plainCitation
-import es.frank.jwtablet.data.sourceMatches
 import es.frank.jwtablet.data.thumbnailUrl
 
 private val ANCHO_LECTURA = 720.dp
+/** A partir de aquí la columna de lectura ya es cómoda y no merece la pena ensancharla. */
+private val ANCHO_COMODO = 640.dp
+private val MARGEN_LECTURA = 32.dp
+/** El panel fijo de anotaciones (pantalla ancha). */
+private val ANCHO_PANEL = 380.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -232,7 +232,7 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
     // estaba delante. Se recuerda el último aviso atendido para no cerrarlo al volver a la
     // pestaña sin que haya pasado nada nuevo.
     val verLector by vm.verLector.collectAsStateWithLifecycle()
-    var verLectorVisto by rememberSaveable { mutableStateOf(0) }
+    var verLectorVisto by rememberSaveable { mutableStateOf(vm.verLector.value) }
     LaunchedEffect(verLector) {
         if (verLector != verLectorVisto) {
             verLectorVisto = verLector
@@ -258,13 +258,24 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
         // a mano, al tocar un versículo o al pedir la introducción. Si está abierto cuando se
         // cambia de libro o de capítulo, se queda abierto y quieto: conserva el último
         // capítulo cargado mientras llega el siguiente (nada de desaparecer y volver).
-        var panelAbierto by remember { mutableStateOf(false) }
+        // Al llegar desde una cita nace ya abierto: no hay nada en pantalla que deslizar.
+        var panelAbierto by remember { mutableStateOf(wide && ui.selected != null) }
         var capituloPanel by remember { mutableStateOf(ui.data) }
         LaunchedEffect(ui.data) { if (ui.data != null) capituloPanel = ui.data }
         LaunchedEffect(ui.selected) { if (wide && ui.selected != null) panelAbierto = true }
 
+        // El ancho del texto no sigue al panel fotograma a fotograma (justificar y partir
+        // palabras de nuevo cada vez es carísimo): si junto al panel cabe una columna
+        // cómoda, es siempre esa; si no, cambia una sola vez, al empezar a abrirse.
+        val conPanel = maxWidth - (ANCHO_PANEL + 1.dp) - MARGEN_LECTURA * 2
+        val anchoTexto = when {
+            wide && (panelAbierto || conPanel >= ANCHO_COMODO) -> conPanel
+            else -> maxWidth - MARGEN_LECTURA * 2
+        }.coerceIn(0.dp, ANCHO_LECTURA)
+
         val reader: @Composable (Modifier) -> Unit = { modifier ->
             Reader(
+                anchoTexto = anchoTexto,
                 ui = ui,
                 info = info[ui.book],
                 onIrLibro = { b -> vm.open(b, 1) },
@@ -351,7 +362,7 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
                                 introTick = introPedida,
                                 onOpenVerse = vm::openVerse,
                                 onIrVersiculo = vm::destacar,
-                                modifier = Modifier.width(380.dp).fillMaxHeight(),
+                                modifier = Modifier.width(ANCHO_PANEL).fillMaxHeight(),
                             )
                         }
                     }
@@ -383,6 +394,7 @@ fun BibleScreen(vm: BibleViewModel = viewModel()) {
 @Composable
 private fun Reader(
     ui: BibleUi,
+    anchoTexto: Dp,
     info: BookInfo?,
     onIrLibro: (Int) -> Unit,
     onIrCapitulo: (Int) -> Unit,
@@ -402,7 +414,8 @@ private fun Reader(
 ) {
     val scheme = MaterialTheme.colorScheme
     // Al volver a la pestaña, la lectura sigue donde estaba.
-    val listState = rememberLazyListState(posicionInicial.first, posicionInicial.second)
+    val inicial = remember { posicionInicial }
+    val listState = rememberLazyListState(inicial.first, inicial.second)
     val chapter = ui.data
     val conPortada = ui.error == null && (ui.loading || chapter != null) && ui.currentBook != null
     // La barra es transparente mientras se ve la portada (la imagen sube por detrás) y se vuelve
@@ -461,7 +474,7 @@ private fun Reader(
                 ui.error != null -> Box(Modifier.padding(top = BARRA_LECTURA)) { ErrorBox(ui.error, onRetry) }
                 ui.loading || chapter != null ->
                     ChapterText(
-                        ui, info, chapter.takeUnless { ui.loading }, listState, onVerse, alAnterior, alSiguiente,
+                        ui, info, chapter.takeUnless { ui.loading }, anchoTexto, listState, inicial, onVerse, alAnterior, alSiguiente,
                         scrollAtendido, onScrollAtendido, onPosicion, empuje, aparicion,
                     )
             }
@@ -655,21 +668,15 @@ private class VistaLector(
     val notas: Set<String>,
 )
 
-private fun versiculosConNotas(chapter: Chapter): Set<String> {
-    val notas = chapter.commentaries.filter { !it.content.isNullOrBlank() }
-    return chapter.verses.filter { v ->
-        val n = v.vsID.toLongOrNull()
-        n != null && notas.any { sourceMatches(it.source, n) }
-    }.map { it.vsID }.toSet()
-}
-
 @Composable
 private fun ChapterText(
     ui: BibleUi,
     info: BookInfo?,
     /** null mientras se carga: se ve la portada y un esqueleto del texto. */
     chapter: Chapter?,
+    anchoTexto: Dp,
     listState: LazyListState,
+    posicionInicial: Pair<Int, Int>,
     onVerse: (String?) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -701,16 +708,7 @@ private fun ChapterText(
     val capMostrado = vista?.capitulo
     val withNotes = vista?.notas ?: emptySet()
     val blocks = remember(capMostrado, colors) { capMostrado?.let { bloquesCacheados(it, withNotes, colors) }.orEmpty() }
-    val introId = remember(capMostrado) {
-        capMostrado?.verses?.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000).toString() }
-    }
-    val hasIntro = remember(capMostrado, introId) {
-        val n = introId?.toLongOrNull()
-        capMostrado != null && (
-            capMostrado.chapterOutlines.any { !it.content.isNullOrBlank() } ||
-                (n != null && capMostrado.commentaries.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) })
-            )
-    }
+    val introId = capMostrado?.indice?.intro
 
     // Cada salto (otro capítulo, una cita, volver a un sitio) se atiende una sola vez: al volver
     // a la pestaña la lectura sigue donde estaba. Ir a un versículo o volver se ve deslizarse.
@@ -740,7 +738,7 @@ private fun ChapterText(
             // paralelo con la despedida: la composición lo encontrará hecho en la caché,
             // sin tirón en el fotograma del relevo.
             val preparado = async(Dispatchers.Default) {
-                val vs = versiculosConNotas(chapter)
+                val vs = chapter.indice.conNotaDeEstudio
                 bloquesCacheados(chapter, vs, colors)
                 vs
             }
@@ -751,7 +749,6 @@ private fun ChapterText(
                 aparicion.snapTo(0f)
             }
             notas = preparado.await()
-            vista = VistaLector(ui.currentBook, info, chapter, notas)
         }
         val atender = ui.scrollTick != scrollAtendido()
         if (atender) onScrollAtendido(ui.scrollTick)
@@ -759,7 +756,7 @@ private fun ChapterText(
         val target = ui.scrollTo.takeIf { atender }
         val index =
             if (target != null) {
-                bloquesCacheados(chapter, notas ?: versiculosConNotas(chapter), colors)
+                bloquesCacheados(chapter, chapter.indice.conNotaDeEstudio, colors)
                     .indexOfFirst { b -> b.ranges.any { it.vs == target } }
             } else {
                 -1
@@ -768,16 +765,19 @@ private fun ChapterText(
         if (esNuevo) {
             // A oscuras el scroll se coloca de golpe donde toque (nadie lo ve) y el texto
             // aparece ya en su sitio con el fundido: nada de viajes al llegar.
-            when {
-                volver != null -> {
-                    empuje.floatValue = 0f
-                    listState.scrollToItem(volver.first, volver.second)
-                }
-                index >= 0 -> {
-                    empuje.floatValue = 0f
-                    listState.scrollToItem(index + 1, -margenArriba.roundToInt())
-                }
-                relevo || atender -> listState.scrollToItem(0)
+            val sitio = when {
+                volver != null -> volver
+                index >= 0 -> index + 1 to -margenArriba.roundToInt()
+                relevo || atender -> 0 to 0
+                // De vuelta al lector sin salto pendiente: donde se dejó.
+                else -> posicionInicial
+            }
+            if (volver != null || index >= 0) empuje.floatValue = 0f
+            // El capítulo y su posición entran en el mismo fotograma. Por separado, la lista
+            // aún no tenía los versículos nuevos y recortaba el salto: se quedaba arriba.
+            withFrameNanos {
+                vista = VistaLector(ui.currentBook, info, chapter, notas.orEmpty())
+                listState.requestScrollToItem(sitio.first, sitio.second)
             }
             aparicion.animateTo(1f, tween(260, easing = LinearOutSlowInEasing))
             return@LaunchedEffect
@@ -798,14 +798,17 @@ private fun ChapterText(
     // Dónde está la lectura, para volver a ella. Solo apunta números: no recompone nada.
     LaunchedEffect(listState, chapter) {
         if (chapter == null) return@LaunchedEffect
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (indice, desplazamiento) -> onPosicion(indice, desplazamiento) }
+        snapshotFlow {
+            // Antes de que haya texto la posición no significa nada: no pisa la guardada.
+            if (vista == null) null
+            else listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { if (it != null) onPosicion(it.first, it.second) }
     }
 
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = MARGEN_LECTURA, end = MARGEN_LECTURA, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item(key = "cabecera") {
@@ -836,7 +839,7 @@ private fun ChapterText(
                         .sangrado(32.dp)
                         .solapar(SOLAPE_LECTURA),
                 ) {
-                    if (hasIntro && introId != null) {
+                    if (introId != null) {
                         TextButton(
                             onClick = { onVerse(introId) },
                             contentPadding = PaddingValues(horizontal = 0.dp),
@@ -865,7 +868,7 @@ private fun ChapterText(
                     translationX = empuje.floatValue * (1f - aparicion.value) * 22.dp.toPx()
                 },
             ) {
-                BlockText(blocks[i], ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerseFijo)
+                BlockText(blocks[i], anchoTexto, ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerseFijo)
             }
         }
         item(key = "pie") {
@@ -904,6 +907,7 @@ private fun TextoEsqueleto(fontSize: Float) {
 @Composable
 private fun BlockText(
     block: Block,
+    ancho: Dp,
     selected: String?,
     marcados: List<String>,
     favoritos: Set<String>,
@@ -988,8 +992,8 @@ private fun BlockText(
     }
     Box(
         Modifier
-            .widthIn(max = ANCHO_LECTURA)
-            .fillMaxWidth()
+            // Fijo aunque la pantalla se esté estrechando: mismo ancho, mismo trazado.
+            .requiredWidth(ancho)
             .padding(start = start, top = top),
     ) {
         val tinte = remember(scheme) { scheme.primary.copy(alpha = 0.09f) }
@@ -2667,17 +2671,17 @@ private fun PanelAnotaciones(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val grupos = remember(chapter) { versiculosAnotados(chapter) }
-    val introVs = remember(chapter) {
-        chapter.verses.firstOrNull()?.vsID?.toLongOrNull()?.let { (it / 1000 * 1000) }
-            ?.takeIf { intro ->
-                chapter.chapterOutlines.any { !it.content.isNullOrBlank() } || tieneAnotaciones(chapter, intro)
-            }?.toString()
-    }
+    val grupos = chapter.indice.anotados
+    val introVs = chapter.indice.intro
     var introAbierta by remember(chapter) { mutableStateOf(false) }
-    val estado = rememberLazyListState()
     // Los grupos de versículos van detrás de la introducción (si la hay) y del título.
     val delante = (if (introVs != null) 1 else 0) + 1
+    // Al abrirse con un versículo elegido nace ya colocado en sus notas: recorrer la lista
+    // hasta ellas obligaba a componer las de todos los versículos del camino.
+    val estado = rememberLazyListState(
+        remember { grupos.indexOf(seleccionado).let { if (it >= 0) it + delante else 0 } },
+    )
+    val tramo = with(LocalDensity.current) { 160.dp.toPx() }
     // El enlace «Introducción y esquema» de la portada despliega la introducción.
     LaunchedEffect(introTick) {
         if (introTick > 0 && introVs != null) {
@@ -2689,16 +2693,12 @@ private fun PanelAnotaciones(
     LaunchedEffect(chapter) { if (seleccionado == null) estado.scrollToItem(0) }
     // Un tick por selección: mueve la lista y enciende el pulso aunque se repita el versículo.
     var tick by remember(chapter) { mutableIntStateOf(0) }
-    var abriendo by remember { mutableStateOf(true) }
     LaunchedEffect(seleccionado, grupos) {
         val indice = grupos.indexOf(seleccionado)
         if (indice >= 0) {
             tick++
-            // Si el panel se está abriendo ahora mismo, que termine de expandirse antes.
-            if (abriendo) delay(340)
-            estado.animateScrollToItem(indice + delante)
+            estado.asentarEn(indice + delante, 0, tramo)
         }
-        abriendo = false
     }
     val body = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = Literata,
@@ -2782,20 +2782,6 @@ private fun PanelAnotaciones(
     }
 }
 
-/** Si un versículo (o la introducción, con su vsID acabado en 000) tiene anotaciones. */
-private fun tieneAnotaciones(chapter: Chapter, n: Long) =
-    chapter.commentaries.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) } ||
-        chapter.footnotes.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) } ||
-        chapter.crossReferences.any { sourceMatches(it.source, n) } ||
-        chapter.multimedia.any { sourceMatches(it.source, n) } ||
-        chapter.pubReferences.any { !it.content.isNullOrBlank() && sourceMatches(it.source, n) }
-
-/** Qué versículos del capítulo tienen anotaciones (la introducción va aparte). */
-private fun versiculosAnotados(chapter: Chapter): List<String> =
-    chapter.verses.filter { v ->
-        v.vsID.toLongOrNull()?.let { tieneAnotaciones(chapter, it) } == true
-    }.map { it.vsID }
-
 /** Las anotaciones de un versículo en el panel fijo: cabecera y secciones, con realce al llegar. */
 @Composable
 private fun GrupoDeAnotaciones(
@@ -2858,16 +2844,6 @@ private fun GrupoDeAnotaciones(
 
 /** Las secciones de notas de UN versículo: estudio, pies, referencias, multimedia, esquema. */
 @OptIn(ExperimentalLayoutApi::class)
-/** Las anotaciones de un versículo, ya filtradas del capítulo. */
-private data class NotasDelVersiculo(
-    val notes: List<Commentary>,
-    val footnotes: List<Footnote>,
-    val targets: List<CrossTarget>,
-    val media: List<Media>,
-    val pubs: List<PubReference>,
-    val outlines: List<Outline>,
-)
-
 @Composable
 private fun SeccionesDeNotas(
     chapter: Chapter,
@@ -2876,24 +2852,12 @@ private fun SeccionesDeNotas(
     onOpenVerse: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // Recordado por (capítulo, versículo): estos seis filtros recorren todas las anotaciones
-    // del capítulo y se ejecutaban en cada recomposición de cada grupo del panel.
-    val anotaciones = remember(chapter, vs) {
-        val n = vs.toLongOrNull() ?: 0L
-        val isIntro = vs.endsWith("000")
-        NotasDelVersiculo(
-            notes = chapter.commentaries.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) },
-            footnotes = chapter.footnotes.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) },
-            targets = chapter.crossReferences.filter { sourceMatches(it.source, n) }.flatMap { it.targets },
-            media = chapter.multimedia.filter { sourceMatches(it.source, n) },
-            pubs = chapter.pubReferences.filter { !it.content.isNullOrBlank() && sourceMatches(it.source, n) },
-            outlines = if (isIntro) chapter.chapterOutlines.filter { !it.content.isNullOrBlank() } else emptyList(),
-        )
+    val anotaciones = chapter.indice.de(vs)
+    val (notes, footnotes, targets, media, pubs) = anotaciones
+    val outlines = remember(chapter, vs) {
+        if (vs.endsWith("000")) chapter.chapterOutlines.filter { !it.content.isNullOrBlank() } else emptyList()
     }
-    val (notes, footnotes, targets, media, pubs, outlines) = anotaciones
-
-    val empty = notes.isEmpty() && footnotes.isEmpty() && targets.isEmpty() &&
-        media.isEmpty() && pubs.isEmpty() && outlines.isEmpty()
+    val empty = anotaciones.vacias && outlines.isEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (empty) {

@@ -83,6 +83,7 @@ import es.frank.jwtablet.bible.BibleViewModel
 import es.frank.jwtablet.inicio.InicioScreen
 import es.frank.jwtablet.pruebas.PruebasScreen
 import es.frank.jwtablet.perfil.PerfilScreen
+import es.frank.jwtablet.ui.ConVisor
 import es.frank.jwtablet.ui.JwTheme
 
 class MainActivity : ComponentActivity() {
@@ -115,7 +116,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContent {
-            JwTheme { App() }
+            JwTheme { ConVisor { App() } }
         }
     }
 }

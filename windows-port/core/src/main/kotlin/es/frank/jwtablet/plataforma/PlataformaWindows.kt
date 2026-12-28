@@ -126,7 +126,7 @@ class PreferenciasArchivoWindows(private val archivo: File) : Preferencias {
 }
 
 /** Integración con escritorio Windows vía java.awt.Desktop y fallback shell nativo. */
-class IntegracionWindows(override val versionInstalada: String = "0.6.26") : IntegracionSistema {
+class IntegracionWindows(override val versionInstalada: String = "0.6.27") : IntegracionSistema {
     override val soportaCompartirNativo: Boolean = false
 
     override fun abrirPdf(archivo: File): Boolean {
@@ -167,7 +167,7 @@ class IntegracionWindows(override val versionInstalada: String = "0.6.26") : Int
     override fun compartirTexto(texto: String) = copiarTexto(texto)
 }
 
-fun crearEntornoWindows(version: String = "0.6.26"): EntornoPlataforma {
+fun crearEntornoWindows(version: String = "0.6.27"): EntornoPlataforma {
     val rutas = RutasWindows()
     return EntornoPlataforma(
         rutas = rutas,

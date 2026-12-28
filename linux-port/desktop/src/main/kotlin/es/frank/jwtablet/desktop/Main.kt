@@ -82,6 +82,7 @@ import es.frank.jwtablet.pruebas.PruebasViewModel
 import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.reuniones.ReunionesViewModel
 import es.frank.jwtablet.ui.BackHandler
+import es.frank.jwtablet.ui.ConVisor
 import es.frank.jwtablet.ui.JwTheme
 import es.frank.jwtablet.ui.LocalEntorno
 import es.frank.jwtablet.ui.NavegacionAtras
@@ -140,10 +141,12 @@ fun main() = application {
         CompositionLocalProvider(LocalEntorno provides entorno) {
             JwTheme {
                 key(idiomaActivo, reinicioTick) {
-                    App(
-                        entorno = entorno,
-                        onReiniciarContenido = { reinicioTick++ },
-                    )
+                    ConVisor {
+                        App(
+                            entorno = entorno,
+                            onReiniciarContenido = { reinicioTick++ },
+                        )
+                    }
                 }
             }
         }

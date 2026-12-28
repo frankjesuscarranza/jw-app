@@ -80,7 +80,16 @@ actualiza este documento en el mismo cambio.
   versículo es instantánea y ocurre con el alfa a cero: se aterriza ya
   colocado y el texto entra fundiéndose, sin viaje de scroll a la vista. Si el
   selector de libros estaba delante, se cierra solo (`verLector` en el
-  ViewModel avisa de cada apertura).
+  ViewModel avisa de cada apertura). El capítulo y su posición se publican en
+  el mismo fotograma (`requestScrollToItem`): por separado, la lista aún no
+  tenía los versículos y se quedaba arriba del todo.
+- El salto a la Biblia no puede dar tirones. Tres reglas: las anotaciones se
+  reparten por versículo una sola vez, al cargar y en segundo plano
+  (`Chapter.indice`, `data/IndiceDeNotas.kt`; nunca filtrar el capítulo entero
+  por cada versículo); el panel nace ya abierto y colocado en las notas del
+  versículo, sin componer las del camino; y el ancho del texto (`anchoTexto`)
+  es fijo mientras el panel se abre, porque volver a justificarlo en cada
+  fotograma es lo más caro de la pantalla.
 - Panel de anotaciones (pantalla ancha, `PanelAnotaciones`): a la derecha,
   plegado al abrir un libro desde el selector; se abre con el botón de la barra
   (ic_lista), al tocar un versículo o al pedir la introducción, con la
@@ -149,9 +158,11 @@ y cada una abre su propia pantalla:
   cabecera del bloque, la hereda su primer punto; en pantalla ancha —columna
   de 700 dp o más: tablet horizontal y escritorio— la ilustración se pone a
   la derecha del texto, como en una revista, para no comerse media pantalla
-  de alto; y al tocar cualquier ilustración se abre ampliada en un visor a
-  pantalla completa con fondo oscuro, que se cierra tocando en cualquier
-  parte o con su cruz). Cada sección (Tesoros, Maestros, Vida Cristiana,
+  de alto; y al tocar cualquier ilustración crece desde su sitio hasta llenar
+  la pantalla, con fondo oscuro, y al cerrar —tocando en cualquier parte, con
+  la cruz o con atrás/Escape— vuelve a él. El visor es `ui/Visor.kt`: vive en
+  la raíz de la app (`ConVisor`), mueve la misma imagen ya pintada solo en
+  fase de dibujo y pide la versión grande al llegar, no a mitad de camino). Cada sección (Tesoros, Maestros, Vida Cristiana,
   y las de la Atalaya) va **encapsulada en una tarjeta** con un velo de su
   color y esquinas redondeadas; dentro, el cuerpo de cada punto queda
   recogido, desde el primer párrafo hasta la última referencia, con una

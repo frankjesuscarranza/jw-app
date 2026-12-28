@@ -62,7 +62,10 @@ data class Chapter(
     val chapterOutlines: List<Outline> = emptyList(),
     val multimedia: List<Media> = emptyList(),
     val pubReferences: List<PubReference> = emptyList(),
-)
+) {
+    /** Sus anotaciones repartidas por versículo; se calcula una vez (al cargar, en segundo plano). */
+    val indice: IndiceDeNotas by lazy { IndiceDeNotas(this) }
+}
 
 @Serializable
 data class Verse(
@@ -133,16 +136,15 @@ data class PubReference(
 )
 
 /**
- * `source` puede ser un versículo ("40001003"), un rango ("40001001-40001017")
+ * Los versículos que abarca un `source`: un vsID suelto, un rango («40005003-40005005»)
  * o varios separados por comas.
  */
-fun sourceMatches(source: String?, vs: Long): Boolean {
-    if (source.isNullOrBlank()) return false
-    return source.split(',').any { parte ->
+fun tramosDeSource(source: String?): List<LongRange> {
+    if (source.isNullOrBlank()) return emptyList()
+    return source.split(',').mapNotNull { parte ->
         val extremos = parte.trim().split('-')
-        val desde = extremos[0].toLongOrNull() ?: return@any false
-        val hasta = extremos.getOrNull(1)?.toLongOrNull() ?: desde
-        vs in desde..hasta
+        val desde = extremos[0].toLongOrNull() ?: return@mapNotNull null
+        desde..(extremos.getOrNull(1)?.toLongOrNull() ?: desde)
     }
 }
 
