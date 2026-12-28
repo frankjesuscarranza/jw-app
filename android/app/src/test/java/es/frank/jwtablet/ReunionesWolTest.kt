@@ -146,6 +146,20 @@ class ReunionesWolTest {
     }
 
     @Test
+    fun `las canciones enlazan con su letra en el cancionero`() {
+        val programa = ReunionesWol.programa(fixture("wol-mwb.html"), "https://wol.jw.org")
+        val canciones = programa.filter { it.type == "cancion" }
+        assertTrue(canciones.isNotEmpty())
+        // La primera («Canción 128 y oración…») trae el enlace /wol/pc/ del título.
+        val primera = canciones.first()
+        assertEquals("Canción 128", primera.refs.single().label)
+        assertTrue(primera.refs.single().path.startsWith("/wol/pc/"))
+
+        val estudio = ReunionesWol.atalaya(fixture("wol-w.html"), "Título")
+        assertTrue(estudio.songRef != null && estudio.songRef!!.label.startsWith("CANCIÓN 135"))
+    }
+
+    @Test
     fun `la figura pegada a la cabecera del bloque la hereda su primer punto`() {
         val programa = ReunionesWol.programa(fixture("wol-mwb.html"), "https://wol.jw.org")
         // En el fixture hay una figura pegada a la cabecera «SEAMOS MEJORES MAESTROS»:

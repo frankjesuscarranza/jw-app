@@ -144,8 +144,8 @@ y cada una abre su propia pantalla:
   izquierda como el impreso —«1. Título (10 mins.)», con la duración al
   final de la línea en tenue—, sus párrafos con sangría francesa, su
   ilustración con pie encima del título, como el impreso (`AsyncImage` de
-  Coil, ancho contenido y centrada; si la figura viene pegada a la cabecera
-  del bloque, la hereda su primer punto) y
+  Coil, al ancho de la columna de lectura; si la figura viene pegada a la
+  cabecera del bloque, la hereda su primer punto) y
   sus **citas
   de publicación tocables** (lmd, th, rr, w, it…): chips con el nombre real
   de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
@@ -154,7 +154,10 @@ y cada una abre su propia pantalla:
   mano—, y que abren un diálogo con el extracto citado (título, publicación
   y párrafos limpios). Una cita
   partida en varios enlaces seguidos del mismo pasaje se fusiona en un chip;
-  sus rutas van separadas por comas y el diálogo las encadena.
+  sus rutas van separadas por comas y el diálogo las encadena. Las
+  canciones son enlaces («Canción 119» en el color primario, subrayado) que
+  abren la letra del cántico en el mismo diálogo: su enlace /wol/pc/ viene
+  en el propio título, y en la Atalaya en la cabecera (campo `songRef`).
 - **Estudio de La Atalaya**: título, tema y canción centrados; los
   subtítulos son secciones plegables (granate, con contador) y dentro van
   cada pregunta sobre su párrafo y las ilustraciones con su pie en el punto

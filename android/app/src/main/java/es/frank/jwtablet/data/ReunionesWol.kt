@@ -109,9 +109,11 @@ object ReunionesWol {
                     }
                     figuraPendiente = "" to ""
                 }
-                // Las citas de publicación del punto (lmd, th, rr…), para abrirlas al toque.
+                // Las citas de publicación del punto (lmd, th, rr…), para abrirlas al
+                // toque. En una canción el enlace está en el propio título y lleva a
+                // su letra en el cancionero.
                 val citas = fusionarCitas(
-                    CITA_PC.findAll(trozo)
+                    CITA_PC.findAll(if (tipo == "cancion") interior else trozo)
                         .map { MeetingRef(limpiar(it.groupValues[2]), it.groupValues[1]) }
                         .filter { it.label.isNotEmpty() }
                         .distinctBy { it.path }
@@ -134,8 +136,12 @@ object ReunionesWol {
         val cancion = PARRAFO.findAll(cabecera)
             .map { limpiar(it.groupValues[1]) }
             .firstOrNull { CANCION.containsMatchIn(it) } ?: ""
+        // El enlace de la canción en la cabecera lleva a su letra en el cancionero.
+        val refCancion = CITA_PC.findAll(cabecera)
+            .map { MeetingRef(limpiar(it.groupValues[2]), it.groupValues[1]) }
+            .firstOrNull { CANCION.containsMatchIn(it.label) }
         val tema = TEMA.find(contenidoW)?.let { limpiar(it.groupValues[1]) } ?: ""
-        return WatchtowerStudy(title = limpiar(titulo), theme = tema, song = cancion)
+        return WatchtowerStudy(title = limpiar(titulo), theme = tema, song = cancion, songRef = refCancion)
     }
 
     /** Los párrafos de desarrollo de un punto, sin la duración ya extraída ni los campos de respuesta. */

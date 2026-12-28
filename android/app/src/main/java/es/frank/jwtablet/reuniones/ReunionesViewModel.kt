@@ -131,7 +131,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
             val anio = lunes.get(campos.weekBasedYear())
             val numero = lunes.get(campos.weekOfWeekBasedYear())
             val r = api.getCached(
-                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=9",
+                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=10",
                 30 * Api.DIA,
             )
             val semana = if (r.ok) {

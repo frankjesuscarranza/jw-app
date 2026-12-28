@@ -33,6 +33,8 @@ interface WatchtowerStudy {
   title: string
   theme: string
   song: string
+  /** El enlace a la letra de la canción en el cancionero, si lo hay. */
+  songRef: MeetingRef | null
   body: MeetingPart[]
 }
 
@@ -167,7 +169,8 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
     // separadas por comas, para pedirlas todas al abrirla.
     const vistas = new Set<string>()
     const refs: MeetingRef[] = []
-    for (const cita of trozo.matchAll(CITA_PC)) {
+    // En una canción el enlace está en el propio título y lleva a su letra.
+    for (const cita of (tipo === 'cancion' ? interior : trozo).matchAll(CITA_PC)) {
       const label = limpiar(cita[2])
       if (!label || vistas.has(cita[1])) continue
       vistas.add(cita[1])
@@ -198,8 +201,19 @@ const atalaya = (contenidoW: string, titulo: string): WatchtowerStudy => {
   const cabecera = CABECERA.exec(contenidoW)?.[0] ?? ''
   const cancion =
     [...cabecera.matchAll(PARRAFO)].map((m) => limpiar(m[1])).find((t) => CANCION.test(t)) ?? ''
+  // El enlace de la canción en la cabecera lleva a su letra en el cancionero.
+  const refCancion =
+    [...cabecera.matchAll(CITA_PC)]
+      .map((m) => ({ label: limpiar(m[2]), path: m[1], pub: '' }))
+      .find((r) => CANCION.test(r.label)) ?? null
   const tema = TEMA.exec(contenidoW)?.[1]
-  return { title: limpiar(titulo), theme: tema ? limpiar(tema) : '', song: cancion, body: [] }
+  return {
+    title: limpiar(titulo),
+    theme: tema ? limpiar(tema) : '',
+    song: cancion,
+    songRef: refCancion,
+    body: []
+  }
 }
 
 /** El artículo de estudio entero: subtítulos, preguntas, párrafos e ilustraciones. */
@@ -236,7 +250,7 @@ const wolOptions = {
 }
 
 /**
- * Baja y parsea la semana entera; cacheada un día. La «v9» de la clave debe ir
+ * Baja y parsea la semana entera; cacheada un día. La «v10» de la clave debe ir
  * a la par con la `v` que manda la app en la ruta /meetings.
  */
 const fetchWeek = defineCachedFunction(
@@ -304,7 +318,7 @@ const fetchWeek = defineCachedFunction(
   },
   {
     getKey: (langwritten: JwLangCode, year: number, week: number) =>
-      `v9-${langwritten}-${year}-${week}`,
+      `v10-${langwritten}-${year}-${week}`,
     maxAge: 60 * 60 * 24,
     name: 'meetingsWolService.fetchWeek'
   }

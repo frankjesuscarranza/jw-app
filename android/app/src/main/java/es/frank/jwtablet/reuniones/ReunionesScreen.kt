@@ -47,6 +47,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
@@ -133,7 +134,7 @@ fun ReunionesScreen(vm: ReunionesViewModel) {
                     PantallaVidaYMinisterio(semana, onVolver = vm::volver, onCita = vm::abrirCita)
 
                 ui.pantalla == ReunionesViewModel.ATALAYA ->
-                    PantallaAtalaya(semana, onVolver = vm::volver)
+                    PantallaAtalaya(semana, onVolver = vm::volver, onCita = vm::abrirCita)
 
                 else -> Portada(
                     semana = semana,
@@ -395,23 +396,11 @@ private fun PantallaVidaYMinisterio(
 @Composable
 private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
     if (parte.type == "cancion") {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 14.dp),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_cancionero),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                if (parte.detail.isEmpty()) parte.text else "${parte.text} (${parte.detail})",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        FilaDeCancion(
+            texto = if (parte.detail.isEmpty()) parte.text else "${parte.text} (${parte.detail})",
+            ref = parte.refs.firstOrNull(),
+            onCita = onCita,
+        )
         return
     }
     // La ilustración del punto va encima del título, como en el cuaderno.
@@ -452,6 +441,52 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
     if (parte.refs.isNotEmpty()) {
         FlowRow(modifier = Modifier.padding(start = 14.dp, top = 8.dp)) {
             parte.refs.forEach { ref -> ChipDeCita(ref, color, onCita) }
+        }
+    }
+}
+
+/**
+ * Una canción del programa. Si trae enlace al cancionero, el «Canción 119» se
+ * pinta como enlace y al tocarlo se abre la letra en el diálogo de citas.
+ */
+@Composable
+private fun FilaDeCancion(texto: String, ref: MeetingRef?, onCita: (MeetingRef) -> Unit) {
+    Surface(
+        onClick = { ref?.let(onCita) },
+        enabled = ref != null,
+        color = Color.Transparent,
+        modifier = Modifier.padding(top = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(R.drawable.ic_cancionero),
+                contentDescription = null,
+                tint = if (ref != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            val enlace = MaterialTheme.colorScheme.primary
+            Text(
+                buildAnnotatedString {
+                    val tramo = ref?.label.orEmpty()
+                    val donde = if (tramo.isEmpty()) -1 else texto.indexOf(tramo)
+                    if (donde < 0) {
+                        append(texto)
+                    } else {
+                        append(texto.substring(0, donde))
+                        withStyle(
+                            SpanStyle(color = enlace, textDecoration = TextDecoration.Underline),
+                        ) { append(tramo) }
+                        append(texto.substring(donde + tramo.length))
+                    }
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -544,7 +579,7 @@ private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit) {
 // ───────────────────────── El estudio de La Atalaya ─────────────────────────
 
 @Composable
-private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit) {
+private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: (MeetingRef) -> Unit) {
     BotonVolver(onVolver)
     val estudio: WatchtowerStudy? = semana.wt
     if (estudio == null) {
@@ -576,22 +611,10 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit) {
     }
     if (estudio.song.isNotEmpty()) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         ) {
-            Icon(
-                painterResource(R.drawable.ic_cancionero),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                estudio.song,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            FilaDeCancion(texto = estudio.song, ref = estudio.songRef, onCita = onCita)
         }
     }
     agrupar(estudio.body).forEach { (seccion, partes) ->
@@ -632,19 +655,15 @@ private fun ParteDeArticulo(parte: MeetingPart) {
     }
 }
 
-/** Una ilustración, más pequeña que el ancho de lectura y centrada, con su pie debajo. */
+/** Una ilustración al ancho de la columna de lectura, con su pie debajo. */
 @Composable
 private fun Ilustracion(imagen: String, pie: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         AsyncImage(
             model = imagen,
             contentDescription = pie.ifEmpty { null },
             contentScale = ContentScale.FillWidth,
             modifier = Modifier
-                .widthIn(max = 460.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp)),
         )
@@ -654,8 +673,7 @@ private fun Ilustracion(imagen: String, pie: String) {
                 style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 460.dp).padding(top = 6.dp),
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
     }

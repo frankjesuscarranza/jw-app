@@ -275,6 +275,8 @@ data class WatchtowerStudy(
     val title: String,
     val theme: String = "",
     val song: String = "",
+    /** El enlace a la letra de la canción en el cancionero, si lo hay. */
+    val songRef: MeetingRef? = null,
     /** El artículo entero: subtítulos, preguntas y párrafos, en orden. */
     val body: List<MeetingPart> = emptyList(),
 )
