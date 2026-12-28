@@ -1,7 +1,6 @@
 package es.frank.jwtablet.bible
 
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import es.frank.jwtablet.ui.asentarEn
 import androidx.compose.animation.scaleIn
@@ -34,8 +33,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.mutableIntStateOf
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.TextLayoutResult
@@ -68,7 +65,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.activity.compose.BackHandler
+import es.frank.jwtablet.ui.BackHandler
 import es.frank.jwtablet.ui.Esqueleto
 import es.frank.jwtablet.ui.ParrafoEsqueleto
 import es.frank.jwtablet.ui.rememberPulso
@@ -102,9 +99,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
+import es.frank.jwtablet.ui.LocalEntorno
 import androidx.compose.ui.unit.Dp
-import coil.request.ImageRequest
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -163,7 +161,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
@@ -179,10 +178,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
-import es.frank.jwtablet.R
-import androidx.activity.ComponentActivity
+import coil3.compose.AsyncImage
+import jw_app_linux.desktop.generated.resources.Res
+import jw_app_linux.desktop.generated.resources.ic_ajustes
+import jw_app_linux.desktop.generated.resources.ic_anterior
+import jw_app_linux.desktop.generated.resources.ic_atras
+import jw_app_linux.desktop.generated.resources.ic_cerrar
+import jw_app_linux.desktop.generated.resources.ic_compartir
+import jw_app_linux.desktop.generated.resources.ic_copiar
+import jw_app_linux.desktop.generated.resources.ic_descargar
+import jw_app_linux.desktop.generated.resources.ic_desplegar
+import jw_app_linux.desktop.generated.resources.ic_estrella
+import jw_app_linux.desktop.generated.resources.ic_estrella_llena
+import jw_app_linux.desktop.generated.resources.ic_hecho
+import jw_app_linux.desktop.generated.resources.ic_libro
+import jw_app_linux.desktop.generated.resources.ic_lista
+import jw_app_linux.desktop.generated.resources.ic_papelera
+import jw_app_linux.desktop.generated.resources.ic_siguiente
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import es.frank.jwtablet.data.Almacen
@@ -204,7 +216,7 @@ private val ANCHO_LECTURA = 720.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BibleScreen(vm: BibleViewModel = viewModel()) {
+fun BibleScreen(vm: BibleViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     // Selector de libro y capítulo: ocupa toda la pantalla mientras está abierto.
     // Si se entró por la pestaña, arranca ya en el selector: el lector ni se compone.
@@ -488,12 +500,12 @@ private fun Reader(
                 }
                 Spacer(Modifier.width(10.dp))
                 // Las flechas viven pegadas al capítulo, que es lo que cambian.
-                BotonRedondo(R.drawable.ic_anterior, T.capAnterior, alAnterior)
+                BotonRedondo(Res.drawable.ic_anterior, T.capAnterior, alAnterior)
                 Spacer(Modifier.width(6.dp))
-                BotonRedondo(R.drawable.ic_siguiente, T.capSiguiente, alSiguiente)
+                BotonRedondo(Res.drawable.ic_siguiente, T.capSiguiente, alSiguiente)
                 Spacer(Modifier.weight(1f))
                 if (onPanel != null) {
-                    BotonRedondo(R.drawable.ic_lista, T.anotaciones, onPanel)
+                    BotonRedondo(Res.drawable.ic_lista, T.anotaciones, onPanel)
                     Spacer(Modifier.width(6.dp))
                 }
                 AjustesDeLectura(ui.fontSize, onFont)
@@ -504,7 +516,7 @@ private fun Reader(
             )
         }
 
-        val contexto = LocalContext.current
+        val entorno = LocalEntorno.current
         val portapapeles = LocalClipboardManager.current
         val seleccion = {
             val cap = ui.data
@@ -517,16 +529,13 @@ private fun Reader(
             onCopiar = {
                 seleccion()?.let {
                     portapapeles.setText(AnnotatedString(it))
-                    Toast.makeText(contexto, T.copiado, Toast.LENGTH_SHORT).show()
+                    entorno.sistema.copiarTexto(it)
                 }
             },
             onCompartir = {
                 seleccion()?.let {
-                    val envio = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, it)
-                    }
-                    contexto.startActivity(Intent.createChooser(envio, null))
+                    portapapeles.setText(AnnotatedString(it))
+                    entorno.sistema.compartirTexto(it)
                 }
             },
             onFavorito = onFavoritos,
@@ -575,25 +584,25 @@ private fun BarraSeleccion(
                 )
                 Spacer(Modifier.width(10.dp))
                 TextButton(onClick = onCopiar) {
-                    Icon(painterResource(R.drawable.ic_copiar), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(Res.drawable.ic_copiar), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(T.copiar)
                 }
                 TextButton(onClick = onCompartir) {
-                    Icon(painterResource(R.drawable.ic_compartir), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(Res.drawable.ic_compartir), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(T.compartir)
                 }
                 IconButton(onClick = onFavorito) {
                     Icon(
-                        painterResource(if (favorito) R.drawable.ic_estrella_llena else R.drawable.ic_estrella),
+                        painterResource(if (favorito) Res.drawable.ic_estrella_llena else Res.drawable.ic_estrella),
                         contentDescription = if (favorito) "Quitar de favoritos" else T.guardarFavoritos,
                         tint = if (favorito) scheme.primary else scheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = onCerrar) {
                     Icon(
-                        painterResource(R.drawable.ic_cerrar),
+                        painterResource(Res.drawable.ic_cerrar),
                         contentDescription = T.cerrarSeleccion,
                         tint = scheme.onSurfaceVariant,
                     )
@@ -1357,7 +1366,7 @@ private fun NavChip(text: String, description: String, onClick: () -> Unit, modi
                 modifier = Modifier.weight(1f, fill = false),
             )
             Icon(
-                painterResource(R.drawable.ic_desplegar),
+                painterResource(Res.drawable.ic_desplegar),
                 contentDescription = description,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1400,7 +1409,7 @@ private fun Picker(
             if (picked != null) {
                 TextButton(onClick = { onPickedBook(null) }) {
                     Icon(
-                        painterResource(R.drawable.ic_atras),
+                        painterResource(Res.drawable.ic_atras),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -1421,11 +1430,11 @@ private fun Picker(
             if (picked != null) {
                 // Dentro de un libro, la X vuelve a la selección de libros.
                 IconButton(onClick = { onPickedBook(null) }) {
-                    Icon(painterResource(R.drawable.ic_cerrar), contentDescription = T.cerrar)
+                    Icon(painterResource(Res.drawable.ic_cerrar), contentDescription = T.cerrar)
                 }
             } else if (cerrable) {
                 IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_cerrar), contentDescription = T.cerrar)
+                    Icon(painterResource(Res.drawable.ic_cerrar), contentDescription = T.cerrar)
                 }
             }
         } }
@@ -1448,10 +1457,11 @@ private fun Picker(
                 label = "libros-capitulos",
             ) { libro ->
                 if (libro == null) {
-                    val configuracion = LocalConfiguration.current
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val apaisado = maxWidth > maxHeight
                     // Al cambiar de Biblia la lista nueva entra con un fundido suave.
                     Crossfade(ui.books, animationSpec = tween(350), label = "cambio-biblia") { libros ->
-                    if (configuracion.screenWidthDp > configuracion.screenHeightDp) {
+                    if (apaisado) {
                         LibrosDeUnVistazo(libros, onPick, onPickedBook)
                     } else LazyVerticalGrid(
                         columns = GridCells.Adaptive(128.dp),
@@ -1485,6 +1495,7 @@ private fun Picker(
                             }
                         }
                         items(libros.filter { it.number >= 40 }, key = { it.number }) { tile(it) }
+                    }
                     }
                     }
                 }
@@ -1604,7 +1615,7 @@ private fun PortadaLibro(
         }
         if (imagen != null) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(imagen)
+                model = ImageRequest.Builder(LocalPlatformContext.current).data(imagen)
                     .placeholderMemoryCacheKey(previa)
                     .build(),
                 contentDescription = book.images.firstOrNull()?.caption,
@@ -2043,7 +2054,7 @@ private fun SeccionTitulo(texto: String, modifier: Modifier = Modifier) {
 
 /** Botón circular pequeño, de la misma familia que los NavChip. */
 @Composable
-private fun BotonRedondo(icono: Int, descripcion: String, onClick: () -> Unit) {
+private fun BotonRedondo(icono: DrawableResource, descripcion: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
@@ -2065,7 +2076,7 @@ private fun BotonRedondo(icono: Int, descripcion: String, onClick: () -> Unit) {
 private fun AjustesDeLectura(tamano: Float, onFont: (Float) -> Unit) {
     var abierto by remember { mutableStateOf(false) }
     Box {
-        BotonRedondo(R.drawable.ic_ajustes, T.ajustesLectura) { abierto = true }
+        BotonRedondo(Res.drawable.ic_ajustes, T.ajustesLectura) { abierto = true }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
             Text(
                 text = T.tamanoLetra,
@@ -2595,7 +2606,7 @@ private fun NotesPanel(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onClose) {
-                Icon(painterResource(R.drawable.ic_cerrar), contentDescription = T.cerrarNotas)
+                Icon(painterResource(Res.drawable.ic_cerrar), contentDescription = T.cerrarNotas)
             }
         }
 
@@ -2627,7 +2638,7 @@ private fun NotesPanel(
                                 modifier = Modifier.weight(1f),
                             )
                             Icon(
-                                painter = painterResource(R.drawable.ic_desplegar),
+                                painter = painterResource(Res.drawable.ic_desplegar),
                                 contentDescription = null,
                                 tint = scheme.onSurfaceVariant,
                                 modifier = Modifier.rotate(if (abiertoEste) 180f else 0f),
@@ -2728,7 +2739,7 @@ private fun PanelAnotaciones(
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
-                            painter = painterResource(R.drawable.ic_desplegar),
+                            painter = painterResource(Res.drawable.ic_desplegar),
                             contentDescription = null,
                             tint = scheme.onSurfaceVariant,
                             modifier = Modifier.rotate(if (introAbierta) 180f else 0f),
@@ -3078,8 +3089,8 @@ private fun HtmlText(
  *  despliega las disponibles, cada una con su botoncito de descargar o eliminar. */
 @Composable
 private fun SelectorBiblia(onCambiar: (String?) -> Unit) {
-    val contexto = LocalContext.current
-    val api = remember(contexto) { Api.get(contexto) }
+    val entorno = LocalEntorno.current
+    val api = remember(entorno) { Api.get(entorno) }
     val alcance = rememberCoroutineScope()
     var abierto by remember { mutableStateOf(false) }
     // La Biblia elegida, como estado propio: el cambio ya no reinicia la pantalla.
@@ -3097,14 +3108,14 @@ private fun SelectorBiblia(onCambiar: (String?) -> Unit) {
             modifier = Modifier.onSizeChanged { anchoBoton = it.width },
         ) {
             Icon(
-                painterResource(R.drawable.ic_libro),
+                painterResource(Res.drawable.ic_libro),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(Api.IDIOMAS_BIBLIA.firstOrNull { it.first == elegida }?.second ?: elegida)
             Icon(
-                painterResource(R.drawable.ic_desplegar),
+                painterResource(Res.drawable.ic_desplegar),
                 contentDescription = null,
                 modifier = Modifier.padding(start = 4.dp).size(18.dp),
             )
@@ -3119,14 +3130,14 @@ private fun SelectorBiblia(onCambiar: (String?) -> Unit) {
                 val actual = simbolo == elegida
                 val bajando = progreso?.let { it.simbolo == simbolo && it.error == null && !it.terminada } == true
                 val completa = remember(refresco, progreso?.terminada) {
-                    DescargadorBiblia.marcaCompleta(contexto, simbolo).isFile
+                    DescargadorBiblia.marcaCompleta(entorno.rutas, simbolo).isFile
                 }
                 DropdownMenuItem(
                     text = { Text(nombre, maxLines = 1, fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal) },
                     leadingIcon = {
                         if (actual) {
                             Icon(
-                                painterResource(R.drawable.ic_hecho),
+                                painterResource(Res.drawable.ic_hecho),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -3143,17 +3154,17 @@ private fun SelectorBiblia(onCambiar: (String?) -> Unit) {
                                     DescargadorBiblia.despedir()
                                     if (completa) {
                                         alcance.launch {
-                                            Almacen.borrarBiblia(contexto, simbolo)
+                                            Almacen.borrarBiblia(entorno.rutas, simbolo)
                                             refresco++
                                         }
                                     } else {
-                                        DescargadorBiblia.descargar(contexto, simbolo)
+                                        DescargadorBiblia.descargar(entorno, simbolo)
                                     }
                                 },
                                 modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
-                                    painterResource(if (completa) R.drawable.ic_papelera else R.drawable.ic_descargar),
+                                    painterResource(if (completa) Res.drawable.ic_papelera else Res.drawable.ic_descargar),
                                     contentDescription = if (completa) T.eliminar else T.descargar,
                                     modifier = Modifier.size(16.dp),
                                 )

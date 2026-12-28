@@ -1,6 +1,7 @@
 package es.frank.jwtablet.biblioteca
 
-import androidx.activity.compose.BackHandler
+import es.frank.jwtablet.ui.BackHandler
+import es.frank.jwtablet.ui.LocalEntorno
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,14 +43,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import es.frank.jwtablet.R
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import jw_app_linux.desktop.generated.resources.Res
+import jw_app_linux.desktop.generated.resources.ic_atras
+import jw_app_linux.desktop.generated.resources.ic_biblioteca
+import jw_app_linux.desktop.generated.resources.ic_cancionero
+import jw_app_linux.desktop.generated.resources.ic_folleto
+import jw_app_linux.desktop.generated.resources.ic_hecho
+import jw_app_linux.desktop.generated.resources.ic_libro
+import jw_app_linux.desktop.generated.resources.ic_revista
 import es.frank.jwtablet.data.Almacen
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.Biblioteca
@@ -67,8 +76,8 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun BibliotecaScreen() {
-    val contexto = LocalContext.current
-    val api = remember { Api.get(contexto) }
+    val entorno = LocalEntorno.current
+    val api = remember(entorno) { Api.get(entorno) }
     var pubs by remember { mutableStateOf<List<Biblioteca.Publicacion>?>(null) }
     var refresco by remember { mutableIntStateOf(0) }
     var abierta by rememberSaveable { mutableStateOf<String?>(null) }
@@ -155,11 +164,11 @@ private fun Recuadro(
     }
 }
 
-private fun icono(categoria: Biblioteca.Categoria): Int = when (categoria) {
-    Biblioteca.Categoria.LIBROS -> R.drawable.ic_libro
-    Biblioteca.Categoria.REVISTAS -> R.drawable.ic_revista
-    Biblioteca.Categoria.FOLLETOS -> R.drawable.ic_folleto
-    Biblioteca.Categoria.CANCIONERO -> R.drawable.ic_cancionero
+private fun icono(categoria: Biblioteca.Categoria): DrawableResource = when (categoria) {
+    Biblioteca.Categoria.LIBROS -> Res.drawable.ic_libro
+    Biblioteca.Categoria.REVISTAS -> Res.drawable.ic_revista
+    Biblioteca.Categoria.FOLLETOS -> Res.drawable.ic_folleto
+    Biblioteca.Categoria.CANCIONERO -> Res.drawable.ic_cancionero
 }
 
 /** La flecha de volver y el nombre de la categoría abierta. */
@@ -171,7 +180,7 @@ private fun CabeceraCategoria(categoria: Biblioteca.Categoria, onVolver: () -> U
     ) {
         IconButton(onClick = onVolver) {
             Icon(
-                painterResource(R.drawable.ic_atras),
+                painterResource(Res.drawable.ic_atras),
                 contentDescription = T.volverA(T.biblioteca),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -195,8 +204,8 @@ private fun Estanteria(
 ) {
     // Una sola lectura del directorio para toda la rejilla (antes, un isFile por tarjeta
     // cada vez que entraba en pantalla) y un solo pulso compartido por los esqueletos.
-    val contexto = LocalContext.current
-    val descargadas = remember(refresco) { Biblioteca.descargadas(contexto) }
+    val entorno = LocalEntorno.current
+    val descargadas = remember(refresco) { Biblioteca.descargadas(entorno.rutas) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
@@ -217,7 +226,8 @@ private fun TarjetaPublicacion(
     descargada: Boolean,
     onCambio: () -> Unit,
 ) {
-    val contexto = LocalContext.current
+    val entorno = LocalEntorno.current
+    val plataforma = LocalPlatformContext.current
     val alcance = rememberCoroutineScope()
     var descargando by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
@@ -231,12 +241,12 @@ private fun TarjetaPublicacion(
                     if (descargando) return@click
                     aviso = null
                     if (descargada) {
-                        if (!Biblioteca.abrir(contexto, pub.simbolo)) aviso = T.sinVisorPdf
+                        if (!Biblioteca.abrir(entorno, pub.simbolo)) aviso = T.sinVisorPdf
                         return@click
                     }
                     descargando = true
                     alcance.launch {
-                        val bien = Biblioteca.descargar(contexto, pub)
+                        val bien = Biblioteca.descargar(entorno.rutas, pub)
                         descargando = false
                         if (bien) onCambio() else aviso = T.noSeDescargo
                     }
@@ -259,7 +269,7 @@ private fun TarjetaPublicacion(
                     Esqueleto(Modifier.fillMaxSize(), rememberPulso(), radio = 0.dp)
                 }
                 AsyncImage(
-                    model = ImageRequest.Builder(contexto).data(pub.portada).build(),
+                    model = ImageRequest.Builder(plataforma).data(pub.portada).build(),
                     contentDescription = pub.titulo,
                     contentScale = ContentScale.Crop,
                     onSuccess = { cargada = true },
@@ -276,7 +286,7 @@ private fun TarjetaPublicacion(
                 ) { CircularProgressIndicator(Modifier.size(34.dp)) }
             } else if (descargada) {
                 Icon(
-                    painterResource(R.drawable.ic_hecho),
+                    painterResource(Res.drawable.ic_hecho),
                     contentDescription = T.descargado,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier
@@ -315,7 +325,7 @@ private fun TarjetaPublicacion(
             text = { Text(T.eliminarDescarga) },
             confirmButton = {
                 TextButton(onClick = {
-                    Biblioteca.eliminar(contexto, pub.simbolo)
+                    Biblioteca.eliminar(entorno.rutas, pub.simbolo)
                     confirmarBorrado = false
                     onCambio()
                 }) { Text(T.eliminar) }
@@ -336,7 +346,7 @@ private fun SinRed() {
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            painterResource(R.drawable.ic_biblioteca),
+            painterResource(Res.drawable.ic_biblioteca),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
             modifier = Modifier.size(56.dp),

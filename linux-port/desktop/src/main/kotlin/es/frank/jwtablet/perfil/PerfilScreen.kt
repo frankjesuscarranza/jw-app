@@ -7,13 +7,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.collectAsState
 import es.frank.jwtablet.data.DescargadorBiblia
 import androidx.compose.material3.LinearProgressIndicator
-import es.frank.jwtablet.R
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.res.painterResource
+import jw_app_linux.desktop.generated.resources.Res
+import jw_app_linux.desktop.generated.resources.ic_descargar
+import jw_app_linux.desktop.generated.resources.ic_desplegar
+import jw_app_linux.desktop.generated.resources.ic_hecho
+import jw_app_linux.desktop.generated.resources.ic_pruebas
+import org.jetbrains.compose.resources.painterResource
+import es.frank.jwtablet.ui.LocalEntorno
 import androidx.compose.material3.Icon
 import es.frank.jwtablet.ui.T
-import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -46,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,9 +66,13 @@ import kotlinx.coroutines.withContext
 
 /** Ajustes de la aplicación: perfil, avisos, idioma, descargas y servidor. */
 @Composable
-fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
-    val contexto = LocalContext.current
-    val api = remember(contexto) { Api.get(contexto) }
+fun PerfilScreen(
+    inicio: InicioViewModel,
+    onPruebas: () -> Unit = {},
+    onReiniciarContenido: () -> Unit = {},
+) {
+    val entorno = LocalEntorno.current
+    val api = remember(entorno) { Api.get(entorno) }
     val ui by inicio.ui.collectAsStateWithLifecycle()
     val tenue = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -88,18 +95,12 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                 )
                 Spacer(Modifier.weight(1f))
                 // La versión instalada, discreta, arriba a la derecha.
-                val version = remember {
-                    runCatching {
-                        contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName
-                    }.getOrNull()
-                }
-                version?.let {
-                    Text(
-                        text = "v$it",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tenue,
-                    )
-                }
+                val version = entorno.sistema.versionInstalada
+                Text(
+                    text = "v$version",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tenue,
+                )
             }
 
             Etiqueta(T.idiomaDeLaApp, Modifier.padding(top = 28.dp))
@@ -114,11 +115,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     FilaElegible(nombre = nombre, elegido = api.simbolo == simbolo) {
                         api.cambiarIdioma(simbolo, codigo)
                         Historial.vaciar()
-                        // Todo el contenido cambia: la forma limpia es empezar de cero.
-                        (contexto as? ComponentActivity)?.let {
-                            it.viewModelStore.clear()
-                            it.recreate()
-                        }
+                        onReiniciarContenido()
                     }
                 }
             }
@@ -138,7 +135,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                 )
                 val descargando = progresoBiblia?.let { it.error == null && !it.terminada } == true
                 val completa = remember(api.bibliaSimbolo, refresco, progresoBiblia?.terminada) {
-                    DescargadorBiblia.marcaCompleta(contexto, api.bibliaSimbolo).isFile
+                    DescargadorBiblia.marcaCompleta(entorno.rutas, api.bibliaSimbolo).isFile
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     var abierto by remember { mutableStateOf(false) }
@@ -153,7 +150,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                                     if (api.bibliaSimbolo == api.simbolo) T.porDefectoSufijo else ""
                             )
                             Icon(
-                                painterResource(R.drawable.ic_desplegar),
+                                painterResource(Res.drawable.ic_desplegar),
                                 contentDescription = null,
                                 modifier = Modifier.padding(start = 4.dp).size(18.dp),
                             )
@@ -166,7 +163,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                                     trailingIcon = if (api.bibliaSimbolo == simbolo) {
                                         {
                                             Icon(
-                                                painterResource(R.drawable.ic_hecho),
+                                                painterResource(Res.drawable.ic_hecho),
                                                 contentDescription = null,
                                                 modifier = Modifier.size(18.dp),
                                             )
@@ -176,11 +173,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                                         abierto = false
                                         if (api.bibliaSimbolo != simbolo) {
                                             api.cambiarIdiomaBiblia(if (esElDeLaApp) null else simbolo)
-                                            // El contenido de la Biblia cambia de idioma: se empieza de cero.
-                                            (contexto as? ComponentActivity)?.let {
-                                                it.viewModelStore.clear()
-                                                it.recreate()
-                                            }
+                                            onReiniciarContenido()
                                         }
                                     },
                                 )
@@ -193,17 +186,17 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                             TextButton(onClick = {
                                 DescargadorBiblia.despedir()
                                 alcance.launch {
-                                    Almacen.borrarBiblia(contexto, api.bibliaSimbolo)
+                                    Almacen.borrarBiblia(entorno.rutas, api.bibliaSimbolo)
                                     refresco++
                                 }
                             }) { Text(T.eliminar) }
                         } else {
                             TextButton(onClick = {
                                 DescargadorBiblia.despedir()
-                                DescargadorBiblia.descargar(contexto, api.bibliaSimbolo)
+                                DescargadorBiblia.descargar(entorno, api.bibliaSimbolo)
                             }) {
                                 Icon(
-                                    painterResource(R.drawable.ic_descargar),
+                                    painterResource(Res.drawable.ic_descargar),
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -258,9 +251,9 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                 value = withContext(Dispatchers.IO) {
                     runCatching {
                         Triple(
-                            Almacen.humano(Almacen.pesoTextoDiario(contexto)),
-                            Almacen.bibliasDescargadas(contexto).filter { it.completa },
-                            Almacen.humano(Almacen.libre(Almacen.carpetaTextoDiario(contexto).parentFile!!)),
+                            Almacen.humano(Almacen.pesoTextoDiario(entorno.rutas)),
+                            Almacen.bibliasDescargadas(entorno.rutas).filter { it.completa },
+                            Almacen.humano(Almacen.libre(entorno.rutas, entorno.rutas.carpetaDatos)),
                         )
                     }.getOrNull()
                 }
@@ -286,7 +279,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     FilaDescarga(
                         nombre = T.bibliaEn(nombre),
                         peso = Almacen.humano(biblia.peso),
-                        onEliminar = { alcance.launch { Almacen.borrarBiblia(contexto, biblia.simbolo); refresco++ } },
+                        onEliminar = { alcance.launch { Almacen.borrarBiblia(entorno.rutas, biblia.simbolo); refresco++ } },
                     )
                 }
                 pesos?.third?.let {
@@ -299,9 +292,9 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     )
                 }
                 // Solo si el dispositivo tiene almacenamiento adicional (tarjeta SD o USB).
-                val adicional = remember { Almacen.adicional(contexto) }
+                val adicional = remember { Almacen.adicional(entorno.rutas) }
                 if (adicional != null) {
-                    var enAdicional by remember { mutableStateOf(Almacen.enAdicional(contexto)) }
+                    var enAdicional by remember { mutableStateOf(Almacen.enAdicional(entorno)) }
                     var moviendo by remember { mutableStateOf(false) }
                     var errorMover by remember { mutableStateOf<String?>(null) }
                     Text(
@@ -309,7 +302,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                     )
-                    val libreAdicional = remember(refresco) { Almacen.humano(Almacen.libre(adicional)) }
+                    val libreAdicional = remember(refresco) { Almacen.humano(Almacen.libre(entorno.rutas, adicional)) }
                     listOf(
                         false to T.almacenInterno,
                         true to T.almacenAdicional(libreAdicional),
@@ -317,8 +310,8 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         FilaElegible(nombre = nombre, elegido = enAdicional == externo, activa = !moviendo) {
                             alcance.launch {
                                 moviendo = true
-                                errorMover = Almacen.mover(contexto, externo)
-                                enAdicional = Almacen.enAdicional(contexto)
+                                errorMover = Almacen.mover(entorno, externo)
+                                enAdicional = Almacen.enAdicional(entorno)
                                 moviendo = false
                                 refresco++
                             }
@@ -374,7 +367,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     // Herramienta para comprobar el servidor propio, fuera de la vista normal.
                     TextButton(onClick = onPruebas, modifier = Modifier.padding(top = 2.dp)) {
                         Icon(
-                            painterResource(R.drawable.ic_pruebas),
+                            painterResource(Res.drawable.ic_pruebas),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -386,7 +379,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
             Etiqueta(T.actualizaciones, Modifier.padding(top = 28.dp))
             val actualizador by Actualizador.estado.collectAsState()
             // Al abrir Ajustes se comprueba sola, como mucho una vez cada seis horas.
-            LaunchedEffect(Unit) { Actualizador.comprobar(contexto) }
+            LaunchedEffect(Unit) { Actualizador.comprobar(entorno) }
             Tarjeta {
                 Text(
                     text = T.actualizacionesExplica,
@@ -401,13 +394,12 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         modifier = Modifier.padding(top = 10.dp),
                     )
                     TextButton(
-                        onClick = { Actualizador.descargarEInstalar(contexto) },
-                        enabled = !actualizador.descargando,
-                    ) { Text(if (actualizador.descargando) T.descargandoApk else T.descargarEInstalar) }
+                        onClick = { Actualizador.abrirDescarga(entorno) },
+                    ) { Text(T.descargarEInstalar) }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
-                            onClick = { Actualizador.comprobar(contexto, aMano = true) },
+                            onClick = { Actualizador.comprobar(entorno, aMano = true) },
                             enabled = !actualizador.comprobando,
                         ) { Text(if (actualizador.comprobando) T.comprobando else T.buscarActualizacion) }
                         if (actualizador.alDia) {
