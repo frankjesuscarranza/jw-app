@@ -1,0 +1,49 @@
+name: Release Windows (EXE / MSI)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Caché de Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar y probar :core
+        working-directory: windows-port
+        run: .\gradlew.bat :core:test --no-daemon
+
+      - name: Empaquetar EXE y MSI (x64)
+        working-directory: windows-port
+        run: .\gradlew.bat :desktop:packageReleaseExe :desktop:packageReleaseMsi --no-daemon
+
+      - name: Subir artefactos Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: jw-app-windows
+          path: |
+            windows-port/desktop/build/compose/binaries/main-release/exe/*.exe
+            windows-port/desktop/build/compose/binaries/main-release/msi/*.msi
+
+      - name: Adjuntar EXE y MSI a la Release de GitHub
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            windows-port/desktop/build/compose/binaries/main-release/exe/*.exe
+            windows-port/desktop/build/compose/binaries/main-release/msi/*.msi

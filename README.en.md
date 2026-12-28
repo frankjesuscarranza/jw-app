@@ -27,7 +27,8 @@ Today this is an app **for Android tablets**. The other platforms are not built 
 | **Tablet** (Android) | `████████░░` | Under active development: it is what you get in *Releases* |
 | **Mobile** (Android) | `█░░░░░░░░░` | **Not built.** Same APK and the interface adapts to narrow screens, but nobody has tested or polished it on a phone |
 | **Desktop** (PC — Linux) | `████████░░` | Working on Linux (X11/Wayland) with Compose Desktop and `.AppImage` in *Releases* |
-| **Desktop** (PC — Windows / macOS) | `░░░░░░░░░░` | **Not built.** Not even started |
+| **Desktop** (PC — Windows) | `███████░░░` | Ported in `windows-port/` (AppData + `.exe`/`.msi` via GitHub Actions); pending testing on a real Windows machine |
+| **Desktop** (PC — macOS) | `░░░░░░░░░░` | **Not built.** Not even started |
 
 What the tablet app already does (boxes get ticked as things land):
 
@@ -48,6 +49,7 @@ What the tablet app already does (boxes get ticked as things land):
 |---|---|
 | `android/` | The tablet app. Built with Gradle; produces an installable APK. |
 | `linux-port/` | The Linux Desktop port (X11/Wayland) with Compose Multiplatform and `.AppImage` packaging. |
+| `windows-port/` | The Windows Desktop port (x64) with Compose Multiplatform and `.exe`/`.msi` packaging. |
 | `servidor/` | Optional: how to run your own data server (Docker) with [jw-api](https://github.com/mtdvlpr-org/jw-api) plus our own routes for the daily text. |
 
 ## Install the tablet app
