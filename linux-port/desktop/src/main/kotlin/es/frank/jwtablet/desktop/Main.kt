@@ -57,6 +57,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import es.frank.jwtablet.data.Actualizador
 import java.awt.Dimension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
@@ -91,6 +93,7 @@ import jw_app_linux.desktop.generated.resources.ic_ajustes
 import jw_app_linux.desktop.generated.resources.ic_atras
 import jw_app_linux.desktop.generated.resources.ic_biblioteca
 import jw_app_linux.desktop.generated.resources.ic_cerrar
+import jw_app_linux.desktop.generated.resources.ic_descargar
 import jw_app_linux.desktop.generated.resources.ic_estudio
 import jw_app_linux.desktop.generated.resources.ic_inicio
 import jw_app_linux.desktop.generated.resources.ic_libro
@@ -227,6 +230,12 @@ private fun App(
                     onCerrar = Historial::vaciar,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
                 )
+
+                // «Actualización disponible»: unos segundos arriba a la derecha al arrancar.
+                AvisoActualizacion(
+                    entorno = entorno,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 14.dp),
+                )
             }
             BarraInferior(
                 seccion = seccion,
@@ -236,6 +245,65 @@ private fun App(
                     seccion = it
                 },
             )
+        }
+    }
+}
+
+/**
+ * Avisito de «Actualización disponible»: aparece arriba a la derecha al arrancar si
+ * hay versión nueva en GitHub, se esconde solo a los pocos segundos y, al pulsarlo,
+ * abre la descarga de la versión nueva en el navegador.
+ */
+@Composable
+private fun AvisoActualizacion(entorno: EntornoPlataforma, modifier: Modifier = Modifier) {
+    val estado by Actualizador.estado.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { Actualizador.comprobar(entorno) }
+
+    var oculto by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(estado.nueva) {
+        if (estado.nueva.isNotEmpty()) {
+            delay(10_000)
+            oculto = true
+        }
+    }
+
+    AnimatedVisibility(
+        visible = estado.nueva.isNotEmpty() && !oculto,
+        enter = fadeIn(tween(200)) + slideInVertically(tween(240, easing = FastOutSlowInEasing)) { -it / 2 },
+        exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 2 },
+        modifier = modifier,
+    ) {
+        val scheme = MaterialTheme.colorScheme
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = scheme.surface,
+            contentColor = scheme.onSurface,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            shadowElevation = 4.dp,
+        ) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable {
+                        Actualizador.abrirDescarga(entorno)
+                        oculto = true
+                    }
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(Res.drawable.ic_descargar),
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    T.actualizacionDisponible(estado.nueva),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

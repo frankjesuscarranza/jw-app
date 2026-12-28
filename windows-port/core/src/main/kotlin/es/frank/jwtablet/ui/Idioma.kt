@@ -361,6 +361,11 @@ object T {
     )
     val descargarEInstalar get() = t("Descargar e instalar", "Download and install", "Baixa i instal·la")
     val descargandoApk get() = t("Descargando…", "Downloading…", "Baixant…")
+    fun actualizacionDisponible(version: String) = t(
+        "Actualización disponible · $version",
+        "Update available · $version",
+        "Actualització disponible · $version",
+    )
 
     private val LOCALE_CA: Locale = Locale.forLanguageTag("ca-ES")
 }

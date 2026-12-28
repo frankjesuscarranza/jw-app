@@ -64,6 +64,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import es.frank.jwtablet.data.Actualizador
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -199,6 +202,9 @@ private fun App() {
                     onCerrar = Historial::vaciar,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
                 )
+
+                // «Actualización disponible»: unos segundos arriba a la derecha al arrancar.
+                AvisoActualizacion(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 14.dp))
             }
             BarraInferior(
                 seccion = seccion,
@@ -211,6 +217,69 @@ private fun App() {
                     seccion = it
                 },
             )
+        }
+    }
+}
+
+/**
+ * Avisito de «Actualización disponible»: aparece arriba a la derecha al arrancar
+ * si hay versión nueva en GitHub, se esconde solo a los pocos segundos y, al
+ * tocarlo, descarga el APK y abre el instalador del sistema.
+ */
+@Composable
+private fun AvisoActualizacion(modifier: Modifier = Modifier) {
+    val contexto = LocalContext.current
+    val estado by Actualizador.estado.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { Actualizador.comprobar(contexto) }
+
+    var oculto by rememberSaveable { mutableStateOf(false) }
+    var descargo by remember { mutableStateOf(false) }
+    LaunchedEffect(estado.nueva, estado.descargando) {
+        when {
+            estado.descargando -> descargo = true
+            // Tras la descarga se abre el instalador: el aviso ya hizo su trabajo.
+            descargo -> oculto = true
+            estado.nueva.isNotEmpty() -> {
+                delay(10_000)
+                oculto = true
+            }
+        }
+    }
+
+    AnimatedVisibility(
+        visible = estado.nueva.isNotEmpty() && !oculto,
+        enter = fadeIn(tween(200)) + slideInVertically(tween(240, easing = FastOutSlowInEasing)) { -it / 2 },
+        exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 2 },
+        modifier = modifier,
+    ) {
+        val scheme = MaterialTheme.colorScheme
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = scheme.surface,
+            contentColor = scheme.onSurface,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            shadowElevation = 4.dp,
+        ) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(enabled = !estado.descargando) { Actualizador.descargarEInstalar(contexto) }
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_descargar),
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (estado.descargando) T.descargandoApk else T.actualizacionDisponible(estado.nueva),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

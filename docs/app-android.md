@@ -217,6 +217,13 @@ versiones viejas), descarga el APK de la release a la caché y abre el
 instalador del sistema (FileProvider + `REQUEST_INSTALL_PACKAGES`; Android
 pide una vez el permiso de instalar desde esta app).
 
+Además, al arrancar la app se hace la misma comprobación y, si hay versión
+nueva, aparece unos diez segundos un avisito en forma de píldora arriba a la
+derecha («Actualización disponible · 0.6.x», `AvisoActualizacion` en
+`MainActivity.kt`); tocarlo descarga e instala directamente. Los ports de
+escritorio llevan el mismo aviso en su `Main.kt`, que al pulsarlo abre la
+descarga de la versión nueva en el navegador.
+
 - **Idioma de la aplicación** (es/en/cat): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`. Los textos viven en `ui/Idioma.kt`
   (`T`), cada uno declarado con `t(español, inglés, catalán)`; las referencias
