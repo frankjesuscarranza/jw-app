@@ -27,11 +27,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import es.frank.jwtablet.ui.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import es.frank.jwtablet.ui.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import es.frank.jwtablet.ui.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf

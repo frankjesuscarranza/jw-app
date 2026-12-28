@@ -18,7 +18,7 @@ import androidx.compose.material3.Icon
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
+import es.frank.jwtablet.ui.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -34,10 +34,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
+import es.frank.jwtablet.ui.RadioButton
+import es.frank.jwtablet.ui.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import es.frank.jwtablet.ui.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue

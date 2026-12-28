@@ -34,7 +34,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.foundation.clickable
+import es.frank.jwtablet.ui.clickable
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
@@ -63,6 +63,12 @@ import androidx.compose.animation.core.animate
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import java.awt.Cursor
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.FastOutSlowInEasing
 import es.frank.jwtablet.ui.BackHandler
@@ -130,21 +136,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Button
+import es.frank.jwtablet.ui.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.FilledTonalButton
+import es.frank.jwtablet.ui.IconButton
+import es.frank.jwtablet.ui.FilledTonalButton
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
+import es.frank.jwtablet.ui.OutlinedButton
+import es.frank.jwtablet.ui.SuggestionChip
+import es.frank.jwtablet.ui.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import es.frank.jwtablet.ui.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -354,15 +360,33 @@ fun BibleScreen(vm: BibleViewModel) {
                     if (datos != null) quieto.value = datos
                     val mostrado = quieto.value
                     if (mostrado != null) {
+                        // El ancho del panel se ajusta arrastrando su borde, con tope
+                        // por los dos lados para que ni desaparezca ni se coma la lectura.
+                        var anchoPanel by rememberSaveable { mutableStateOf(380f) }
+                        val densidad = LocalDensity.current.density
                         Row {
-                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Box(
+                                Modifier
+                                    .width(9.dp)
+                                    .fillMaxHeight()
+                                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+                                    .draggable(
+                                        state = rememberDraggableState { delta ->
+                                            anchoPanel = (anchoPanel - delta / densidad).coerceIn(300f, 560f)
+                                        },
+                                        orientation = Orientation.Horizontal,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                             PanelAnotaciones(
                                 chapter = mostrado,
                                 seleccionado = selected,
                                 introTick = introPedida,
                                 onOpenVerse = vm::openVerse,
                                 onIrVersiculo = vm::destacar,
-                                modifier = Modifier.width(380.dp).fillMaxHeight(),
+                                modifier = Modifier.width(anchoPanel.dp).fillMaxHeight(),
                             )
                         }
                     }

@@ -12,7 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import es.frank.jwtablet.ui.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,9 +28,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import es.frank.jwtablet.ui.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import es.frank.jwtablet.ui.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.runtime.LaunchedEffect
+import java.awt.Dimension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -127,6 +129,9 @@ fun main() = application {
             }
         },
     ) {
+        // Por debajo de esto la interfaz ya no cabe con dignidad (la barra se
+        // aprieta y la Biblia pierde su panel): no se deja encoger más.
+        LaunchedEffect(Unit) { window.minimumSize = Dimension(720, 560) }
         val idiomaActivo by entorno.preferencias.idiomaObservado.collectAsState()
         var reinicioTick by remember { mutableIntStateOf(0) }
 

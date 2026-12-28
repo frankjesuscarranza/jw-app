@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.em
 
 private val ETIQUETA = Regex("<(/?)([a-zA-Z0-9]+)([^>]*)>")
+private val BLANCOS = Regex("[ \t\n\r]+")
 private val HREF = Regex("""href\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 private val ENTIDAD_NUM = Regex("&#(x?[0-9a-fA-F]+);")
 
@@ -28,10 +29,18 @@ fun htmlAAnnotatedString(
     val pilaEstilos = ArrayList<Pair<String, Int>>()
     val pilaLinks = ArrayList<Pair<String, Int>>()
     var cursor = 0
+    // El último carácter añadido, para no arrastrar el sangrado del HTML a cada línea.
+    var ultimo = '\n'
 
     fun soltarTexto(crudo: String) {
         if (crudo.isEmpty()) return
-        builder.append(decodificarEntidades(crudo))
+        // En HTML los espacios y saltos de línea del código fuente se colapsan en uno;
+        // copiarlos literales dejaba huecos enormes entre párrafos.
+        var texto = decodificarEntidades(BLANCOS.replace(crudo, " "))
+        if (ultimo == '\n') texto = texto.trimStart()
+        if (texto.isEmpty()) return
+        builder.append(texto)
+        ultimo = texto.last()
     }
 
     for (m in ETIQUETA.findAll(html)) {
@@ -46,7 +55,10 @@ fun htmlAAnnotatedString(
 
         if (!cierre) {
             when (tag) {
-                "br" -> builder.append("\n")
+                "br" -> {
+                    builder.append("\n")
+                    ultimo = '\n'
+                }
                 "b", "strong", "i", "em", "u", "sup" -> {
                     pilaEstilos.add(tag to builder.length)
                 }
@@ -60,8 +72,9 @@ fun htmlAAnnotatedString(
         } else {
             when (tag) {
                 "p", "div", "li" -> {
-                    if (builder.length > 0 && builder.toAnnotatedString().text.lastOrNull() != '\n') {
+                    if (builder.length > 0 && ultimo != '\n') {
                         builder.append("\n")
+                        ultimo = '\n'
                     }
                 }
                 "b", "strong", "i", "em", "u", "sup" -> {
