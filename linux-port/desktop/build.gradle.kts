@@ -24,16 +24,21 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+val versionApp = "0.6.20"
+
 compose.desktop {
     application {
         mainClass = "es.frank.jwtablet.desktop.MainKt"
         jvmArgs += listOf(
             "-Dfile.encoding=UTF-8",
         )
+        buildTypes.release.proguard {
+            isEnabled.set(false)
+        }
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
             packageName = "jw-app"
-            packageVersion = "0.6.20"
+            packageVersion = versionApp
             description = "JW App — Texto diario y Biblia de estudio para Linux"
             vendor = "JW App"
             // Módulos necesarios para TLS/HTTPS contra jw.org, wol.jw.org y b.jw-cdn.org en jlink:
@@ -47,7 +52,24 @@ compose.desktop {
             linux {
                 shortcut = true
                 menuGroup = "Education"
+                iconFile.set(project.file("src/main/resources/icono-jw-app.png"))
+                debMaintainer = "JW App"
             }
         }
     }
+}
+
+tasks.register<Exec>("packageReleaseLinuxAppImage") {
+    group = "compose desktop"
+    description = "Empaqueta la distribución release en un fichero portátil .AppImage para Linux (x86_64)."
+    dependsOn("createReleaseDistributable")
+    workingDir = projectDir
+    commandLine(
+        "bash",
+        rootProject.file("scripts/build-appimage.sh").absolutePath,
+        versionApp,
+        layout.buildDirectory.dir("compose/binaries/main-release/app/jw-app").get().asFile.absolutePath,
+        layout.buildDirectory.dir("compose/binaries/main-release/appimage").get().asFile.absolutePath,
+        file("src/main/resources/icono-jw-app.png").absolutePath,
+    )
 }

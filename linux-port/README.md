@@ -24,6 +24,9 @@ cd linux-port
 # Arrancar la aplicación de escritorio en Linux (Wayland / X11)
 ./gradlew :desktop:run
 
-# Generar paquetes instalables para Linux (.deb / .AppImage)
-./gradlew :desktop:packageDistributionForCurrentOS
+# Generar AppImage portable para Linux (x86_64) -> desktop/build/compose/binaries/main-release/appimage/
+./gradlew :desktop:packageReleaseLinuxAppImage
+
+# Generar paquetes nativos con jpackage (.deb / distribución)
+./gradlew :desktop:packageReleaseDistributionForCurrentOS
 ```
