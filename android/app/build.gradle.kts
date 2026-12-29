@@ -41,6 +41,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Los tests de integración usan un Context hecho a mano: lo que no redefine, no hace nada.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {

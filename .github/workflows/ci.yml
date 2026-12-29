@@ -47,6 +47,20 @@ jobs:
           name: jw-app-android-apk
           path: android/app/build/outputs/apk/release/*.apk
 
+  servidor:
+    name: Servidor (mismo resultado que la app)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Tests de paridad
+        run: node --test servidor/pruebas/*.mjs
+
   escritorio:
     name: Escritorio (tests y compilación)
     runs-on: ubuntu-latest
@@ -63,11 +77,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       # El empaquetado (AppImage, EXE/MSI) queda para los workflows de release;
-      # aquí basta con que los tests pasen y el código de escritorio compile.
+      # aquí basta con que pasen los tests, que ya compilan el código de escritorio.
       - name: "Linux: tests y compilación"
         working-directory: linux-port
-        run: ./gradlew :core:test :desktop:classes --no-daemon
+        run: ./gradlew :core:test :desktop:test --no-daemon
 
       - name: "Windows: tests y compilación"
         working-directory: windows-port
-        run: ./gradlew :core:test :desktop:classes --no-daemon
+        run: ./gradlew :core:test :desktop:test --no-daemon

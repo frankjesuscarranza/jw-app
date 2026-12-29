@@ -105,7 +105,7 @@ object Actualizador {
     }
 
     /** «0.6.11» es más nueva que «0.6.9»: se compara número a número, no como texto. */
-    private fun esMasNueva(version: String, instalada: String): Boolean {
+    internal fun esMasNueva(version: String, instalada: String): Boolean {
         val a = version.split(".").map { it.toIntOrNull() ?: 0 }
         val b = instalada.split(".").map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(a.size, b.size)) {

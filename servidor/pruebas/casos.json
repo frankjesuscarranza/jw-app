@@ -1,0 +1,44 @@
+{
+  "nota": "Lo que responde wol.jw.org en las pruebas y lo que se le pide a la app y al servidor. El HTML de muestras/ es inventado; el de las reuniones es el de los tests de la app.",
+  "red": {
+    "https://wol.jw.org/wol/finder?wtlocale=S": { "redirige": "https://wol.jw.org/es/wol/h/r4/lp-s" },
+    "https://wol.jw.org/es/wol/h/r4/lp-s": { "json": {} },
+    "https://wol.jw.org/es/wol/library/r4/lp-s": { "html": "muestras/raiz.html" },
+    "https://wol.jw.org/es/wol/library/r4/lp-s/biblioteca/%C3%ADndices": { "html": "muestras/raiz.html" },
+    "https://wol.jw.org/es/wol/publication/r4/lp-s/ab": { "html": "muestras/publicacion.html" },
+    "https://wol.jw.org/wol/d/r4/lp-s/123": {
+      "json": { "title": "<strong>Título inventado</strong>", "location": "ab lección&nbsp;1", "articleClasses": "docClass-13" },
+      "content": "muestras/capitulo.html"
+    },
+    "https://wol.jw.org/wol/d/r4/lp-s/77": {
+      "json": { "title": "Canción inventada", "location": "sjj canción 1", "articleClasses": "x docClass-31" },
+      "content": "muestras/cancion.html"
+    },
+    "https://wol.jw.org/wol/tc/r4/lp-s/5/0/0": { "json": { "items": [{ "url": "/wol/d/r4/lp-s/77#h=1" }] } },
+    "https://wol.jw.org/wol/bc/r4/lp-s/9/0/1": { "json": { "items": [{ "url": "/es/wol/b/r4/lp-s/nwtsty/40/5#v=40:5:41-40:5:42" }] } },
+    "https://wol.jw.org/wol/pc/r4/lp-s/9/0/0": {
+      "json": { "items": [{ "title": "Un título inventado", "publicationTitle": "Una publicación (2025)" }] },
+      "contentDelItem": "muestras/extracto.html"
+    },
+    "https://wol.jw.org/wol/pc/r4/lp-s/202026408/1/0": { "json": { "items": [{ "publicationTitle": "Una publicación citada" }] } },
+    "https://wol.jw.org/es/wol/meetings/r4/lp-s/2026/52": { "html": "../../android/app/src/test/resources/wol-meetings.html" },
+    "https://wol.jw.org/wol/d/r4/lp-s/202026408": {
+      "json": { "title": "Una <strong>semana</strong>" },
+      "content": "../../android/app/src/test/resources/wol-mwb.html"
+    },
+    "https://wol.jw.org/wol/d/r4/lp-s/2026604": {
+      "json": { "title": "Un artículo" },
+      "content": "../../android/app/src/test/resources/wol-w.html"
+    }
+  },
+  "casos": [
+    { "nombre": "raiz", "servicio": "wolLibraryService.getIndex", "ruta": "", "app": "wol-library" },
+    { "nombre": "seccion-con-tilde", "servicio": "wolLibraryService.getIndex", "ruta": "/es/wol/library/r4/lp-s/biblioteca/índices", "app": "wol-library", "igualQue": "raiz" },
+    { "nombre": "publicacion", "servicio": "wolLibraryService.getIndex", "ruta": "/es/wol/publication/r4/lp-s/ab", "app": "wol-library" },
+    { "nombre": "capitulo", "servicio": "wolLibraryService.getDocument", "ruta": "/wol/d/r4/lp-s/123", "app": "wol-document" },
+    { "nombre": "cancion", "servicio": "wolLibraryService.getDocument", "ruta": "/wol/tc/r4/lp-s/5/0/0", "app": "wol-document" },
+    { "nombre": "cita", "servicio": "wolLibraryService.getCite", "ruta": "/wol/bc/r4/lp-s/9/0/1", "app": "wol-cite" },
+    { "nombre": "extracto", "servicio": "wolExtractService.getExtract", "ruta": "/wol/pc/r4/lp-s/9/0/0", "app": "wol-extract" }
+  ],
+  "reuniones": { "anio": 2026, "semana": 52, "huella": "3d58cf973158de87620e4e1ddd4d515bdec74a660b6cc4d4ce542df4a1d4a346" }
+}

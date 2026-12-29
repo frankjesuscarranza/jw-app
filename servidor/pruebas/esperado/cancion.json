@@ -1,0 +1,32 @@
+{
+  "blocks": [
+    {
+      "pid": 1,
+      "text": "(Salmo)",
+      "type": "tema"
+    },
+    {
+      "level": 1,
+      "marker": "1.",
+      "pid": 1,
+      "text": "Un verso",
+      "type": "verso"
+    },
+    {
+      "level": 1,
+      "pid": 1,
+      "text": "otro verso",
+      "type": "verso"
+    },
+    {
+      "level": 1,
+      "marker": "2.",
+      "pid": 1,
+      "text": "La segunda",
+      "type": "verso"
+    }
+  ],
+  "location": "sjj canción 1",
+  "path": "/wol/d/r4/lp-s/77",
+  "title": "Canción inventada"
+}

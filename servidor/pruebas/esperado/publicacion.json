@@ -1,0 +1,45 @@
+{
+  "entries": [
+    {
+      "detail": "",
+      "icon": "",
+      "image": "",
+      "path": "",
+      "subtitle": "",
+      "kind": "grupo",
+      "title": "LECCIONES"
+    },
+    {
+      "detail": "1999",
+      "icon": "bk",
+      "image": "https://wol.jw.org/es/wol/publication/r4/lp-s/ab/thumbnail",
+      "kind": "documento",
+      "path": "/wol/d/r4/lp-s/123",
+      "subtitle": "'Título' propio",
+      "title": "LECCIÓN 01"
+    },
+    {
+      "detail": "",
+      "icon": "",
+      "image": "",
+      "path": "/wol/d/r4/lp-s/124",
+      "subtitle": "",
+      "kind": "numero",
+      "title": "7"
+    }
+  ],
+  "image": "",
+  "tabs": [
+    {
+      "path": "/es/wol/publication/r4/lp-s/ab/0",
+      "selected": true,
+      "title": "SECCIÓN 1"
+    },
+    {
+      "path": "/es/wol/publication/r4/lp-s/ab/9",
+      "selected": false,
+      "title": "SECCIÓN 2"
+    }
+  ],
+  "title": "Un libro inventado & otro (ab)"
+}

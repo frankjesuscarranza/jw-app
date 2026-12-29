@@ -60,6 +60,12 @@ de la cita en `scriptures`, que trae también el texto de los versículos citado
 a la publicación de origen («w24.07 25 párrs. 18, 19») va aparte, en `sources`, con el título
 del artículo y los párrafos citados.
 
+## Tests
+
+`node --test servidor/pruebas/*.mjs` (Node 24, desde la raíz del repositorio) comprueba
+que estas rutas dan lo mismo que la app, sin salir a internet. Cómo funciona, en
+[docs/app-android.md](../docs/app-android.md#tests).
+
 ## Desplegar desde cero (en cualquier máquina con Docker)
 
 ```bash

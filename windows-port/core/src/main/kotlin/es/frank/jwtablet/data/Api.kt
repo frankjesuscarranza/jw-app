@@ -35,7 +35,6 @@ data class HttpResult(
 class Api(
     val rutas: RutasPlataforma,
     val preferencias: Preferencias,
-    private val transporteHttp: ((String) -> HttpResult)? = null,
 ) {
 
     /** Respuestas guardadas en disco (~/.cache/jw-app/api2 en Linux). */
@@ -101,8 +100,7 @@ class Api(
     suspend fun get(path: String): HttpResult = withContext(Dispatchers.IO) {
         if (esIntegrada(path)) return@withContext FuentesDirectas.resolver(this@Api, path)
         val url = if (path.startsWith("http")) path else baseUrl + path
-        val pedirFn = transporteHttp ?: ::pedir
-        val r = pedirFn(url).let { r -> if (r.error != null) { delay(300); pedirFn(url) } else r }
+        val r = pedir(url).let { r -> if (r.error != null) { delay(300); pedir(url) } else r }
         // Un servidor sin actualizar no conoce las rutas de la Biblioteca: la app la saca ella
         // misma de jw.org, como en modo integrado, en vez de dejar la pestaña vacía.
         if (r.code == 404 && RUTAS_DE_BIBLIOTECA.any(path::startsWith)) FuentesDirectas.resolver(this@Api, path) else r

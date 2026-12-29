@@ -99,8 +99,10 @@ lo lleva todo, animaciones incluidas.
    apariencia), `docs`, `test`, `chore` (mantenimiento). Ejemplo:
    `feat(inicio): highlight the selected scripture in the panel`. En el cuerpo
    explica el qué y el porqué (ahí puedes usar español).
-3. Pasa los tests (`./gradlew testDebugUnitTest` dentro de `android/`) y añade
-   tests unitarios si tu cambio toca lógica pura (parsers, formatos, textos).
+3. Pasa los tests (cuáles y cómo, en
+   [docs/app-android.md](docs/app-android.md#tests)) y añade los que toquen: si
+   cambias lógica pura, unitarios; si cambias un parser que también está en el
+   servidor, los de paridad.
 4. `git push` de la rama y abre un **pull request** describiendo: qué se cambió,
    cómo se probó (en tablet o solo compilado) y capturas si es visual.
 5. **Nunca** hagas push a `main` ni fusiones tu propio pull request: lo revisa otra

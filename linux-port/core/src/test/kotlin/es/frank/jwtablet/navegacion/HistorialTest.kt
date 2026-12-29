@@ -1,6 +1,7 @@
 package es.frank.jwtablet.navegacion
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -33,5 +34,17 @@ class HistorialTest {
         assertEquals(1, Historial.pila.value.size)
         assertEquals(lugar, Historial.sacar())
         assertEquals(0, Historial.pila.value.size)
+    }
+
+    @Test
+    fun `solo se recuerdan los diez ultimos sitios`() {
+        (1..12).forEach { Historial.apilar(biblia(1, it)) }
+        assertEquals((3..12).toList(), Historial.pila.value.map { (it as EnBiblia).capitulo })
+    }
+
+    @Test
+    fun `sin nada apilado no hay adonde volver`() {
+        assertNull(Historial.cima())
+        assertNull(Historial.sacar())
     }
 }

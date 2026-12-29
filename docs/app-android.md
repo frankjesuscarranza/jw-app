@@ -447,10 +447,29 @@ versión nueva en el navegador.
 - `Theme.kt`: paleta **Alba** (ver [estilo-visual.md](estilo-visual.md)); el
   tema oscuro anterior queda definido sin usar.
 
-## Tests (`app/src/test/`)
+## Tests
 
-Unitarios de lógica pura: formatos de era, descripciones de publicaciones,
-pesos humanos, grupos de libros, subcarpetas de caché, filtro de la Biblioteca,
-textos de las reuniones y citas de la burbuja. En la JVM
-de tests la app está en español (`Api` sin instancia). Correr con
-`./gradlew testDebugUnitTest`.
+```bash
+cd android && ./gradlew testDebugUnitTest
+cd linux-port && ./gradlew :core:test :desktop:test     # y lo mismo en windows-port
+node --test servidor/pruebas/*.mjs                       # Node 24
+```
+
+Los tres árboles llevan los mismos tests, archivo por archivo (salvo los de cada
+plataforma): lo que se cambie en `android/` se copia a los otros dos. Ninguno sale a
+internet, y GitHub los pasa en cada subida a `main` y en cada *pull request*.
+
+- **Unitarios**, de lógica pura: formatos, parsers de jw.org y wol, filtro de la
+  Biblioteca, citas, textos de las reuniones, historial. Sin instancia de `Api` la app
+  está en español.
+- **De integración** (`integracion/`): la app de verdad, de la petición a lo que se
+  enseña, con una red simulada (`RedDeMentira`) y una instalación recién hecha
+  (`EntornoDePrueba`; en Android, un `Context` hecho a mano, sin emulador). Cubren la
+  caché, los cortes de red, el cambio de modo, las citas y la descarga de la Biblia.
+- **De paridad**: la app en modo integrado y el servidor tienen que dar el mismo JSON.
+  `ParidadConElServidorTest` y `servidor/pruebas/paridad.test.mjs` leen las mismas
+  muestras y se comparan con `servidor/pruebas/esperado/`. Si se cambia un parser a
+  propósito: `ACTUALIZAR=1 node --test servidor/pruebas/*.mjs`, revisar el diff y
+  dejar el de Kotlin igual. Las muestras nuevas son HTML inventado; de las reuniones
+  solo se guarda una huella.
+- **De pantalla** (`desktop/src/test/`): la burbuja, con el puntero y con el dedo.

@@ -1,0 +1,118 @@
+{
+  "blocks": [
+    {
+      "pid": 1,
+      "text": "<b>LECCIÓN 1</b>",
+      "type": "antetitulo"
+    },
+    {
+      "pid": 3,
+      "text": "<b>Subtítulo</b>",
+      "type": "seccion"
+    },
+    {
+      "pid": 4,
+      "text": "1. ¿Pregunta?",
+      "type": "pregunta"
+    },
+    {
+      "pid": 5,
+      "text": "<b><sup>1</sup></b> Hola <a href=\"/wol/bc/r4/lp-s/9/0/0\">Mat. 5:3</a>, fuera&nbsp;<i>x</i><sup>a</sup>",
+      "type": "parrafo"
+    },
+    {
+      "level": 1,
+      "marker": "1.",
+      "pid": 5,
+      "text": "Uno",
+      "type": "punto"
+    },
+    {
+      "level": 2,
+      "marker": "•",
+      "pid": 5,
+      "text": "Dentro",
+      "type": "punto"
+    },
+    {
+      "level": 2,
+      "pid": 5,
+      "text": "Sigue",
+      "type": "punto"
+    },
+    {
+      "level": 1,
+      "marker": "2.",
+      "pid": 5,
+      "text": "Dos",
+      "type": "punto"
+    },
+    {
+      "level": 1,
+      "pid": 5,
+      "text": "Suelto",
+      "type": "punto"
+    },
+    {
+      "box": 1,
+      "pid": 5,
+      "text": "Caja",
+      "type": "seccion"
+    },
+    {
+      "box": 1,
+      "pid": 5,
+      "text": "Texto<br>partido",
+      "type": "parrafo"
+    },
+    {
+      "pid": 5,
+      "text": "Cita &lt;textual&gt;",
+      "type": "cita"
+    },
+    {
+      "level": 1,
+      "marker": "4.",
+      "pid": 5,
+      "text": "Con su número",
+      "type": "punto"
+    },
+    {
+      "alt": "Alt",
+      "caption": "El pie El crédito",
+      "image": "https://wol.jw.org/g.jpg",
+      "pid": 5,
+      "ratio": 2,
+      "type": "imagen"
+    },
+    {
+      "cells": [
+        "A",
+        "B"
+      ],
+      "pid": 5,
+      "type": "cabecera"
+    },
+    {
+      "cells": [
+        "1<br>uno",
+        ""
+      ],
+      "pid": 5,
+      "type": "fila"
+    },
+    {
+      "pid": 5,
+      "text": "<b>Un subtítulo de los antiguos</b>",
+      "type": "apartado"
+    },
+    {
+      "pid": 6,
+      "text": "<sup>a</sup> Nota.",
+      "type": "nota"
+    }
+  ],
+  "location": "ab lección 1",
+  "path": "/wol/d/r4/lp-s/123",
+  "title": "Título inventado"
+}
