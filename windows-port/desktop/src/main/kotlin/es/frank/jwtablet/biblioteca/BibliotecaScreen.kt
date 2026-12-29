@@ -1,44 +1,43 @@
 package es.frank.jwtablet.biblioteca
 
 import es.frank.jwtablet.ui.BackHandler
-import es.frank.jwtablet.ui.LocalEntorno
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import es.frank.jwtablet.ui.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import es.frank.jwtablet.ui.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import es.frank.jwtablet.ui.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,136 +45,129 @@ import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
 import jw_app_windows.desktop.generated.resources.Res
 import jw_app_windows.desktop.generated.resources.ic_atras
 import jw_app_windows.desktop.generated.resources.ic_biblioteca
-import jw_app_windows.desktop.generated.resources.ic_cancionero
+import jw_app_windows.desktop.generated.resources.ic_descargar
 import jw_app_windows.desktop.generated.resources.ic_folleto
-import jw_app_windows.desktop.generated.resources.ic_hecho
 import jw_app_windows.desktop.generated.resources.ic_libro
+import jw_app_windows.desktop.generated.resources.ic_lista
 import jw_app_windows.desktop.generated.resources.ic_revista
-import es.frank.jwtablet.data.Almacen
-import es.frank.jwtablet.data.Api
-import es.frank.jwtablet.data.Biblioteca
+import es.frank.jwtablet.data.WolEntry
+import es.frank.jwtablet.data.WolIndex
+import es.frank.jwtablet.reuniones.ContextoDeCitas
+import es.frank.jwtablet.reuniones.DialogoCita
+import es.frank.jwtablet.reuniones.LocalContextoDeCitas
 import es.frank.jwtablet.ui.Esqueleto
 import es.frank.jwtablet.ui.Literata
 import es.frank.jwtablet.ui.T
 import es.frank.jwtablet.ui.rememberPulso
-import kotlinx.coroutines.launch
 
 /**
- * La Biblioteca en dos pasos, como una estantería de verdad: primero las categorías
- * en recuadros (libros, revistas, folletos, cancionero) y, al entrar en una, sus
- * publicaciones con portada. Tocar una publicación descarga su PDF (de jw.org) o,
- * si ya está, la abre en el visor de la tablet; mantenerla pulsada la elimina.
+ * La Biblioteca en línea entera, por estanterías: libros, revistas, folletos, Perspicacia…
+ * Se entra hasta una publicación, se elige un capítulo y se lee aquí mismo. Los PDF para
+ * descargar tienen su propio recuadro.
  */
 @Composable
-fun BibliotecaScreen() {
-    val entorno = LocalEntorno.current
-    val api = remember(entorno) { Api.get(entorno) }
-    var pubs by remember { mutableStateOf(Biblioteca.yaCargadas(Api.CODIGO)) }
-    var refresco by remember { mutableIntStateOf(0) }
-    var abierta by rememberSaveable { mutableStateOf<String?>(null) }
+fun BibliotecaScreen(
+    vm: BibliotecaViewModel,
+    onAbrirVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit = { _, _, _ -> },
+) {
+    LaunchedEffect(Unit) { vm.alEntrar() }
+    if (vm.enPdf) {
+        EstanteriaPdf(onVolver = { vm.enPdf = false })
+        return
+    }
+    val pagina = vm.pila.lastOrNull() ?: return
+    BackHandler(enabled = vm.pila.size > 1) { vm.volver() }
 
-    LaunchedEffect(Unit) { pubs = Biblioteca.cargar(api) }
-    BackHandler(enabled = abierta != null) { abierta = null }
+    AnimatedContent(
+        targetState = pagina,
+        transitionSpec = { (fadeIn(tween(170)) togetherWith ExitTransition.None).using(null) },
+        label = "biblioteca",
+    ) { actual ->
+        if (actual.esCapitulo) {
+            LecturaDeCapitulo(vm, actual, onAbrirVersiculo)
+        } else {
+            PantallaDeIndice(vm, actual)
+        }
+    }
 
-    val lista = pubs
-    val categoria = abierta?.let { nombre -> Biblioteca.Categoria.entries.find { it.name == nombre } }
-    when {
-        lista == null -> Recuadros(esqueleto = true)
-        lista.isEmpty() -> SinRed()
-        categoria == null -> Recuadros(lista) { abierta = it.name }
-        else -> Column(Modifier.fillMaxSize()) {
-            CabeceraCategoria(categoria) { abierta = null }
-            Estanteria(lista.filter { it.categoria == categoria }, refresco) { refresco++ }
+    vm.cita?.let { cita ->
+        CompositionLocalProvider(LocalContextoDeCitas provides ContextoDeCitas(emptyMap(), onAbrirVersiculo)) {
+            DialogoCita(cita, onCerrar = vm::cerrarCita, onReintentar = { vm.abrirCita(cita.ref) })
         }
     }
 }
 
-/** Las categorías, un recuadro cada una; con [esqueleto] pinta huecos mientras carga. */
+/** Una estantería o el índice de una publicación. La raíz añade el recuadro de los PDF. */
 @Composable
-private fun Recuadros(
-    pubs: List<Biblioteca.Publicacion> = emptyList(),
-    esqueleto: Boolean = false,
-    onAbrir: (Biblioteca.Categoria) -> Unit = {},
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(330.dp),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        if (esqueleto) {
-            items(List(4) { it }, key = { "hueco$it" }) {
-                Esqueleto(Modifier.fillMaxWidth().height(88.dp), rememberPulso(), radio = 16.dp)
+private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
+    val esRaiz = pagina.ruta.isEmpty()
+    val indice = pagina.indice
+    Column(Modifier.fillMaxSize()) {
+        if (!esRaiz) CabeceraDeBiblioteca(indice?.title?.ifEmpty { null } ?: pagina.titulo, vm::volver)
+        if (indice != null && indice.tabs.size > 1) {
+            Vistas(indice, pagina.ruta) { vm.cambiarVista(pagina, it) }
+        }
+        // Un índice de solo números (el cancionero) va en casillas pequeñas.
+        val deNumeros = indice != null && indice.entries.isNotEmpty() && indice.entries.all { it.kind == "numero" }
+        LazyVerticalGrid(
+            state = pagina.rejilla,
+            columns = GridCells.Adaptive(if (deNumeros) 68.dp else 330.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = if (esRaiz) 24.dp else 10.dp, bottom = 80.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            when {
+                pagina.fallo && indice == null -> item(key = "fallo", span = { GridItemSpan(maxLineSpan) }) {
+                    NoCarga { vm.reintentar(pagina) }
+                }
+                indice == null -> items(List(12) { it }, key = { "hueco$it" }) {
+                    Esqueleto(Modifier.fillMaxWidth().height(76.dp), rememberPulso(), radio = 16.dp)
+                }
+                // La clave lleva la posición: un mismo capítulo puede salir en dos grupos.
+                else -> itemsIndexed(
+                    indice.entries,
+                    key = { i, e -> "$i${e.path}" },
+                    span = { _, e -> GridItemSpan(if (e.kind == "grupo") maxLineSpan else 1) },
+                    contentType = { _, e -> e.kind },
+                ) { _, entrada ->
+                    when (entrada.kind) {
+                        "grupo" -> RotuloDeGrupo(entrada.title)
+                        "numero" -> Casilla(entrada) { vm.abrirEntrada(entrada) }
+                        else -> FilaDeEntrada(entrada, esRaiz) { vm.abrirEntrada(entrada) }
+                    }
+                }
             }
-            return@LazyVerticalGrid
-        }
-        val categorias = Biblioteca.Categoria.entries.filter { c -> pubs.any { it.categoria == c } }
-        items(categorias, key = { it.name }) { categoria ->
-            Recuadro(categoria, pubs.count { it.categoria == categoria }, onAbrir)
+            if (esRaiz) {
+                item(key = "pdf") {
+                    Recuadro(onClick = { vm.enPdf = true }) {
+                        IconoDeEntrada(Res.drawable.ic_descargar)
+                        Textos(T.pdfParaDescargar, T.pdfParaDescargarDetalle)
+                    }
+                }
+            }
         }
     }
 }
 
-/** Un recuadro de categoría: icono, nombre y cuántas publicaciones tiene. */
+/** La flecha de volver y el título de lo que se está viendo. */
 @Composable
-private fun Recuadro(
-    categoria: Biblioteca.Categoria,
-    cuantas: Int,
-    onAbrir: (Biblioteca.Categoria) -> Unit,
+internal fun CabeceraDeBiblioteca(
+    titulo: String,
+    onVolver: () -> Unit,
+    /** En un capítulo: la cabecera solo dice dónde se está, porque el título va en el texto. */
+    discreta: Boolean = false,
+    acciones: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable { onAbrir(categoria) }
-            .padding(horizontal = 22.dp, vertical = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painterResource(icono(categoria)),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(28.dp),
-        )
-        Spacer(Modifier.width(18.dp))
-        Column {
-            Text(
-                Biblioteca.nombre(categoria),
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = Literata,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                T.nPublicaciones(cuantas),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-private fun icono(categoria: Biblioteca.Categoria): DrawableResource = when (categoria) {
-    Biblioteca.Categoria.LIBROS -> Res.drawable.ic_libro
-    Biblioteca.Categoria.REVISTAS -> Res.drawable.ic_revista
-    Biblioteca.Categoria.FOLLETOS -> Res.drawable.ic_folleto
-    Biblioteca.Categoria.CANCIONERO -> Res.drawable.ic_cancionero
-}
-
-/** La flecha de volver y el nombre de la categoría abierta. */
-@Composable
-private fun CabeceraCategoria(categoria: Biblioteca.Categoria, onVolver: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 24.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onVolver) {
@@ -187,182 +179,187 @@ private fun CabeceraCategoria(categoria: Biblioteca.Categoria, onVolver: () -> U
         }
         Spacer(Modifier.width(6.dp))
         Text(
-            Biblioteca.nombre(categoria),
-            style = MaterialTheme.typography.titleLarge,
+            titulo,
+            style = if (discreta) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge,
+            color = if (discreta) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             fontFamily = Literata,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (discreta) FontWeight.Normal else FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        acciones()
     }
 }
 
-/** La rejilla de publicaciones de una categoría, con su portada. */
+/** Las otras vistas del índice («SECCIÓN 2», «POR TÍTULO», las letras de un glosario). */
 @Composable
-private fun Estanteria(
-    pubs: List<Biblioteca.Publicacion>,
-    refresco: Int,
-    onCambio: () -> Unit,
-) {
-    // Una sola lectura del directorio para toda la rejilla (antes, un isFile por tarjeta
-    // cada vez que entraba en pantalla) y un solo pulso compartido por los esqueletos.
-    val entorno = LocalEntorno.current
-    val descargadas = remember(refresco) { Biblioteca.descargadas(entorno.rutas) }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(pubs, key = { it.simbolo }) { pub ->
-            TarjetaPublicacion(pub, pub.simbolo in descargadas, onCambio)
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TarjetaPublicacion(
-    pub: Biblioteca.Publicacion,
-    descargada: Boolean,
-    onCambio: () -> Unit,
-) {
-    val entorno = LocalEntorno.current
-    val plataforma = LocalPlatformContext.current
-    val alcance = rememberCoroutineScope()
-    var descargando by remember { mutableStateOf(false) }
-    var aviso by remember { mutableStateOf<String?>(null) }
-    var confirmarBorrado by remember { mutableStateOf(false) }
-
-    Column(
+private fun Vistas(indice: WolIndex, ruta: String, onVista: (String) -> Unit) {
+    // Al entrar, la ruta es la de la publicación y no coincide con ninguna: manda la marcada.
+    val elegida = indice.tabs.find { it.path == ruta } ?: indice.tabs.find { it.selected }
+    Row(
         Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .combinedClickable(
-                onClick = click@{
-                    if (descargando) return@click
-                    aviso = null
-                    if (descargada) {
-                        if (!Biblioteca.abrir(entorno, pub.simbolo)) aviso = T.sinVisorPdf
-                        return@click
-                    }
-                    descargando = true
-                    alcance.launch {
-                        val bien = Biblioteca.descargar(entorno.rutas, pub)
-                        descargando = false
-                        if (bien) onCambio() else aviso = T.noSeDescargo
-                    }
-                },
-                onLongClick = { if (descargada) confirmarBorrado = true },
-            )
-            .padding(6.dp),
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            if (pub.portada != null) {
-                var cargada by remember(pub.portada) { mutableStateOf(false) }
-                if (!cargada) {
-                    // Esqueleto pulsante mientras llega; la imagen entra con su fundido.
-                    Esqueleto(Modifier.fillMaxSize(), rememberPulso(), radio = 0.dp)
-                }
-                AsyncImage(
-                    model = ImageRequest.Builder(plataforma).data(pub.portada).build(),
-                    contentDescription = pub.titulo,
-                    contentScale = ContentScale.Crop,
-                    onSuccess = { cargada = true },
-                    onError = { cargada = true },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            if (descargando) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator(Modifier.size(34.dp)) }
-            } else if (descargada) {
-                Icon(
-                    painterResource(Res.drawable.ic_hecho),
-                    contentDescription = T.descargado,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50))
-                        .padding(4.dp)
-                        .size(16.dp),
-                )
-            }
+        for (vista in indice.tabs) {
+            val actual = vista === elegida
+            val scheme = MaterialTheme.colorScheme
+            Text(
+                vista.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (actual) scheme.primaryContainer else scheme.surfaceContainerLow)
+                    .clickable { onVista(vista.path) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
-        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+internal fun RotuloDeGrupo(texto: String) {
+    Text(
+        texto,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun Casilla(entrada: WolEntry, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(entrada.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Recuadro(onClick: () -> Unit, contenido: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 76.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = contenido,
+    )
+}
+
+@Composable
+private fun FilaDeEntrada(entrada: WolEntry, conIcono: Boolean, onClick: () -> Unit) {
+    Recuadro(onClick) {
+        if (entrada.image.isNotEmpty()) {
+            AsyncImage(
+                model = entrada.image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
+            Spacer(Modifier.width(14.dp))
+        } else if (conIcono) {
+            IconoDeEntrada(icono(entrada.icon))
+        } else if (entrada.icon.isNotEmpty() && entrada.kind == "indice") {
+            // Sin portada, el icono ocupa el mismo hueco: los títulos quedan alineados.
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(icono(entrada.icon)),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+        }
+        // «LECCIÓN 01» va pequeña y su título, en grande; el año, si lo hay, debajo.
+        if (entrada.subtitle.isEmpty()) {
+            Textos(entrada.title, entrada.detail)
+        } else {
+            Textos(entrada.subtitle, entrada.title)
+        }
+    }
+}
+
+@Composable
+private fun IconoDeEntrada(icono: DrawableResource) {
+    Icon(
+        painterResource(icono),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 6.dp).size(26.dp),
+    )
+    Spacer(Modifier.width(18.dp))
+}
+
+@Composable
+private fun Textos(titulo: String, detalle: String) {
+    Column {
         Text(
-            pub.titulo,
-            style = MaterialTheme.typography.bodyMedium,
+            titulo,
+            style = MaterialTheme.typography.titleMedium,
             fontFamily = Literata,
             fontWeight = FontWeight.Medium,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            aviso ?: if (descargada) T.descargado else Almacen.humano(pub.pdfBytes),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (aviso != null) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-    }
-
-    if (confirmarBorrado) {
-        AlertDialog(
-            onDismissRequest = { confirmarBorrado = false },
-            title = { Text(pub.titulo) },
-            text = { Text(T.eliminarDescarga) },
-            confirmButton = {
-                TextButton(onClick = {
-                    Biblioteca.eliminar(entorno.rutas, pub.simbolo)
-                    confirmarBorrado = false
-                    onCambio()
-                }) { Text(T.eliminar) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmarBorrado = false }) { Text(T.cancelar) }
-            },
-        )
+        if (detalle.isNotEmpty()) {
+            Text(
+                detalle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
-/** No llegó ni una publicación: casi seguro, sin conexión con el servidor. */
+/** El icono de una estantería, según la marca que le pone wol. */
+private fun icono(marca: String): DrawableResource = when (marca) {
+    "bk", "it", "dict", "yb" -> Res.drawable.ic_libro
+    "w", "g", "km", "mwb" -> Res.drawable.ic_revista
+    "brch", "trct", "pgm", "bklt" -> Res.drawable.ic_folleto
+    "dx", "manual", "articleseries" -> Res.drawable.ic_lista
+    else -> Res.drawable.ic_biblioteca
+}
+
 @Composable
-private fun SinRed() {
+internal fun NoCarga(onReintentar: () -> Unit) {
     Column(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxWidth().padding(vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            painterResource(Res.drawable.ic_biblioteca),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-            modifier = Modifier.size(56.dp),
-        )
-        Spacer(Modifier.height(18.dp))
         Text(
-            T.biblioteca,
-            style = MaterialTheme.typography.headlineSmall,
-            fontFamily = Literata,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            T.bibliotecaSinRed,
-            style = MaterialTheme.typography.bodyMedium,
+            T.bibliotecaNoCarga,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
+        TextButton(onClick = onReintentar, Modifier.padding(top = 8.dp)) { Text(T.reintentar) }
     }
 }

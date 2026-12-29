@@ -36,7 +36,7 @@ What the tablet app already does (boxes get ticked as things land):
 - [x] Daily text with its scriptures, downloadable per year
 - [x] Bible (NWT) with study notes, cross references and favorites
 - [x] Full Bible download per language, for offline reading
-- [x] Library of publications by category, with their PDFs
+- [x] Library: the whole Watchtower Online Library catalog (books, magazines, brochures, *Insight*…), read inside the app, plus PDFs to download
 - [x] Settings: languages, optional server, storage
 - [x] In three languages: Spanish, English and Catalan (interface and content)
 - [ ] Study — open section: “Build your own version”

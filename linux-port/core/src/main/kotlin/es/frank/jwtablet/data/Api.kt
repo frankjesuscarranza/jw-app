@@ -102,7 +102,10 @@ class Api(
         if (esIntegrada(path)) return@withContext FuentesDirectas.resolver(this@Api, path)
         val url = if (path.startsWith("http")) path else baseUrl + path
         val pedirFn = transporteHttp ?: ::pedir
-        pedirFn(url).let { r -> if (r.error != null) { delay(300); pedirFn(url) } else r }
+        val r = pedirFn(url).let { r -> if (r.error != null) { delay(300); pedirFn(url) } else r }
+        // Un servidor sin actualizar no conoce las rutas de la Biblioteca: la app la saca ella
+        // misma de jw.org, como en modo integrado, en vez de dejar la pestaña vacía.
+        if (r.code == 404 && RUTAS_DE_BIBLIOTECA.any(path::startsWith)) FuentesDirectas.resolver(this@Api, path) else r
     }
 
     private fun pedir(url: String): HttpResult {
@@ -206,6 +209,8 @@ class Api(
         const val DIA = 24L * 60 * 60 * 1000
         private const val CLAVE_URL = "url_api"
         private const val CLAVE_MODO = "servidor_modo"
+        private val RUTAS_DE_BIBLIOTECA =
+            listOf("/api/v1/wol-library?", "/api/v1/wol-document?", "/api/v1/wol-cite?")
 
         val IDIOMAS = listOf(
             Triple("es", "S", "Español"),

@@ -296,3 +296,74 @@ data class MeetingsWeek(
     val vm: List<MeetingPart> = emptyList(),
     val wt: WatchtowerStudy? = null,
 )
+
+/** Una entrada de la Biblioteca en línea: una sección, una publicación o un capítulo. */
+@Serializable
+data class WolEntry(
+    val title: String,
+    /** Segunda línea: «LECCIÓN 01» arriba y aquí su título. */
+    val subtitle: String = "",
+    /** El año, si la lista lo da. */
+    val detail: String = "",
+    val path: String = "",
+    val image: String = "",
+    /** El icono con que la marca wol: «bk» (libros), «w», «brch»… */
+    val icon: String = "",
+    /** «indice», «documento», «numero» (casilla pequeña) o «grupo» (rótulo, sin ruta). */
+    val kind: String = "indice",
+)
+
+/** Otra vista del mismo índice: «SECCIÓN 2», «POR TÍTULO»… */
+@Serializable
+data class WolTab(val title: String, val path: String, val selected: Boolean = false)
+
+/** Una estantería o el índice de una publicación (ruta propia /api/v1/wol-library). */
+@Serializable
+data class WolIndex(
+    val title: String = "",
+    val image: String = "",
+    val entries: List<WolEntry> = emptyList(),
+    val tabs: List<WolTab> = emptyList(),
+)
+
+/** Un trozo del texto de un capítulo: párrafo, título, punto de lista, ilustración, fila… */
+@Serializable
+data class WolBlock(
+    /**
+     * «parrafo», «seccion», «apartado», «antetitulo», «tema», «pregunta», «punto», «cita»,
+     * «verso», «nota», «imagen», «fila» o «cabecera» (de una tabla).
+     */
+    val type: String,
+    /** HTML mínimo: b, i, sup, sub, br y enlaces `/wol/…`. */
+    val text: String = "",
+    /** «•», «1.»… delante del primer párrafo de un punto. */
+    val marker: String = "",
+    /** Cuántas listas hay por encima. */
+    val level: Int = 0,
+    /** Número del recuadro al que pertenece; 0 si va suelto. */
+    val box: Int = 0,
+    /** El párrafo de wol, para saltar a él desde un enlace `#h=`. */
+    val pid: Int = 0,
+    val image: String = "",
+    val caption: String = "",
+    val alt: String = "",
+    /** Ancho entre alto, para reservarle el sitio antes de que llegue; 0 si no se sabe. */
+    val ratio: Float = 0f,
+    /** Ilustración pequeña en la página impresa: no se estira a todo el ancho. */
+    val small: Boolean = false,
+    val cells: List<String> = emptyList(),
+)
+
+/** Un capítulo o artículo de la Biblioteca en línea (ruta propia /api/v1/wol-document). */
+@Serializable
+data class WolDocument(
+    val title: String = "",
+    /** Dónde está: «rs págs. 29-32». */
+    val location: String = "",
+    val path: String = "",
+    val blocks: List<WolBlock> = emptyList(),
+)
+
+/** El pasaje al que lleva una cita de la Biblioteca en línea (ruta propia /api/v1/wol-cite). */
+@Serializable
+data class WolCite(val book: Int = 0, val chapter: Int = 0, val verse: Int = 0)

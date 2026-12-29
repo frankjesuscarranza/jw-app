@@ -113,7 +113,10 @@ class Api private constructor(context: Context) {
         val url = if (path.startsWith("http")) path else baseUrl + path
         // Si falla la conexión (no una respuesta de error), se reintenta una vez enseguida:
         // cubre cortes momentáneos de la red y conexiones reutilizadas que ya estaban cerradas.
-        pedir(url).let { r -> if (r.error != null) { delay(300); pedir(url) } else r }
+        val r = pedir(url).let { r -> if (r.error != null) { delay(300); pedir(url) } else r }
+        // Un servidor sin actualizar no conoce las rutas de la Biblioteca: la app la saca ella
+        // misma de jw.org, como en modo integrado, en vez de dejar la pestaña vacía.
+        if (r.code == 404 && RUTAS_DE_BIBLIOTECA.any(path::startsWith)) FuentesDirectas.resolver(this@Api, path) else r
     }
 
     private fun pedir(url: String): HttpResult {
@@ -231,6 +234,8 @@ class Api private constructor(context: Context) {
         const val DIA = 24L * 60 * 60 * 1000
         private const val CLAVE_URL = "url_api"
         private const val CLAVE_MODO = "servidor_modo"
+        private val RUTAS_DE_BIBLIOTECA =
+            listOf("/api/v1/wol-library?", "/api/v1/wol-document?", "/api/v1/wol-cite?")
 
         /** Idiomas que ofrece la app: símbolo (/bible y /jw), código MEPS (/wol, /daily-text…) y nombre. */
         val IDIOMAS = listOf(

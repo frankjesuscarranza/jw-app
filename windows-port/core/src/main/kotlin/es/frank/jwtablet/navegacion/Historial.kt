@@ -17,6 +17,9 @@ data class EnTextoDiario(val fecha: LocalDate, val scroll: Int, override val avi
 /** La pestaña Reuniones tal como quedó (el propio ViewModel conserva semana y pantalla). */
 data class EnReuniones(override val aviso: String) : Lugar
 
+/** La pestaña Biblioteca tal como quedó (el propio ViewModel conserva lo abierto y su posición). */
+data class EnBiblioteca(override val aviso: String) : Lugar
+
 /** Un capítulo de la Biblia, con el versículo marcado y la posición exacta de la lectura. */
 data class EnBiblia(
     val libro: Int,

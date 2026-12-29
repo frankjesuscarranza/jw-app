@@ -1,0 +1,223 @@
+package es.frank.jwtablet.biblioteca
+
+import android.app.Application
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import es.frank.jwtablet.data.Api
+import es.frank.jwtablet.data.CitasEnTexto
+import es.frank.jwtablet.data.Envelope
+import es.frank.jwtablet.data.MeetingRef
+import es.frank.jwtablet.data.WolCite
+import es.frank.jwtablet.data.WolDocument
+import es.frank.jwtablet.data.WolEntry
+import es.frank.jwtablet.data.WolIndex
+import es.frank.jwtablet.reuniones.CitaAbierta
+import es.frank.jwtablet.reuniones.cargarCita
+import es.frank.jwtablet.ui.T
+import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Una pantalla abierta de la Biblioteca: una estantería, el índice de una publicación o un
+ * capítulo. Guarda su contenido y su posición, así que volver a ella es inmediato.
+ */
+@Stable
+class Pagina(
+    ruta: String,
+    val titulo: String,
+    val esCapitulo: Boolean,
+    /** Los capítulos del índice desde el que se abrió, para pasar al anterior y al siguiente. */
+    val hermanos: List<WolEntry> = emptyList(),
+    /** El párrafo al que hay que bajar al abrirla (enlaces `#h=`), o 0. */
+    parrafo: Int = 0,
+) {
+    var ruta by mutableStateOf(ruta)
+        internal set
+    var indice by mutableStateOf<WolIndex?>(null)
+        internal set
+    var capitulo by mutableStateOf<WolDocument?>(null)
+        internal set
+    var fallo by mutableStateOf(false)
+        internal set
+    var parrafoPendiente by mutableStateOf(parrafo)
+        internal set
+
+    val lista = LazyListState()
+    val rejilla = LazyGridState()
+
+    /** Los textos ya convertidos de HTML, por bloque: volver a pasar por uno no lo repite. */
+    internal val textos = HashMap<String, AnnotatedString>()
+
+    /** El desplazamiento lateral de las tablas, compartido por todas las filas de la misma. */
+    private val laterales = HashMap<Int, ScrollState>()
+    internal fun lateral(columnas: Int) = laterales.getOrPut(columnas) { ScrollState(0) }
+
+    internal var trabajo: Job? = null
+}
+
+/**
+ * La Biblioteca: las estanterías de la Biblioteca en línea y, dentro, el índice y el texto
+ * de cada publicación. Lo abierto se apila; vive aquí para sobrevivir a los saltos a la Biblia.
+ */
+class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val api = Api.get(app)
+    private val _pila = mutableStateListOf<Pagina>()
+    val pila: List<Pagina> get() = _pila
+
+    /** La estantería de PDF, que es un apartado aparte. */
+    var enPdf by mutableStateOf(false)
+
+    /** Cita de otra publicación abierta en el diálogo, o null. */
+    var cita by mutableStateOf<CitaAbierta?>(null)
+        private set
+
+    private var libros: Map<String, Pair<Int, Int>> = emptyMap()
+
+    /** Se llama al entrar en la pestaña: no se pide nada hasta que hace falta. */
+    fun alEntrar() {
+        if (_pila.isEmpty()) abrir(Pagina("", "", esCapitulo = false))
+        if (libros.isEmpty()) {
+            viewModelScope.launch { libros = runCatching { CitasEnTexto.indice(api) }.getOrDefault(emptyMap()) }
+        }
+    }
+
+    fun irALaRaiz() {
+        enPdf = false
+        while (_pila.size > 1) cerrarUltima()
+    }
+
+    fun volver() {
+        if (_pila.size > 1) cerrarUltima()
+    }
+
+    private fun cerrarUltima() {
+        _pila.removeAt(_pila.size - 1).trabajo?.cancel()
+    }
+
+    /** Lo que se está leyendo, para el aviso «Volver a…». */
+    fun nombreDeLoAbierto(): String =
+        _pila.lastOrNull()?.let { it.capitulo?.title ?: it.titulo }?.ifEmpty { null } ?: T.biblioteca
+
+    fun abrirEntrada(entrada: WolEntry) {
+        val esCapitulo = entrada.path.startsWith("/wol/d/")
+        val hermanos = if (!esCapitulo) emptyList() else {
+            _pila.lastOrNull()?.indice?.entries.orEmpty().filter { it.path.startsWith("/wol/d/") }
+        }
+        abrir(Pagina(entrada.path, entrada.subtitle.ifEmpty { entrada.title }, esCapitulo, hermanos))
+    }
+
+    private fun abrir(pagina: Pagina) {
+        _pila += pagina
+        cargar(pagina)
+    }
+
+    /** Cambia la vista de un índice («SECCIÓN 2», «POR TÍTULO») sin apilar otra pantalla. */
+    fun cambiarVista(pagina: Pagina, ruta: String) {
+        if (ruta == pagina.ruta) return
+        pagina.ruta = ruta
+        cargar(pagina)
+    }
+
+    /** El capítulo que está a [paso] del abierto en su índice (-1 el anterior, 1 el siguiente). */
+    fun vecino(pagina: Pagina, paso: Int): WolEntry? {
+        val ruta = pagina.capitulo?.path ?: pagina.ruta
+        val i = pagina.hermanos.indexOfFirst { it.path == ruta }
+        return if (i < 0) null else pagina.hermanos.getOrNull(i + paso)
+    }
+
+    fun irA(pagina: Pagina, entrada: WolEntry) {
+        val nueva = Pagina(entrada.path, entrada.subtitle.ifEmpty { entrada.title }, true, pagina.hermanos)
+        pagina.trabajo?.cancel()
+        _pila[_pila.size - 1] = nueva
+        cargar(nueva)
+    }
+
+    fun reintentar(pagina: Pagina) = cargar(pagina)
+
+    private fun cargar(pagina: Pagina) {
+        pagina.fallo = false
+        pagina.trabajo?.cancel()
+        pagina.trabajo = viewModelScope.launch {
+            if (pagina.esCapitulo) {
+                val doc = pedir<WolDocument>("wol-document", pagina.ruta, 60 * Api.DIA)
+                pagina.capitulo = doc
+                pagina.fallo = doc == null
+            } else {
+                // Las estanterías crecen con cada número nuevo: una semana.
+                val indice = pedir<WolIndex>("wol-library", pagina.ruta, 7 * Api.DIA)
+                if (indice != null) pagina.indice = indice
+                pagina.fallo = indice == null
+            }
+        }
+    }
+
+    /** Pide una de las rutas de la Biblioteca en línea y la decodifica fuera del hilo principal. */
+    private suspend inline fun <reified D> pedir(servicio: String, ruta: String, edad: Long): D? {
+        val r = api.getCached(
+            "/api/v1/$servicio?langwritten=${Api.CODIGO}&path=${URLEncoder.encode(ruta, "UTF-8")}&v=1",
+            edad,
+        )
+        if (!r.ok) return null
+        return withContext(Dispatchers.Default) {
+            runCatching { api.json.decodeFromString<Envelope<D>>(r.body).data }.getOrNull()
+        }
+    }
+
+    /**
+     * Un enlace del texto: las citas bíblicas llevan a la Biblia, las de publicaciones se
+     * abren en un diálogo y los capítulos, en la propia Biblioteca.
+     */
+    fun abrirEnlace(
+        pagina: Pagina,
+        url: String,
+        texto: String,
+        onVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
+    ) {
+        val ruta = url.substringBefore('#')
+        val parrafo = url.substringAfter("#h=", "").takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+        when {
+            url.startsWith("/wol/bc/") -> {
+                // Lo normal es que el texto ya diga el pasaje («Hech. 2:38»): al instante y sin
+                // red. Si está abreviado («40, 41», «versículo 21»), lo sabe la Biblioteca.
+                val escrita = CitasEnTexto.detectar(texto.trim(), libros).firstOrNull()?.takeIf { it.inicio == 0 }
+                if (escrita != null) {
+                    onVersiculo(escrita.libro, escrita.capitulo, escrita.versiculo)
+                    return
+                }
+                viewModelScope.launch {
+                    val destino = pedir<WolCite>("wol-cite", ruta, 365 * Api.DIA) ?: return@launch
+                    // Si mientras tanto se ha ido a otro sitio, ya no se le saca de él.
+                    if (_pila.lastOrNull() === pagina) onVersiculo(destino.book, destino.chapter, destino.verse)
+                }
+            }
+            url.startsWith("/wol/pc/") -> abrirCita(MeetingRef(texto.trim(), ruta))
+            ruta == pagina.capitulo?.path -> pagina.parrafoPendiente = parrafo
+            else -> abrir(Pagina(ruta, texto.trim(), esCapitulo = true, hermanos = pagina.hermanos, parrafo = parrafo))
+        }
+    }
+
+    fun abrirCita(ref: MeetingRef) {
+        cita = CitaAbierta(ref)
+        viewModelScope.launch {
+            val cargada = cargarCita(api, ref)
+            if (cita?.ref == ref) cita = cargada
+        }
+    }
+
+    fun cerrarCita() {
+        cita = null
+    }
+}

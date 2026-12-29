@@ -29,6 +29,20 @@ que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.
     cita de publicación del programa (lmd, th, rr, w, it…): los párrafos
     citados, limpios, con el título de su publicación. El parser está portado
     de la app (`TextoDiarioWol.extracto`) en `extra/server/utils/wolExtract.ts`.
+  - `GET /api/v1/wol-library?langwritten=S&path=`: una estantería de la
+    Biblioteca en línea o el índice de una publicación; con `path` vacío, la
+    primera pantalla. Cada entrada trae la ruta para pedir la siguiente. Caché
+    de un día.
+  - `GET /api/v1/wol-document?langwritten=S&path=/wol/d/…`: un capítulo entero,
+    en bloques limpios (párrafos, títulos, listas, recuadros, tablas,
+    ilustraciones). Caché de 30 días.
+  - `GET /api/v1/wol-cite?langwritten=S&path=/wol/bc/…`: el libro, capítulo y
+    versículo al que lleva una cita. Caché de 30 días.
+    Estas tres dan el mismo JSON que la app en modo integrado. El lector
+    (`extra/server/utils/wolLibraryParser.ts`) está portado de
+    `BibliotecaWol.kt`: un cambio exige tocar los dos y subir la versión de las
+    claves de caché en `wolLibrary.ts`. Si el servidor aún no las tiene, la app
+    las resuelve sola.
   - `GET /api/v1/bible-all/:symbol`: **la Biblia entera en una petición**, como
     flujo NDJSON (un JSON por línea): primero una cabecera
     `{"books":{"1":50,…}}` con los capítulos de cada libro, luego una línea por

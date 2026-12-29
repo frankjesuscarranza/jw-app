@@ -44,6 +44,42 @@ data class CitaAbierta(
     val error: String? = null,
 )
 
+/** Baja el extracto de una cita y la devuelve ya cargada, o con su error. */
+internal suspend fun cargarCita(api: Api, ref: MeetingRef): CitaAbierta {
+    // Una cita partida trae varias rutas separadas por comas: se piden todas
+    // y los párrafos se encadenan en orden.
+    var titulo = ""
+    val parrafos = ArrayList<String>()
+    var fallo: String? = null
+    for (ruta in ref.path.split(',')) {
+        val r = api.getCached(
+            "/api/v1/wol-extract?langwritten=${Api.CODIGO}&path=${URLEncoder.encode(ruta, "UTF-8")}&v=2",
+            30 * Api.DIA,
+        )
+        // El parseo, fuera del hilo principal: el diálogo está animándose mientras carga.
+        val extracto = if (r.ok) {
+            withContext(Dispatchers.Default) {
+                runCatching { api.json.decodeFromString<Envelope<WolExtract>>(r.body).data }.getOrNull()
+            }
+        } else {
+            null
+        }
+        if (extracto == null) {
+            // Nada de mensajes técnicos en pantalla: una frase clara y traducida.
+            fallo = T.citaNoCargada
+            break
+        }
+        if (titulo.isEmpty()) titulo = extracto.title
+        extracto.paragraphs.forEach { if (it !in parrafos) parrafos.add(it) }
+    }
+    return CitaAbierta(
+        ref = ref,
+        extracto = if (fallo == null) WolExtract(titulo, parrafos) else null,
+        cargando = false,
+        error = fallo,
+    )
+}
+
 internal fun lunesDe(fecha: LocalDate): LocalDate = fecha.with(DayOfWeek.MONDAY)
 
 class ReunionesViewModel(val entorno: EntornoPlataforma) : ViewModel() {
@@ -79,39 +115,8 @@ class ReunionesViewModel(val entorno: EntornoPlataforma) : ViewModel() {
     fun abrirCita(ref: MeetingRef) {
         _ui.update { it.copy(cita = CitaAbierta(ref)) }
         viewModelScope.launch {
-            var titulo = ""
-            val parrafos = ArrayList<String>()
-            var fallo: String? = null
-            for (ruta in ref.path.split(',')) {
-                val r = api.getCached(
-                    "/api/v1/wol-extract?langwritten=${api.codigo}&path=${URLEncoder.encode(ruta, "UTF-8")}&v=2",
-                    30 * Api.DIA,
-                )
-                // El parseo, fuera del hilo principal: el diálogo está animándose mientras carga.
-                val extracto = if (r.ok) {
-                    withContext(Dispatchers.Default) {
-                        runCatching { api.json.decodeFromString<Envelope<WolExtract>>(r.body).data }.getOrNull()
-                    }
-                } else {
-                    null
-                }
-                if (extracto == null) {
-                    fallo = T.citaNoCargada
-                    break
-                }
-                if (titulo.isEmpty()) titulo = extracto.title
-                extracto.paragraphs.forEach { if (it !in parrafos) parrafos.add(it) }
-            }
-            _ui.update { ui ->
-                val abierta = ui.cita?.takeIf { it.ref == ref } ?: return@update ui
-                ui.copy(
-                    cita = abierta.copy(
-                        extracto = if (fallo == null) WolExtract(titulo, parrafos) else null,
-                        cargando = false,
-                        error = fallo,
-                    ),
-                )
-            }
+            val cargada = cargarCita(api, ref)
+            _ui.update { ui -> if (ui.cita?.ref == ref) ui.copy(cita = cargada) else ui }
         }
     }
 

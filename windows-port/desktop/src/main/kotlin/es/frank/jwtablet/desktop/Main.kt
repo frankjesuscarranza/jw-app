@@ -68,9 +68,11 @@ import coil3.request.crossfade
 import es.frank.jwtablet.bible.BibleScreen
 import es.frank.jwtablet.bible.BibleViewModel
 import es.frank.jwtablet.biblioteca.BibliotecaScreen
+import es.frank.jwtablet.biblioteca.BibliotecaViewModel
 import es.frank.jwtablet.inicio.InicioScreen
 import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.EnBiblia
+import es.frank.jwtablet.navegacion.EnBiblioteca
 import es.frank.jwtablet.navegacion.EnReuniones
 import es.frank.jwtablet.navegacion.EnTextoDiario
 import es.frank.jwtablet.navegacion.Historial
@@ -162,6 +164,7 @@ private fun App(
     val biblia = remember { BibleViewModel(entorno) }
     val inicio = remember { InicioViewModel(entorno) }
     val reuniones = remember { ReunionesViewModel(entorno) }
+    val biblioteca = remember { BibliotecaViewModel(entorno) }
     val pruebas = remember { PruebasViewModel(entorno) }
 
     val pila by Historial.pila.collectAsStateWithLifecycle()
@@ -176,6 +179,7 @@ private fun App(
                 seccion = BIBLIA
             }
             is EnReuniones -> seccion = REUNIONES
+            is EnBiblioteca -> seccion = BIBLIOTECA
             null -> Unit
         }
     }
@@ -209,7 +213,14 @@ private fun App(
                             onPruebas = { seccion = PRUEBAS },
                             onReiniciarContenido = onReiniciarContenido,
                         )
-                        BIBLIOTECA -> BibliotecaScreen()
+                        BIBLIOTECA -> BibliotecaScreen(
+                            vm = biblioteca,
+                            onAbrirVersiculo = { libro, capitulo, versiculo ->
+                                Historial.apilar(EnBiblioteca(T.volverA(biblioteca.nombreDeLoAbierto())))
+                                biblia.open(libro, capitulo, versiculo)
+                                seccion = BIBLIA
+                            },
+                        )
                         ESTUDIO -> PorDesarrollar(T.estudio, Res.drawable.ic_estudio)
                         REUNIONES -> ReunionesScreen(
                             vm = reuniones,
@@ -246,6 +257,9 @@ private fun App(
                 seccion = seccion,
                 onSeccion = {
                     if (it == BIBLIA) biblia.requestBooks()
+                    // En la Biblioteca se conserva lo que se estaba leyendo; pulsarla
+                    // estando ya en ella vuelve a las estanterías.
+                    if (it == BIBLIOTECA && seccion == BIBLIOTECA) biblioteca.irALaRaiz()
                     if (it != seccion) Historial.vaciar()
                     seccion = it
                 },

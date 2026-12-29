@@ -35,7 +35,7 @@ Lo que ya hace la app de tablet (las casillas se van marcando):
 - [x] Texto diario con sus citas, descargable por año
 - [x] Biblia (TNM) con notas de estudio, referencias cruzadas y favoritos
 - [x] Descarga de la Biblia entera por idioma, para leer sin conexión
-- [x] Biblioteca de publicaciones por categorías, con su PDF
+- [x] Biblioteca: todo el catálogo de la Biblioteca en línea (libros, revistas, folletos, *Perspicacia*…), para leer dentro de la app, y PDF para descargar
 - [x] Ajustes: idiomas, servidor opcional, almacenamiento
 - [x] En tres idiomas: español, inglés y catalán (interfaz y contenido)
 - [ ] Estudio — sección libre: «Desarrolla tu propia versión»

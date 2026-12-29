@@ -105,12 +105,50 @@ actualiza este documento en el mismo cambio.
 - El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
 
-## Biblioteca (`biblioteca/`, `data/Biblioteca.kt`)
+## Biblioteca (`biblioteca/`, `data/BibliotecaWol.kt`, `data/Biblioteca.kt`)
 
-En dos pasos: primero las categorías en recuadros (libros, revistas,
-folletos, cancionero), con su icono y cuántas publicaciones tienen; al
-entrar en una, sus publicaciones con portada, título oficial y tamaño del
-PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
+Todo el catálogo de la Biblioteca en línea (wol.jw.org), **leído dentro de la
+app**: libros (también los que no tienen PDF, como *Razonamiento* o
+*Proclamadores*), revistas por años, folletos, tratados, *Perspicacia*,
+índices, cancioneros… La primera pantalla son sus secciones en recuadros; al
+final, «PDF para descargar».
+
+**Estanterías e índices** (`BibliotecaScreen.kt`). Una sola pantalla sirve para
+todos los niveles: recuadros para las secciones, filas con portada para las
+publicaciones y los capítulos, casillas pequeñas para las canciones por número,
+rótulos entre grupos y, arriba, las otras vistas del índice si las hay
+(«Sección 2», «Título», «Temas»). Las Biblias no salen: tienen su pestaña.
+
+**Lectura de un capítulo** (`LecturaDeCapitulo.kt`). Una `LazyColumn` de bloques
+(párrafo, título, pregunta, punto de lista, cita, nota, verso de canción, tabla,
+ilustración…), a un ancho cómodo de leer. Los recuadros comparten fondo, las
+tablas anchas se deslizan de lado y las ilustraciones abren el visor. La
+cabecera solo dice dónde se está («rs págs. 29-32») y lleva las flechas de
+capítulo anterior y siguiente. Los enlaces del texto:
+
+- una cita bíblica abre la Biblia, con «Volver a…»; si su texto no basta para
+  saber adónde va («40, 41»), se pregunta con `wol-cite`;
+- una cita de publicación abre el mismo diálogo que en Reuniones;
+- un enlace a otro capítulo lo abre encima, y atrás vuelve al de antes.
+
+**Estado** (`BibliotecaViewModel.kt`). Una pila de páginas con su contenido, su
+posición y sus textos ya convertidos: volver atrás o cambiar de pestaña deja
+todo donde estaba sin parsear nada otra vez. Pulsar «Biblioteca» estando ya en
+ella lleva a la primera pantalla.
+
+**De dónde sale.** Rutas propias `/api/v1/wol-library`, `/api/v1/wol-document` y
+`/api/v1/wol-cite`, resueltas en modo integrado por `FuentesDirectas` con el
+lector puro `BibliotecaWol`, que recorre el HTML etiqueta a etiqueta. En modo
+personalizado se piden al servidor y, si este aún no las conoce (404), la app
+las resuelve ella misma (`Api.get`). El mismo lector está en
+`servidor/extra/server/utils/wolLibraryParser.ts`: **lo que cambie en uno hay
+que cambiarlo en el otro**. Se guardan 7 días los índices y 60 los capítulos: lo
+ya leído sigue abriéndose sin conexión.
+
+### PDF para descargar (`EstanteriaPdf.kt`, `data/Biblioteca.kt`)
+
+Una rejilla con las publicaciones que tienen PDF, por categorías, con portada,
+título oficial y tamaño.
 
 - El catálogo es una lista de símbolos en `data/Biblioteca.kt`; los datos
   reales (título oficial, portada, enlace del PDF) vienen del servidor por
@@ -138,7 +176,9 @@ PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
 Saltar a una cita o referencia apila el sitio de partida y enseña «Volver
 a…» (el botón atrás también vuelve). Cada sitio se guarda una sola vez, y
 saltar justo adonde se iba a volver cuenta como volver: un ping-pong de
-referencias (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes.
+referencias (Mateo 5:25 ↔ Lucas 12:58) no acumula vueltas pendientes. Desde
+un capítulo de la Biblioteca la vuelta lleva su título («Volver a Adoración de
+antepasados») y lo deja por donde se iba leyendo.
 
 ## Reuniones (`reuniones/`)
 

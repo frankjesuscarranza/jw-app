@@ -754,7 +754,7 @@ private fun Referencia(ref: MeetingRef, onClick: () -> Unit) {
 }
 
 /** Lo que necesitan los textos para enlazar sus citas bíblicas con la Biblia. */
-private data class ContextoDeCitas(
+internal data class ContextoDeCitas(
     val indice: Map<String, Pair<Int, Int>>,
     val onVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
 )
@@ -792,7 +792,7 @@ private fun recordarNotas(vm: ReunionesViewModel, prefijo: String): Notas = reme
     )
 }
 
-private val LocalContextoDeCitas = compositionLocalOf { ContextoDeCitas(emptyMap()) { _, _, _ -> } }
+internal val LocalContextoDeCitas = compositionLocalOf { ContextoDeCitas(emptyMap()) { _, _, _ -> } }
 
 /**
  * Un texto cuyas citas bíblicas escritas («Eze 9:4») salen en el color primario
@@ -848,7 +848,9 @@ private fun numeroDeCancion(etiqueta: String): String? =
  * mayúsculas pequeñas, un filete y la letra centrada verso a verso.
  */
 @Composable
-private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: () -> Unit) {
+internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: () -> Unit) {
+    // Escape cierra la cita, no la pantalla que hay debajo.
+    BackHandler(onBack = onCerrar)
     val numero = numeroDeCancion(cita.ref.label)
     val titulo = cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label
     // Mientras no hay extracto el título es la propia etiqueta («Canción 162»):

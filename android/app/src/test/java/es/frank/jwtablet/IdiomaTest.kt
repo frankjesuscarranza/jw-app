@@ -32,8 +32,6 @@ class IdiomaTest {
         assertEquals("TEXTOS CITATS", T.textosCitados)
         assertEquals("Llibres de la Bíblia", T.librosBiblia)
         assertEquals("Llegeix el llibre", T.leerLibro)
-        assertEquals("1 publicació", T.nPublicaciones(1))
-        assertEquals("3 publicacions", T.nPublicaciones(3))
         assertEquals("1 capítol", T.nCapitulos(1))
         assertEquals("28 capítols", T.nCapitulos(28))
     }

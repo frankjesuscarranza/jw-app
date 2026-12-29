@@ -98,7 +98,24 @@ de notificaciones, su receiver y sus textos; quien la quiera, que la
 desarrolle en su fork. Así el core se mantiene pequeño: texto diario,
 Biblia, descargas y ajustes.
 
-## La Biblioteca va en el core, con catálogo curado (dic 2026)
+## La Biblioteca es la de wol, leída dentro de la app (dic 2026)
+
+Sustituye al catálogo curado de abajo, que se quedaba en quince PDF. Muchas
+publicaciones no tienen PDF (*Razonamiento*, *Proclamadores*…) y solo están en
+la Biblioteca en línea, así que la app navega su catálogo y pinta los capítulos
+con sus propias pantallas, sin páginas web incrustadas: mismo aspecto, citas
+que abren la Biblia de la app y buen rendimiento en tabletas modestas. No hace
+falta el `catalog.db` de JW Library: se leen las mismas páginas que ve
+cualquiera, una a una y según se abren, y se guardan en la caché del
+dispositivo. No hay descarga masiva a propósito (wol pide ir despacio) y ni el
+repositorio ni el servidor redistribuyen contenido. Los PDF se conservan en su
+propio recuadro.
+
+Con servidor propio, manda el servidor; si no conoce todavía estas rutas, la app
+las resuelve sola. Así una versión nueva de la app no obliga a actualizar el
+servidor el mismo día.
+
+## La Biblioteca va en el core, con catálogo curado (dic 2026, revisada)
 
 La pestaña Biblioteca (publicaciones con portada y PDF descargable) es
 funcionalidad básica, así que vive en el core. El catálogo es una lista fija

@@ -2,6 +2,7 @@ package es.frank.jwtablet
 
 import androidx.compose.animation.ExitTransition
 import es.frank.jwtablet.biblioteca.BibliotecaScreen
+import es.frank.jwtablet.biblioteca.BibliotecaViewModel
 import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
@@ -25,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.EnBiblia
+import es.frank.jwtablet.navegacion.EnBiblioteca
 import es.frank.jwtablet.navegacion.EnReuniones
 import es.frank.jwtablet.navegacion.EnTextoDiario
 import es.frank.jwtablet.navegacion.Historial
@@ -127,6 +129,7 @@ private fun App() {
     // La misma Biblia para toda la app: así una cita del texto diario puede abrirla.
     val biblia: BibleViewModel = viewModel()
     val inicio: InicioViewModel = viewModel()
+    val biblioteca: BibliotecaViewModel = viewModel()
 
     // Saltos hechos al abrir citas o referencias: el aviso «Volver a…» y el botón atrás vuelven.
     val pila by Historial.pila.collectAsStateWithLifecycle()
@@ -141,6 +144,7 @@ private fun App() {
                 seccion = BIBLIA
             }
             is EnReuniones -> seccion = REUNIONES
+            is EnBiblioteca -> seccion = BIBLIOTECA
             null -> Unit
         }
     }
@@ -177,7 +181,14 @@ private fun App() {
                         )
                         BIBLIA -> BibleScreen(biblia)
                         PERFIL -> PerfilScreen(inicio, onPruebas = { seccion = PRUEBAS })
-                        BIBLIOTECA -> BibliotecaScreen()
+                        BIBLIOTECA -> BibliotecaScreen(
+                            vm = biblioteca,
+                            onAbrirVersiculo = { libro, capitulo, versiculo ->
+                                Historial.apilar(EnBiblioteca(T.volverA(biblioteca.nombreDeLoAbierto())))
+                                biblia.open(libro, capitulo, versiculo)
+                                seccion = BIBLIA
+                            },
+                        )
                         // Secciones libres: cada fork desarrolla aquí su versión.
                         ESTUDIO -> PorDesarrollar(T.estudio, R.drawable.ic_estudio)
                         REUNIONES -> ReunionesScreen(
@@ -215,6 +226,9 @@ private fun App() {
                     // Entrar en «Biblia» (o volver a pulsarla) lleva a la lista de todos los
                     // libros: la pestaña siempre empieza por su raíz.
                     if (it == BIBLIA) biblia.requestBooks()
+                    // En la Biblioteca se conserva lo que se estaba leyendo; pulsarla
+                    // estando ya en ella vuelve a las estanterías.
+                    if (it == BIBLIOTECA && seccion == BIBLIOTECA) biblioteca.irALaRaiz()
                     // Al cambiar de sección a mano ya no hay vuelta pendiente: fuera el aviso.
                     if (it != seccion) Historial.vaciar()
                     seccion = it

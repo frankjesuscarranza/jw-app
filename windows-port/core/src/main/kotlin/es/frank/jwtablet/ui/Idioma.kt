@@ -42,9 +42,17 @@ object T {
     val catFolletos get() = t("Folletos", "Brochures", "Fullets")
     val catCancionero get() = t("Cancionero", "Songbook", "Cançoner")
     val descargado get() = t("Descargado", "Downloaded", "Descarregat")
-    fun nPublicaciones(n: Int) =
-        if (n == 1) t("1 publicación", "1 publication", "1 publicació")
-        else t("$n publicaciones", "$n publications", "$n publicacions")
+    val pdfParaDescargar get() = t("PDF para descargar", "PDFs to download", "PDF per descarregar")
+    val pdfParaDescargarDetalle get() = t(
+        "Se guardan en el dispositivo",
+        "Saved on this device",
+        "Es desen al dispositiu",
+    )
+    val bibliotecaNoCarga get() = t(
+        "No se pudo cargar. Comprueba la conexión y prueba otra vez.",
+        "Couldn't load it. Check your connection and try again.",
+        "No s'ha pogut carregar. Comprova la connexió i torna-ho a provar.",
+    )
     val noSeDescargo get() = t(
         "No se pudo descargar. Prueba otra vez.",
         "Couldn't download. Try again.",

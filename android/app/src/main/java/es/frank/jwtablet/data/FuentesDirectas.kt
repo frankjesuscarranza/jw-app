@@ -100,6 +100,15 @@ object FuentesDirectas {
         Regex("^/api/v1/wol-extract\\?langwritten=(\\w+)&path=([^&]+?)(?:&v=\\d+)?$") to { _, m ->
             extractoDePublicacion(m.groupValues[1], java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"))
         },
+        Regex("^/api/v1/wol-library\\?langwritten=(\\w+)&path=([^&]*?)(?:&v=\\d+)?$") to { _, m ->
+            estanteria(m.groupValues[1], java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"))
+        },
+        Regex("^/api/v1/wol-document\\?langwritten=(\\w+)&path=([^&]+?)(?:&v=\\d+)?$") to { _, m ->
+            documento(m.groupValues[1], java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"))
+        },
+        Regex("^/api/v1/wol-cite\\?langwritten=(\\w+)&path=([^&]+?)(?:&v=\\d+)?$") to { _, m ->
+            destinoDeCita(m.groupValues[1], java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"))
+        },
         Regex("^/api/v1/daily-text\\?langwritten=(\\w+)&date=(\\d{4})-(\\d{2})-(\\d{2})$") to { api, m ->
             textoDelDia(api, m.groupValues[1], "${m.groupValues[2]}-${m.groupValues[3]}-${m.groupValues[4]}")
         },
@@ -644,6 +653,66 @@ object FuentesDirectas {
                 .copy(body = ReunionesWol.articulo(w, host)),
         )
         return """{"data":${json.encodeToString(MeetingsWeek.serializer(), datos)}}"""
+    }
+
+    // ───────────────────────── La Biblioteca en línea ─────────────────────────
+
+    private val RUTA_DE_ESTANTERIA = Regex("^/[a-z-]+/wol/(?:library|publication)/[^?#]+$")
+    private val RUTA_DE_CAPITULO = Regex("^/wol/(d|tc)/[\\w/-]+$")
+    private val RUTA_DE_CITA = Regex("^/wol/bc/[\\w/-]+$")
+    /** La clase con la que wol marca las canciones: su texto se pinta verso a verso. */
+    private const val CLASE_DE_CANCION = "docClass-31"
+    private val VERSICULO_DE_WOL = Regex("#v=(\\d+):(\\d+):(\\d+)")
+
+    /** Una estantería o el índice de una publicación; con la ruta vacía, la raíz de la biblioteca. */
+    private fun estanteria(codigo: String, ruta: String): String {
+        val (host, locale, biblioteca) = wolPartes(codigo)
+        val pedida = ruta.ifEmpty { "/$locale/wol/library/$biblioteca" }
+        require(RUTA_DE_ESTANTERIA.matches(pedida) && ".." !in pedida) { T.errorN(400, ruta) }
+        // Las rutas de las secciones llevan tildes («índices»): hay que codificarlas.
+        val direccion = if ('%' in pedida) "$host$pedida"
+        else host + java.net.URI(null, null, pedida, null).toASCIIString()
+        val indice = BibliotecaWol.indice(bajar(direccion), host)
+        if (indice.entries.isEmpty()) throw IllegalStateException(T.errorN(404, ruta))
+        return """{"data":${json.encodeToString(WolIndex.serializer(), indice)}}"""
+    }
+
+    /** Un capítulo entero. Las entradas de los índices impresos (`/wol/tc/`) llevan al suyo. */
+    private fun documento(codigo: String, ruta: String): String {
+        val tipo = RUTA_DE_CAPITULO.find(ruta)?.groupValues?.get(1)
+            ?: throw IllegalArgumentException(T.errorN(400, ruta))
+        val (host, _, _) = wolPartes(codigo)
+        val destino = if (tipo == "d") ruta else {
+            json.parseToJsonElement(bajar("$host$ruta", json = true)).jsonObject["items"]?.jsonArray
+                ?.firstOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.content?.substringBefore('#')
+                ?.takeIf { it.startsWith("/wol/d/") }
+                ?: throw IllegalStateException(T.errorN(404, ruta))
+        }
+        val doc = json.parseToJsonElement(bajar("$host$destino", json = true)).jsonObject
+        fun campo(nombre: String) = doc[nombre]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val titulo = BibliotecaWol.textoPlano(campo("title"))
+        val capitulo = WolDocument(
+            title = titulo,
+            location = BibliotecaWol.textoPlano(campo("location")),
+            path = destino,
+            blocks = BibliotecaWol.capitulo(
+                campo("content"), titulo, host, esCancion = CLASE_DE_CANCION in campo("articleClasses").split(' '),
+            ),
+        )
+        if (capitulo.blocks.isEmpty()) throw IllegalStateException(T.errorN(404, ruta))
+        return """{"data":${json.encodeToString(WolDocument.serializer(), capitulo)}}"""
+    }
+
+    /** El libro, capítulo y versículo de una cita, aunque su texto sea solo «40, 41». */
+    private fun destinoDeCita(codigo: String, ruta: String): String {
+        require(RUTA_DE_CITA.matches(ruta)) { T.errorN(400, ruta) }
+        val (host, _, _) = wolPartes(codigo)
+        val url = json.parseToJsonElement(bajar("$host$ruta", json = true)).jsonObject["items"]?.jsonArray
+            ?.firstOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull.orEmpty()
+        val (libro, capitulo, versiculo) = VERSICULO_DE_WOL.find(url)?.destructured
+            ?: throw IllegalStateException(T.errorN(404, ruta))
+        val cita = WolCite(libro.toInt(), capitulo.toInt(), versiculo.toInt())
+        return """{"data":${json.encodeToString(WolCite.serializer(), cita)}}"""
     }
 
     private fun wolPartes(codigo: String): Triple<String, String, String> {
