@@ -78,9 +78,22 @@ curl http://localhost:3000/api/v1/daily-text?langwritten=S
 Actualizar la API más adelante: `cd src && git pull && cd .. && docker compose up -d --build`.
 La caché vive en el volumen `datos`, así que reconstruir no la pierde.
 
-## Subir cambios al servidor de casa
+## Mantenerlo al día solo
+
+`actualizar.sh` compara lo desplegado con la rama `main` de este repositorio y, si
+han cambiado las rutas o la forma de compilar, reconstruye. Un cambio que solo
+afecta a la app no reinicia nada. Si no compila, sigue la versión que había; si la
+nueva no responde, vuelve a la anterior.
 
 ```bash
-scp -r Dockerfile compose.yaml .dockerignore extra frank-server:jw-api/
-ssh frank-server 'cd ~/jw-api && docker compose up -d --build'
+# Un clon solo con esta carpeta, y la tarea cada 15 minutos:
+git clone --depth 1 --filter=blob:none --sparse https://github.com/frankjesuscarranza/jw-app ~/jw-app
+git -C ~/jw-app sparse-checkout set servidor
+(crontab -l 2>/dev/null; echo '*/15 * * * * $HOME/jw-app/servidor/actualizar.sh >> $HOME/jw-api/actualizar.log 2>&1') | crontab -
 ```
+
+El servidor de casa (`ssh frank-server`) está así. Para no esperar:
+`~/jw-app/servidor/actualizar.sh`. Lo que ha ido haciendo queda en
+`~/jw-api/actualizar.log`. Ojo: lo que entra en `main` se despliega solo, así que ahí
+solo debe entrar código revisado. `src/` (jw-api, código de otros) se sigue
+actualizando a mano.
