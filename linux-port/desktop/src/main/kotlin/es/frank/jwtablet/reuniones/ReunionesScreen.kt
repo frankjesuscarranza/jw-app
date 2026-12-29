@@ -421,7 +421,9 @@ private fun PantallaVidaYMinisterio(
     // El icono de cada bloque, como en la web: gema, espiga y oveja.
     val iconos = listOf(Res.drawable.ic_gema, Res.drawable.ic_trigo, Res.drawable.ic_ovejas)
     var bloque = -1
-    agrupar(semana.vm).forEach { (seccion, partes) ->
+    // Agrupar recorre todas las partes y aloca listas: una vez por semana, no por recomposición.
+    val grupos = remember(semana) { agrupar(semana.vm) }
+    grupos.forEach { (seccion, partes) ->
         if (seccion == null) {
             partes.forEach { parte -> ParteSuelta(parte, MaterialTheme.colorScheme.onSurface, onCita) }
             return@forEach
@@ -831,9 +833,14 @@ private fun TextoConCitas(
     Text(anotado, style = style, color = color, fontWeight = fontWeight, modifier = modifier)
 }
 
+// Compiladas una vez: se usan por verso y por recomposición del diálogo del cántico.
+private val PATRON_CANCION = Regex("(?iu)^(canci[oó]n|song|can[çc][oó])\\s*(\\d+)")
+private val MARCA_DE_VERSO = Regex("^\\([^)]+\\)\$")
+private val NUEVA_ESTROFA = Regex("^\\d+\\.")
+
 /** El número del cántico si la cita es una canción («Canción 119» → 119). */
 private fun numeroDeCancion(etiqueta: String): String? =
-    Regex("(?iu)^(canci[oó]n|song|can[çc][oó])\\s*(\\d+)").find(etiqueta)?.groupValues?.get(2)
+    PATRON_CANCION.find(etiqueta)?.groupValues?.get(2)
 
 /**
  * El diálogo con el extracto de la cita. Para un cántico, la maqueta del
@@ -948,8 +955,8 @@ private fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: (
                     }
 
                     else -> cita.extracto?.paragraphs?.forEach { verso ->
-                        val esMarca = Regex("^\\([^)]+\\)\$").matches(verso)
-                        val nuevaEstrofa = Regex("^\\d+\\.").containsMatchIn(verso)
+                        val esMarca = MARCA_DE_VERSO.matches(verso)
+                        val nuevaEstrofa = NUEVA_ESTROFA.containsMatchIn(verso)
                         Text(
                             if (esMarca) verso.trim('(', ')').uppercase() else verso,
                             style = if (esMarca) {
@@ -1015,7 +1022,8 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: 
             FilaDeCancion(texto = estudio.song, ref = estudio.songRef, onCita = onCita)
         }
     }
-    agrupar(estudio.body).forEach { (seccion, partes) ->
+    val grupos = remember(estudio) { agrupar(estudio.body) }
+    grupos.forEach { (seccion, partes) ->
         if (seccion == null) {
             partes.forEach { parte -> ParteDeArticulo(parte) }
             return@forEach

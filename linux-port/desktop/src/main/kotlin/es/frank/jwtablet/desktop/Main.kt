@@ -223,8 +223,11 @@ private fun App(
                     }
                 }
 
-                var ultimoAviso by remember { mutableStateOf("") }
-                pila.lastOrNull()?.let { ultimoAviso = it.aviso }
+                // El último texto se guarda en un simple var (no en estado observable):
+                // escribir un MutableState en plena composición provoca otra recomposición.
+                val guardaAviso = remember { object { var texto = "" } }
+                val ultimoAviso = pila.lastOrNull()?.aviso ?: guardaAviso.texto
+                guardaAviso.texto = ultimoAviso
                 AvisoVolverAnimado(
                     visible = pila.isNotEmpty(),
                     texto = ultimoAviso,

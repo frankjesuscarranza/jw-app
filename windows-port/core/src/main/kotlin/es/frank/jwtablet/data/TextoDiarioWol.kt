@@ -26,6 +26,7 @@ object TextoDiarioWol {
     private val CAMPO_DE_FORMULARIO = Regex("<(div|label|textarea)[^>]*class=\"[^\"]*(gen-field|screenReaderText)[^\"]*\"[\\s\\S]*?</\\1>")
     private val ETIQUETAS = Regex("<[^>]+>")
     private val ESPACIOS = Regex("[\\s\u00A0]+")
+    private val ESPACIOS_ANTE_CIERRE = Regex("\\s+</p>")
     private val NUMERO_DE_PAGINA = Regex("<span[^>]*class=\"pageNum\"[^>]*></span>")
 
     private fun decodeEntities(text: String): String = text
@@ -136,7 +137,7 @@ object TextoDiarioWol {
                 }
             }
             .replace(ESPACIOS, " ")
-            .replace(Regex("\\s+</p>"), "</p>")
+            .replace(ESPACIOS_ANTE_CIERRE, "</p>")
             .replace("<p></p>", "")
             .trim()
 

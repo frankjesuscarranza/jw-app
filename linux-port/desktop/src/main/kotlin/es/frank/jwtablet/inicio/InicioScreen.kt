@@ -34,21 +34,15 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.BorderStroke
@@ -62,7 +56,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -79,7 +72,6 @@ import androidx.compose.material3.Text
 import es.frank.jwtablet.ui.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,7 +81,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import org.jetbrains.compose.resources.painterResource
@@ -100,14 +91,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import es.frank.jwtablet.ui.htmlAAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.frank.jwtablet.ui.LocalEntorno
@@ -121,6 +110,7 @@ import jw_app_linux.desktop.generated.resources.ic_siguiente
 import es.frank.jwtablet.ui.Esqueleto
 import es.frank.jwtablet.ui.ParrafoEsqueleto
 import es.frank.jwtablet.ui.rememberPulso
+import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.Publicaciones
 import es.frank.jwtablet.data.Scripture
 import es.frank.jwtablet.data.Source
@@ -304,7 +294,9 @@ fun InicioScreen(
                     // Plegadas, las citas siguen en la lista con alto cero: así se animan
                     // y sus posiciones no cambian.
                     val citas = texto?.scriptures.orEmpty()
-                    itemsIndexed(citas) { i, s ->
+                    // Con clave: al cambiar de día la lista es otra y el estado por ítem
+                    // (pulso, plegado) no debe heredarse del día anterior.
+                    itemsIndexed(citas, key = { i, s -> "cita:$i:${s.citation}" }) { i, s ->
                         Plegable(citasDesplegadas) {
                             if (i > 0) SeparadorDeTextos()
                             CitaDelDia(
@@ -317,7 +309,7 @@ fun InicioScreen(
                             if (i == citas.lastIndex) Spacer(Modifier.height(18.dp))
                         }
                     }
-                    itemsIndexed(texto?.sources.orEmpty()) { i, origen ->
+                    itemsIndexed(texto?.sources.orEmpty(), key = { i, o -> "fuente:$i:${o.reference}" }) { i, origen ->
                         Column {
                             if (i > 0) SeparadorDeTextos()
                             ExtractoCompleto(
@@ -372,7 +364,6 @@ fun InicioScreen(
     }
 }
 
-/** De dónde sale el comentario, dicho con palabras; al tocarlo se abre el extracto. */
 /** El día en sí: tema, comentario y extractos; o el error; o un esqueleto mientras llega. */
 @Composable
 private fun ContenidoDelDia(
@@ -422,7 +413,9 @@ private fun ContenidoDelDia(
                     textAlign = TextAlign.Justify,
                     hyphens = Hyphens.Auto,
                     lineBreak = LineBreak.Paragraph,
-                    localeList = LocaleList("es"),
+                    // El guionado, en el idioma del contenido: en inglés o catalán las
+                    // reglas del español parten las palabras por sílabas que no existen.
+                    localeList = LocaleList(Api.etiquetaLocale(Api.SIMBOLO)),
                 ),
                 onCita = onCita,
                 modifier = Modifier.padding(top = 12.dp),
@@ -592,6 +585,7 @@ private fun ExtractoCompleto(
     }
 }
 
+/** De dónde sale el comentario, dicho con palabras; al tocarlo se abre el extracto. */
 @Composable
 private fun ExtractoDe(fuente: Source, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val referencia = remember(fuente.reference) { Publicaciones.describir(fuente.reference) }

@@ -93,13 +93,20 @@ object Biblioteca {
     @Volatile private var enMemoria: Pair<String, List<Publicacion>>? = null
 
     /**
+     * Lo que ya hay en memoria, para pintarlo al instante mientras [cargar] busca lo que
+     * falte: hay publicaciones que no existen en un idioma (dos en catalán) y, sin esto,
+     * cada entrada a la pestaña volvería a enseñar los esqueletos.
+     */
+    fun yaCargadas(codigo: String): List<Publicacion>? = enMemoria?.takeIf { it.first == codigo }?.second
+
+    /**
      * Pide el catálogo entero (con caché de una semana) y descarta lo que falle. Si
      * alguna ficha falló (red floja a medio cargar), en la siguiente entrada se
      * reintentan SOLO las que faltan: antes el catálogo cojo quedaba memorizado
      * para toda la sesión y la Biblioteca se veía medio vacía hasta matar la app.
      */
     suspend fun cargar(api: Api): List<Publicacion> {
-        val guardado = enMemoria?.takeIf { it.first == Api.CODIGO }?.second
+        val guardado = yaCargadas(Api.CODIGO)
         if (guardado != null && guardado.size == CATALOGO.size) return guardado
         val hechas = guardado.orEmpty().associateBy { it.simbolo }
         val lista = coroutineScope {

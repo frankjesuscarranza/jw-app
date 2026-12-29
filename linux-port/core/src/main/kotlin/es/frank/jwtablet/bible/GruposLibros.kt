@@ -23,6 +23,8 @@ val GRUPOS_GRIEGAS = listOf(
     GrupoDeLibros(66, 66, { T.grupoRevelacion }, 0.26f),
 )
 
+private val TODOS_LOS_GRUPOS = GRUPOS_HEBREAS + GRUPOS_GRIEGAS
+
 /** Tono del grupo al que pertenece el libro, para pintar su celda. */
 fun tinteDeLibro(numero: Int): Float =
-    (GRUPOS_HEBREAS + GRUPOS_GRIEGAS).firstOrNull { numero in it.desde..it.hasta }?.tinte ?: 0f
+    TODOS_LOS_GRUPOS.firstOrNull { numero in it.desde..it.hasta }?.tinte ?: 0f

@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
 fun BibliotecaScreen() {
     val contexto = LocalContext.current
     val api = remember { Api.get(contexto) }
-    var pubs by remember { mutableStateOf<List<Biblioteca.Publicacion>?>(null) }
+    var pubs by remember { mutableStateOf(Biblioteca.yaCargadas(Api.CODIGO)) }
     var refresco by remember { mutableIntStateOf(0) }
     var abierta by rememberSaveable { mutableStateOf<String?>(null) }
 

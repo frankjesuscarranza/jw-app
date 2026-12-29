@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -58,7 +59,8 @@ object DescargadorBiblia {
         val t = trabajo
         // La barra se limpia también cuando el trabajo muera de verdad: entre el cancel
         // y la muerte, un libro que estuviera terminando podía volver a publicarla.
-        t?.invokeOnCompletion { _progreso.value = null }
+        // Solo si no se ha empezado ya otra descarga: la barra nueva no se toca.
+        t?.invokeOnCompletion { if (trabajo === t) _progreso.value = null }
         t?.cancel()
         _progreso.value = null
     }
@@ -231,13 +233,17 @@ object DescargadorBiblia {
         val app = context.applicationContext
         val api = Api.get(app)
         trabajo = alcance.launch {
-            _progreso.value = Progreso(simbolo, 0, 0)
+            // Cancelada, ya no toca la barra: la petición que estuviera en el aire termina
+            // unos segundos después y la hacía reaparecer.
+            val esta = coroutineContext.job
+            fun avisar(p: Progreso) { if (esta.isActive) _progreso.value = p }
+            avisar(Progreso(simbolo, 0, 0))
             // Sustituye lo que hubiera de este idioma: se baja limpia y entera.
             File(File(app.cacheDir, "api2"), "biblia-$simbolo").deleteRecursively()
 
             val rLibros = api.getCached("/api/v1/bible/$simbolo/books", 30 * Api.DIA)
             if (!rLibros.ok) {
-                _progreso.value = Progreso(simbolo, 0, 0, api.describe(rLibros))
+                avisar(Progreso(simbolo, 0, 0, api.describe(rLibros)))
                 return@launch
             }
             val libros = runCatching {
@@ -245,14 +251,14 @@ object DescargadorBiblia {
                     .mapNotNull { (k, v) -> k.toIntOrNull()?.let { NumberedBook(it, v) } }
             }.getOrNull()
             if (libros.isNullOrEmpty()) {
-                _progreso.value = Progreso(simbolo, 0, 0, T.respuestaInesperada(null))
+                avisar(Progreso(simbolo, 0, 0, T.respuestaInesperada(null)))
                 return@launch
             }
 
             val total = libros.size
             val hechos = AtomicInteger()
             val fallos = AtomicInteger()
-            _progreso.value = Progreso(simbolo, 0, total)
+            avisar(Progreso(simbolo, 0, total))
 
             coroutineScope {
                 if (api.modoIntegrado) {
@@ -261,7 +267,7 @@ object DescargadorBiblia {
                     grupos.map { grupo ->
                         launch {
                             val completos = descargarConCola(api, simbolo, grupo) {
-                                _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
+                                avisar(Progreso(simbolo, hechos.incrementAndGet(), total))
                             }
                             fallos.addAndGet(grupo.size - completos)
                         }
@@ -271,11 +277,11 @@ object DescargadorBiblia {
                     // servidor no tiene la ruta o el flujo se corta, se vuelve al
                     // camino clásico de un paquete por libro.
                     val deGolpe = descargarDeGolpe(api, simbolo, libros) {
-                        _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
+                        avisar(Progreso(simbolo, hechos.incrementAndGet(), total))
                     }
                     if (!deGolpe) {
                         hechos.set(0)
-                        _progreso.value = Progreso(simbolo, 0, total)
+                        avisar(Progreso(simbolo, 0, total))
                         val turno = Semaphore(3)
                         libros.map { libro ->
                             launch {
@@ -283,7 +289,7 @@ object DescargadorBiblia {
                                     val body = pedirConCalma(api, "/api/v1/bible-pack/$simbolo/${libro.number}")
                                     val bien = body != null && sembrarPaquete(api, simbolo, libro, body)
                                     if (!bien) fallos.incrementAndGet()
-                                    _progreso.value = Progreso(simbolo, hechos.incrementAndGet(), total)
+                                    avisar(Progreso(simbolo, hechos.incrementAndGet(), total))
                                 }
                             }
                         }.joinAll()
@@ -292,10 +298,10 @@ object DescargadorBiblia {
             }
 
             if (fallos.get() > 0) {
-                _progreso.value = Progreso(simbolo, hechos.get(), total, T.noSeDescargaron(fallos.get()))
+                avisar(Progreso(simbolo, hechos.get(), total, T.noSeDescargaron(fallos.get())))
             } else {
                 runCatching { marcaCompleta(app, simbolo).writeText(System.currentTimeMillis().toString()) }
-                _progreso.value = Progreso(simbolo, total, total, terminada = true)
+                avisar(Progreso(simbolo, total, total, terminada = true))
             }
         }
     }

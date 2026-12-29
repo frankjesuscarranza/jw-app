@@ -35,6 +35,7 @@ object ReunionesWol {
     private val PIE_DE_IMAGEN = Regex("<figcaption[^>]*>([\\s\\S]*?)</figcaption>")
     /** Una llamada de nota al pie («a», «b») dentro del texto del artículo. */
     private val NOTA_AL_PIE = Regex("<a [^>]*class=\"fn[^\"]*\"[^>]*>[\\s\\S]*?</a>")
+    private val ATRIBUTO_CLASE = Regex("class=\"([^\"]*)\"")
     private val NUMERO_DE_PARRAFO = Regex("<span [^>]*class=\"[^\"]*parNum[^\"]*\"[^>]*>[\\s\\S]*?</span>")
     private val CAMPO_DE_FORMULARIO = Regex("gen-field|screenReaderText")
     private val BLOQUE_O_PARRAFO = Regex("<(h2|p|figure)([^>]*)>([\\s\\S]*?)</\\1>")
@@ -176,7 +177,7 @@ object ReunionesWol {
                 continue
             }
             if (CAMPO_DE_FORMULARIO.containsMatchIn(m.value)) continue
-            val clase = Regex("class=\"([^\"]*)\"").find(atributos)?.groupValues?.get(1) ?: ""
+            val clase = ATRIBUTO_CLASE.find(atributos)?.groupValues?.get(1) ?: ""
             if ("themeScrp" in clase || "pubRefs" in clase || "contextTtl" in clase) continue
             val texto = limpiar(NOTA_AL_PIE.replace(interior, ""))
             if (texto.isEmpty()) continue

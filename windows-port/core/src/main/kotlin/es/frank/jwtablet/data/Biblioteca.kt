@@ -79,14 +79,24 @@ object Biblioteca {
 
     @Volatile private var enMemoria: Pair<String, List<Publicacion>>? = null
 
+    /**
+     * Lo que ya hay en memoria, para pintarlo al instante mientras [cargar] busca lo que
+     * falte: hay publicaciones que no existen en un idioma (dos en catalán) y, sin esto,
+     * cada entrada a la pestaña volvería a enseñar los esqueletos.
+     */
+    fun yaCargadas(codigo: String): List<Publicacion>? = enMemoria?.takeIf { it.first == codigo }?.second
+
+    /** Pide el catálogo; si alguna ficha falló, en la siguiente entrada se reintentan solo esas. */
     suspend fun cargar(api: Api): List<Publicacion> {
         val codigo = api.codigo
-        enMemoria?.takeIf { it.first == codigo }?.second?.let { return it }
+        val guardado = yaCargadas(codigo)
+        if (guardado != null && guardado.size == CATALOGO.size) return guardado
+        val hechas = guardado.orEmpty().associateBy { it.simbolo }
         val lista = coroutineScope {
             val calma = Semaphore(4)
             CATALOGO.map { ficha ->
                 async {
-                    calma.withPermit {
+                    hechas[ficha.simbolo] ?: calma.withPermit {
                         val path = if (ficha.esRevista) {
                             "/api/v1/pub-media/watchtower?langwritten=$codigo"
                         } else {
@@ -112,10 +122,10 @@ object Biblioteca {
             ?.toSet().orEmpty()
 
     suspend fun descargar(rutas: RutasPlataforma, pub: Publicacion): Boolean = withContext(Dispatchers.IO) {
+        val destino = archivo(rutas, pub.simbolo)
+        destino.parentFile?.mkdirs()
+        val tmp = File(destino.parentFile, "${destino.name}.tmp")
         runCatching {
-            val destino = archivo(rutas, pub.simbolo)
-            destino.parentFile?.mkdirs()
-            val tmp = File(destino.parentFile, "${destino.name}.tmp")
             val conexion = URL(pub.pdfUrl).openConnection() as HttpURLConnection
             conexion.connectTimeout = 15_000
             conexion.readTimeout = 60_000
@@ -128,6 +138,9 @@ object Biblioteca {
             }
             if (tmp.length() == 0L) throw IllegalStateException("vacío")
             PreferenciasArchivoWindows.moverAtomico(tmp, destino)
+        }.onFailure {
+            // Sin restos: el temporal de una descarga fallida ocupaba sitio.
+            tmp.delete()
         }.isSuccess
     }
 
@@ -139,7 +152,7 @@ object Biblioteca {
     }
 
     fun peso(rutas: RutasPlataforma): Long =
-        carpeta(rutas).listFiles().orEmpty().sumOf { it.length() }
+        carpeta(rutas).listFiles().orEmpty().filter { it.name.endsWith(".pdf") }.sumOf { it.length() }
 
     fun nombre(categoria: Categoria): String = when (categoria) {
         Categoria.LIBROS -> T.catLibros

@@ -69,6 +69,11 @@ object TextoDiarioEpub {
     private val ABRE_CUERPO = Regex("<div class=\"bodyTxt\">")
     private val CIERRA_CUERPO = Regex("<div class=\"groupExt\">|</body>")
     private val ANCLA_DE_FUENTE = Regex("href=\"([^\"#]+)#pcitation(\\d+)\"")
+    // Compilada una vez con el número como grupo: construirla por ancla y por día
+    // suponía recompilarla cientos de veces al parsear el año entero.
+    private val EXTRACTO_DE_FUENTE = Regex(
+        "<span id=\"pcitation(\\d+)\"></span><strong>\\*\\*\\*([\\s\\S]*?)\\*\\*\\*</strong></a>([\\s\\S]*?)</div>"
+    )
     private val TITULO_TRAS_PAGS = Regex("\\spágs?\\.\\s[\\d,\\s-]+\\s(.+)$")
     private val NOTA_DEL_FINAL = Regex(
         "id=\"citation(\\d+)\">\\s*<p class=\"extScrpCiteTxt\">\\s*<a href=\"#citationsource\\d+\">\\^\\s*<strong>\\(([\\s\\S]*?)\\)</strong></a>([\\s\\S]*?)</div>"
@@ -189,16 +194,20 @@ object TextoDiarioEpub {
         if (sourceRun != null) {
             val parrafos = ArrayList<String>()
             var titulo = ""
+            // Los extractos de cada archivo, indexados por número de cita en una pasada.
+            val porArchivo = HashMap<String, Map<String, MatchResult>>()
             for (ancla in ANCLA_DE_FUENTE.findAll(sourceRun.value)) {
-                val extracto = Regex(
-                    "<span id=\"pcitation${ancla.groupValues[2]}\"></span><strong>\\*\\*\\*([\\s\\S]*?)\\*\\*\\*</strong></a>([\\s\\S]*?)</div>"
-                ).find(extracts[ancla.groupValues[1]] ?: "") ?: continue
+                val indice = porArchivo.getOrPut(ancla.groupValues[1]) {
+                    EXTRACTO_DE_FUENTE.findAll(extracts[ancla.groupValues[1]] ?: "")
+                        .associateBy { it.groupValues[1] }
+                }
+                val extracto = indice[ancla.groupValues[2]] ?: continue
                 // Encabezado: «w24 julio pág. 25 Lecciones que aprendemos de los reyes de Israel».
-                val cabecera = stripTags(extracto.groupValues[1])
+                val cabecera = stripTags(extracto.groupValues[2])
                 if (titulo.isEmpty()) {
                     titulo = TITULO_TRAS_PAGS.find(cabecera)?.groupValues?.get(1) ?: cabecera
                 }
-                for (parrafo in limpiarParrafos(extracto.groupValues[2])) {
+                for (parrafo in limpiarParrafos(extracto.groupValues[3])) {
                     if (parrafo !in parrafos) parrafos.add(parrafo)
                 }
             }

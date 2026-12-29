@@ -125,7 +125,8 @@ PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
   catálogo parseado queda memorizado en RAM (`Biblioteca.enMemoria`): entrar y
   salir de la pestaña no re-parsea ni re-pide nada. Si alguna ficha falló (red
   floja a medio cargar), en la siguiente entrada se reintentan solo las que
-  faltan: lo ya cargado no se vuelve a pedir.
+  faltan, con lo ya cargado a la vista (`yaCargadas`): hay publicaciones que no
+  existen en un idioma y no deben volver a sacar los esqueletos cada vez.
 - Las portadas muestran un esqueleto pulsante hasta que la imagen llega y se
   funde encima (el fundido de 240 ms es global, del `ImageLoader` de Coil en
   `MainActivity`; de la caché de memoria sale al instante, sin fundido). Qué
