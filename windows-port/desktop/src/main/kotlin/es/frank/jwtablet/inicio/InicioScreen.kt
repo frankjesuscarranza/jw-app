@@ -1,5 +1,9 @@
 package es.frank.jwtablet.inicio
 
+import es.frank.jwtablet.citas.LoCitado
+import es.frank.jwtablet.citas.Portada
+import es.frank.jwtablet.citas.TextoConBurbuja
+import es.frank.jwtablet.data.TextosDeReunion
 import es.frank.jwtablet.ui.asentarEn
 import androidx.compose.material3.ButtonDefaults
 import kotlinx.coroutines.delay
@@ -388,6 +392,7 @@ private fun ContenidoDelDia(
                 ),
                 onCita = onCita,
                 modifier = Modifier.padding(top = 10.dp),
+                escrituras = texto.scriptures,
             )
             if (tema != null) {
                 // La cita del tema en su propia línea, presentada: «Basado en 1 Cor. 6:18».
@@ -401,6 +406,7 @@ private fun ContenidoDelDia(
                     ),
                     onCita = onCita,
                     modifier = Modifier.padding(top = 8.dp),
+                    escrituras = texto.scriptures,
                 )
             }
             TextoHtml(
@@ -419,6 +425,7 @@ private fun ContenidoDelDia(
                 ),
                 onCita = onCita,
                 modifier = Modifier.padding(top = 12.dp),
+                escrituras = texto.scriptures,
             )
             if (onFuente != null) {
                 texto.sources.forEach { origen ->
@@ -544,19 +551,23 @@ private fun ExtractoCompleto(
                 RotuloDePanel(T.extractoDe, painterResource(Res.drawable.ic_revista))
                 val referencia = remember(fuente.reference) { Publicaciones.describir(fuente.reference).texto }
                 // La referencia y el título del artículo, como un solo bloque uniforme.
-                Text(
-                    text = referencia,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = Literata,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                if (fuente.title.isNotBlank()) {
-                    Text(
-                        text = fuente.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = Literata,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    Portada(fuente.reference, modifier = Modifier.padding(end = 12.dp))
+                    Column {
+                        Text(
+                            text = referencia,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontFamily = Literata,
+                        )
+                        if (fuente.title.isNotBlank()) {
+                            Text(
+                                text = fuente.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontFamily = Literata,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
             Icon(
@@ -751,6 +762,8 @@ private fun TextoHtml(
     style: TextStyle,
     onCita: (libro: Int, capitulo: Int, versiculo: Int, indice: Int?) -> Unit,
     modifier: Modifier = Modifier,
+    /** Los textos citados que ya vienen con el día: la burbuja los enseña sin pedir nada. */
+    escrituras: List<Scripture> = emptyList(),
 ) {
     val uriHandler = LocalUriHandler.current
     val colorEnlace = MaterialTheme.colorScheme.primary
@@ -791,7 +804,18 @@ private fun TextoHtml(
             }
         }
     }
-    Text(text = texto, style = style, modifier = modifier)
+    TextoConBurbuja(texto, style, modifier) { enlace, escrito ->
+        val destino = (enlace as? LinkAnnotation.Url)?.let { CITA.matchEntire(it.url) } ?: return@TextoConBurbuja null
+        val (libro, capitulo, versiculo, indice) = destino.destructured
+        val traido = indice.toIntOrNull()?.let(escrituras::getOrNull)?.takeIf { it.text.isNotBlank() }
+        if (traido != null) {
+            LoCitado.Escrito(traido.citation.plainCitation(), traido.text)
+        } else {
+            LoCitado.Pasaje(
+                TextosDeReunion.citadoEn(escrito, libro.toInt(), capitulo.toInt(), versiculo.toInt()),
+            )
+        }
+    }
 }
 
 /** Parseos de HTML ya hechos: cambiar de pestaña y volver no vuelve a parsear. */

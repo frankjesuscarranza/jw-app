@@ -119,15 +119,30 @@ publicaciones y los capítulos, casillas pequeñas para las canciones por númer
 rótulos entre grupos y, arriba, las otras vistas del índice si las hay
 («Sección 2», «Título», «Temas»). Las Biblias no salen: tienen su pestaña.
 
-**Filtro y orden alfabético** (`FiltroDeIndice.kt`, `data/FiltroDeBiblioteca.kt`).
-Salen en la cabecera de los índices con 8 entradas o más (en pantalla estrecha,
-debajo). El filtro busca al escribir por principio de palabra, sin tildes, en el
-título, el símbolo y el año («jehova», «rs», «1989»); no mira dentro de los
-textos ni en otras estanterías. «A-Z» ordena la lista sin contar comillas ni
-signos, con la «ñ» en su sitio y los números por su valor, y quita los rótulos
-de grupo; en el cancionero por números no aparece. Cada pantalla recuerda los
-suyos mientras está abierta, y atrás borra primero el filtro. Anterior y
-siguiente siguen siempre el orden de la publicación.
+Cada estantería lleva su icono (`icono(entrada)`, vectores `ic_pub_*`), que
+también hace de portada cuando una publicación no la tiene.
+
+**Filtro y orden** (`FiltroDeIndice.kt`, `data/FiltroDeBiblioteca.kt`,
+`data/FechaDeEntrada.kt`). Salen en la cabecera de los índices con 8 entradas o
+más (en pantalla estrecha, debajo). El filtro busca al escribir por principio de
+palabra, sin tildes, en el título, el símbolo y el año («jehova», «rs», «1989»);
+no mira dentro de los textos ni en otras estanterías. El orden y los grupos que
+se ofrecen dependen de la lista, y solo salen los que sirven de algo:
+
+- revistas, Ministerio del Reino, Guía de actividades y Anuarios se llaman todos
+  igual: solo por fecha, de más recientes a más antiguos o al revés;
+- libros y demás publicaciones: alfabético (sin contar comillas ni signos, con
+  la «ñ» en su sitio), más recientes o más antiguos;
+- los capítulos de un libro siguen en el orden del libro;
+- las listas largas que abarcan tres décadas o más llevan una pastilla por
+  década; las de artículos, una por tipo, salvo que casi todos sean del mismo.
+
+Cada pantalla recuerda lo elegido mientras está abierta, y atrás borra primero
+el filtro. Anterior y siguiente siguen siempre el orden de la publicación. La
+lista se prepara una vez, fuera del hilo de la pantalla.
+
+**Seguir leyendo.** Al volver al índice de una publicación, arriba sale el último
+capítulo abierto. Se guarda en las preferencias, uno por publicación.
 
 En el PC, además, con el teclado: Ctrl+F lleva al filtro (`AtajoDeBuscar`),
 Escape lo borra, Intro abre la primera entrada y las flechas recorren la lista,
@@ -140,6 +155,7 @@ tablas anchas se deslizan de lado y las ilustraciones abren el visor. La
 cabecera solo dice dónde se está («rs págs. 29-32») y lleva las flechas de
 capítulo anterior y siguiente. Los enlaces del texto:
 
+- al mantener pulsado cualquiera, sale su burbuja (ver «Burbuja de las citas»);
 - una cita bíblica abre la Biblia, con «Volver a…»; si su texto no basta para
   saber adónde va («40, 41»), se pregunta con `wol-cite`;
 - una cita de publicación abre el mismo diálogo que en Reuniones;
@@ -185,6 +201,28 @@ título oficial y tamaño.
   publicaciones están descargadas se mira con **una** lectura del directorio
   por rejilla (`Biblioteca.descargadas`), no un acceso a disco por tarjeta.
 
+## Burbuja de las citas (`citas/`)
+
+En toda la app, **mantener pulsada una cita** —un texto bíblico, una publicación
+o una canción— enseña una burbuja con lo que dice, y al soltar se recoge. El
+toque normal sigue haciendo lo de siempre. En el PC basta con dejar el puntero
+un momento encima (o mantener pulsado el botón); al apartarlo, se va.
+
+- `Burbuja.kt`: `ConBurbuja` está en la raíz, y otra vez dentro de los diálogos,
+  que son otra ventana. Los textos con citas usan `TextoConBurbuja` y las fichas
+  sueltas `Modifier.burbujaDe`. Sale encima de la cita, para que no la tape la
+  mano, o debajo si no cabe. Mientras el dedo está en una cita no se activa la
+  selección de texto; en el resto del párrafo sí.
+- El dedo y el ratón van en dos `pointerInput` separados: lanzados dentro de uno
+  solo se perdía el primer toque. Y el enlace se queda con el toque inicial, así
+  que solo cuenta como cancelado el que se consume después.
+- `LectorDeCitas.kt`: trae el texto y lo recuerda; es el mismo que usa la barra
+  de Reuniones, de modo que nada se pide ni se convierte dos veces.
+- `Portada.kt` y `data/Portadas.kt`: la portada pequeña de la publicación, en la
+  burbuja, en la barra de Reuniones y en «Extracto de» de Inicio. La dirección
+  sale de la abreviatura («rr», «w25.08») y la imagen viene de jw.org; si no
+  existe (revistas antiguas) queda el icono. La Biblia no lleva portada.
+
 ## Volver de las citas (`navegacion/Historial.kt`)
 
 Saltar a una cita o referencia apila el sitio de partida y enseña «Volver
@@ -213,7 +251,7 @@ y cada una abre su propia pantalla:
   ilustración con pie encima del título, como el impreso (`AsyncImage` de
   Coil, al ancho de la columna de lectura; si la figura viene pegada a la
   cabecera del bloque, la hereda su primer punto; en pantalla ancha —columna
-  de 700 dp o más: tablet horizontal y escritorio— la ilustración se pone a
+  de 640 dp o más: tablet horizontal y escritorio— la ilustración se pone a
   la derecha del texto, como en una revista, para no comerse media pantalla
   de alto; y al tocar cualquier ilustración crece desde su sitio hasta llenar
   la pantalla, con fondo oscuro, y al cerrar —tocando en cualquier parte, con
@@ -228,8 +266,9 @@ y cada una abre su propia pantalla:
   separada y lleva debajo un **comentario de preparación** propio: un
   «Añadir comentario» discreto abre el campo de texto (con el «Guardar»
   dentro, para que no lo tape el teclado) y lo guardado queda
-  como un apunte en su tarjetita (editable al tocarlo; vacío, se quita),
-  guardado en preferencias por semana y pregunta (`NotaDePreparacion`). La
+  como un apunte en su tarjeta con contorno: al tocarlo se edita y la papelera
+  lo elimina, con unos segundos para «Deshacer». Se guarda en preferencias por
+  semana y pregunta. En el PC, Ctrl+Intro guarda y Escape guarda y cierra. La
   última pregunta, «¿Qué perlas espirituales has encontrado…?», admite
   **varios comentarios independientes** con un «+» (`NotasDePerlas`), que se
   guardan como lista JSON (`data/ListaDeNotas.kt`, que también recoge el
@@ -242,24 +281,35 @@ y cada una abre su propia pantalla:
   de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
   maestros») —el nombre sale del
   `publicationTitle` que da wol al construir la semana, nada de mapas a
-  mano—, y que abren un diálogo con el extracto citado (título, publicación
-  y párrafos limpios). Una cita
+  mano—, y que abren la barra «Textos y referencias» en su extracto. La misma
+  abreviatura escrita dentro de un párrafo también es enlace
+  (`TextosDeReunion.nombradas`). Una cita
   partida en varios enlaces seguidos del mismo pasaje se fusiona en una sola referencia;
-  sus rutas van separadas por comas y el diálogo las encadena. Las
+  sus rutas van separadas por comas y sus extractos se encadenan. Las
   canciones son enlaces («Canción 119» en el color primario, sin subrayar)
   que abren la letra del cántico con la maqueta del cancionero: número en
   color junto al título, el nombre del cancionero en mayúsculas pequeñas,
   un filete y la letra centrada verso a verso, con el estribillo marcado: Si
   el extracto no llega, el diálogo enseña un mensaje claro y traducido con un
   botón «Reintentar» (nada de errores técnicos en pantalla).
+- **Barra «Textos y referencias»** (`BarraDerecha.kt`,
+  `data/TextosDeReunion.kt`): tocar un texto o una publicación en Vida y
+  Ministerio no se va de la pantalla, abre a la derecha una barra colocada en
+  esa cita (en pantalla estrecha, debajo). Está dividida en las mismas
+  secciones que el programa, que se pliegan y despliegan; en cada una, los textos
+  bíblicos con sus versículos y las publicaciones con su portada, cuyo extracto se
+  abre al tocarlas. Las secciones salen de los datos una sola vez por semana y los
+  textos se piden según se ven. Atrás o Escape cierran antes el campo de
+  comentario, luego la barra y luego la pantalla.
 - **Citas bíblicas tocables en cualquier texto**: `data/CitasEnTexto.kt` detecta
   las citas escritas («Eze 9:4», «HECH. 17:11») en texto plano con un patrón
   construido a partir de los nombres y abreviaturas reales de los libros
   (`/bible/{símbolo}/books`, cacheado 30 días) y las interpreta con el
   `parseCita` del texto diario: vale para cualquier idioma y publicación sin
   mapas a mano. En Reuniones (`TextoConCitas`, repartido por un
-  `CompositionLocal`) salen en el color primario y al tocarlas abren el
-  pasaje en la pestaña Biblia apilando «Volver a Reuniones» en el
+  `CompositionLocal`) salen en el color primario. En Vida y Ministerio abren la
+  barra; en La Atalaya y en los diálogos, el
+  pasaje en la pestaña Biblia, apilando «Volver a Reuniones» en el
   `Historial` (`EnReuniones`); el scroll de la pestaña vive en el ViewModel
   para sobrevivir al salto. Se aplica a los párrafos del programa, la
   lectura semanal, el artículo de La Atalaya y los extractos de los
@@ -400,6 +450,7 @@ versión nueva en el navegador.
 ## Tests (`app/src/test/`)
 
 Unitarios de lógica pura: formatos de era, descripciones de publicaciones,
-pesos humanos, grupos de libros y subcarpetas de caché. En la JVM
+pesos humanos, grupos de libros, subcarpetas de caché, filtro de la Biblioteca,
+textos de las reuniones y citas de la burbuja. En la JVM
 de tests la app está en español (`Api` sin instancia). Correr con
 `./gradlew testDebugUnitTest`.

@@ -2,21 +2,29 @@ package es.frank.jwtablet.reuniones
 
 import es.frank.jwtablet.ui.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
+import es.frank.jwtablet.citas.ConBurbuja
+import es.frank.jwtablet.citas.LoCitado
+import es.frank.jwtablet.citas.TextoConBurbuja
+import es.frank.jwtablet.citas.burbujaDe
 import es.frank.jwtablet.ui.Ampliable
 import es.frank.jwtablet.ui.LocalVisor
 import androidx.compose.ui.graphics.painter.Painter
 import es.frank.jwtablet.data.ListaDeNotas
 import es.frank.jwtablet.ui.Plegable
 import es.frank.jwtablet.ui.giroAlPlegar
-import jw_app_linux.desktop.generated.resources.ic_anadir
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
-import jw_app_linux.desktop.generated.resources.ic_estudio
 import es.frank.jwtablet.ui.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +67,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -75,23 +89,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import coil3.size.Size as TamanoDeImagen
-import coil3.request.ImageRequest
-import coil3.compose.LocalPlatformContext
-import androidx.compose.ui.graphics.FilterQuality
 import jw_app_linux.desktop.generated.resources.Res
+import jw_app_linux.desktop.generated.resources.ic_anadir
 import jw_app_linux.desktop.generated.resources.ic_anterior
 import jw_app_linux.desktop.generated.resources.ic_atras
 import jw_app_linux.desktop.generated.resources.ic_cancionero
+import jw_app_linux.desktop.generated.resources.ic_estudio
 import jw_app_linux.desktop.generated.resources.ic_gema
 import jw_app_linux.desktop.generated.resources.ic_libro
+import jw_app_linux.desktop.generated.resources.ic_lista
 import jw_app_linux.desktop.generated.resources.ic_ovejas
+import jw_app_linux.desktop.generated.resources.ic_papelera
 import jw_app_linux.desktop.generated.resources.ic_siguiente
 import jw_app_linux.desktop.generated.resources.ic_trigo
 import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.MeetingPart
 import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.MeetingsWeek
+import es.frank.jwtablet.data.CitaEnTexto
+import es.frank.jwtablet.data.SeccionCitada
+import es.frank.jwtablet.data.TextosDeReunion
 import es.frank.jwtablet.data.WatchtowerStudy
 import es.frank.jwtablet.ui.Esqueleto
 import es.frank.jwtablet.ui.Literata
@@ -116,21 +133,30 @@ fun ReunionesScreen(
     onAbrirVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit = { _, _, _ -> },
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    BackHandler(enabled = ui.pantalla != null) { vm.volver() }
+    BackHandler(enabled = ui.pantalla != null) { vm.atras() }
+    val abrirVersiculo by rememberUpdatedState(onAbrirVersiculo)
+    // Recordado: si cambiara en cada recomposición, todos los textos con citas se repetirían.
+    val contextoDeCitas = remember(ui.indiceCitas) {
+        ContextoDeCitas(ui.indiceCitas, { libro, capitulo, versiculo -> abrirVersiculo(libro, capitulo, versiculo) })
+    }
 
     CompositionLocalProvider(
-        LocalContextoDeCitas provides ContextoDeCitas(ui.indiceCitas, onAbrirVersiculo),
+        LocalContextoDeCitas provides contextoDeCitas,
         LocalNotas provides recordarNotas(vm = vm, prefijo = "nota_reu_${ui.lunes}"),
     ) {
+    ConBarraDerecha(
+        vm = vm,
+        activa = ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO,
+        onAbrirVersiculo = contextoDeCitas.onVersiculo,
+    ) { anchoDeLectura ->
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(vm.scroll)
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 840.dp)) {
+        Column(Modifier.widthIn(max = anchoDeLectura)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -170,7 +196,7 @@ fun ReunionesScreen(
                 semana == null -> SemanaEsqueleto()
 
                 ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO ->
-                    PantallaVidaYMinisterio(semana, onVolver = vm::volver, onCita = vm::abrirCita)
+                    PantallaVidaYMinisterio(semana, vm)
 
                 ui.pantalla == ReunionesViewModel.ATALAYA ->
                     PantallaAtalaya(semana, onVolver = vm::volver, onCita = vm::abrirCita)
@@ -183,6 +209,7 @@ fun ReunionesScreen(
             }
             Spacer(Modifier.height(28.dp))
         }
+    }
     }
 
     ui.cita?.let { cita ->
@@ -375,29 +402,23 @@ private fun SeccionPlegable(
     }
 }
 
-/** Agrupa las partes en (sección → sus entradas); lo anterior a la primera sección va con clave null. */
-private fun agrupar(partes: List<MeetingPart>): List<Pair<MeetingPart?, List<MeetingPart>>> {
-    val grupos = ArrayList<Pair<MeetingPart?, MutableList<MeetingPart>>>()
-    var actual: MutableList<MeetingPart> = ArrayList<MeetingPart>().also { grupos.add(null to it) }
-    for (parte in partes) {
-        if (parte.type == "seccion") {
-            actual = ArrayList<MeetingPart>().also { grupos.add(parte to it) }
-        } else {
-            actual.add(parte)
-        }
-    }
-    return grupos.filter { it.first != null || it.second.isNotEmpty() }.map { it.first to it.second as List<MeetingPart> }
-}
-
 // ───────────────────────── Vida y Ministerio ─────────────────────────
 
 @Composable
 private fun PantallaVidaYMinisterio(
     semana: MeetingsWeek,
-    onVolver: () -> Unit,
-    onCita: (MeetingRef) -> Unit,
+    vm: ReunionesViewModel,
 ) {
-    BotonVolver(onVolver)
+    val onCita: (MeetingRef) -> Unit = vm::abrirCita
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BotonVolver(vm::volver)
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = vm::alternarPanel, modifier = Modifier.padding(top = 2.dp)) {
+            Icon(painterResource(Res.drawable.ic_lista), contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(T.textosYReferencias)
+        }
+    }
     if (semana.reading.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
             Icon(
@@ -407,43 +428,83 @@ private fun PantallaVidaYMinisterio(
                 modifier = Modifier.size(17.dp),
             )
             Spacer(Modifier.width(10.dp))
-            TextoConCitas(
-                semana.reading,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+            CitasDeSeccion(vm, SeccionCitada.LECTURA) {
+                TextoConCitas(
+                    semana.reading,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 
-    // Cada bloque tiñe sus puntos: Tesoros en verde azulado, Maestros en dorado,
-    // Nuestra Vida Cristiana en rojo, como la Guía de actividades.
-    val tonos = listOf(TESOROS, MAESTROS, VIDA_CRISTIANA)
-    // El icono de cada bloque, como en la web: gema, espiga y oveja.
-    val iconos = listOf(Res.drawable.ic_gema, Res.drawable.ic_trigo, Res.drawable.ic_ovejas)
     var bloque = -1
     // Agrupar recorre todas las partes y aloca listas: una vez por semana, no por recomposición.
-    val grupos = remember(semana) { agrupar(semana.vm) }
-    grupos.forEach { (seccion, partes) ->
+    val grupos = remember(semana) { TextosDeReunion.agrupar(semana.vm) }
+    grupos.forEachIndexed { i, (seccion, partes) ->
         if (seccion == null) {
-            partes.forEach { parte -> ParteSuelta(parte, MaterialTheme.colorScheme.onSurface, onCita) }
-            return@forEach
+            val onReferencia = remember(vm) { { ref: MeetingRef -> vm.verReferencia(SeccionCitada.LECTURA, ref) } }
+            CitasDeSeccion(vm, SeccionCitada.LECTURA) {
+                partes.forEach { parte ->
+                    ParteSuelta(parte, MaterialTheme.colorScheme.onSurface, onCita, onReferencia)
+                }
+            }
+            return@forEachIndexed
         }
         bloque += 1
-        val color = tonos.getOrElse(bloque) { MaterialTheme.colorScheme.primary }
+        val color = tonoDeBloque(bloque)
+        val onReferencia = remember(vm, i) { { ref: MeetingRef -> vm.verReferencia(i, ref) } }
         SeccionPlegable(
             titulo = seccion.text,
             color = color,
             contador = T.entradasN(partes.size),
-            icono = iconos.getOrNull(bloque),
+            icono = iconoDeBloque(bloque),
         ) {
-            partes.forEach { parte -> ParteSuelta(parte, color, onCita) }
+            CitasDeSeccion(vm, i) {
+                partes.forEach { parte -> ParteSuelta(parte, color, onCita, onReferencia) }
+            }
         }
     }
 }
 
+/** Dentro, tocar un texto bíblico abre la barra derecha por la sección [indice], no la Biblia. */
+@Composable
+private fun CitasDeSeccion(vm: ReunionesViewModel, indice: Int, contenido: @Composable () -> Unit) {
+    val base = LocalContextoDeCitas.current
+    val propio = remember(base, vm, indice) {
+        base.copy(onTexto = { cita, etiqueta -> vm.verTexto(indice, cita, etiqueta) })
+    }
+    CompositionLocalProvider(LocalContextoDeCitas provides propio, content = contenido)
+}
+
+/**
+ * Cada bloque tiñe sus puntos: Tesoros en verde azulado, Maestros en dorado y
+ * Nuestra Vida Cristiana en rojo, como la Guía de actividades.
+ */
+@Composable
+internal fun tonoDeBloque(bloque: Int): Color = when (bloque) {
+    0 -> TESOROS
+    1 -> MAESTROS
+    2 -> VIDA_CRISTIANA
+    else -> MaterialTheme.colorScheme.primary
+}
+
+/** El icono de cada bloque, como en la web: gema, espiga y oveja. */
+internal fun iconoDeBloque(bloque: Int): DrawableResource? = when (bloque) {
+    0 -> Res.drawable.ic_gema
+    1 -> Res.drawable.ic_trigo
+    2 -> Res.drawable.ic_ovejas
+    else -> null
+}
+
 /** Un punto o canción del programa, con su duración, párrafos, citas e ilustración. */
 @Composable
-private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
+private fun ParteSuelta(
+    parte: MeetingPart,
+    color: Color,
+    onCita: (MeetingRef) -> Unit,
+    onReferencia: (MeetingRef) -> Unit,
+) {
     if (parte.type == "cancion") {
         FilaDeCancion(
             texto = if (parte.detail.isEmpty()) parte.text else "${parte.text} (${parte.detail})",
@@ -458,7 +519,7 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
     // revista. Solo las partes con imagen miden su ancho.
     if (parte.image.isNotEmpty()) {
         BoxWithConstraints {
-            if (maxWidth >= 700.dp) {
+            if (maxWidth >= 640.dp) {
                 // El título cruza todo el ancho; debajo, los párrafos a la izquierda
                 // con la ilustración a la derecha; y las referencias al final, otra
                 // vez a todo el ancho, para que quepan en una sola línea.
@@ -466,23 +527,23 @@ private fun ParteSuelta(parte: MeetingPart, color: Color, onCita: (MeetingRef) -
                     TituloDeParte(parte, color)
                     Column(Modifier.barraLateral(color)) {
                         Row {
-                            Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte) }
+                            Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte, onReferencia) }
                             Spacer(Modifier.width(24.dp))
                             Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
                         }
-                        ReferenciasDeParte(parte, onCita)
+                        ReferenciasDeParte(parte, onReferencia)
                     }
                 }
             } else {
                 Column {
                     Ilustracion(parte.image, parte.imageCaption)
-                    TituloYCuerpo(parte, color, onCita)
+                    TituloYCuerpo(parte, color, onReferencia)
                 }
             }
         }
         return
     }
-    TituloYCuerpo(parte, color, onCita)
+    TituloYCuerpo(parte, color, onReferencia)
 }
 
 /** El título del punto y, recogidos por la barrita, sus párrafos y sus referencias. */
@@ -491,7 +552,7 @@ private fun TituloYCuerpo(parte: MeetingPart, color: Color, onCita: (MeetingRef)
     TituloDeParte(parte, color)
     if (parte.body.isEmpty() && parte.refs.isEmpty()) return
     Column(Modifier.barraLateral(color)) {
-        CuerpoDeParte(parte)
+        CuerpoDeParte(parte, onCita)
         ReferenciasDeParte(parte, onCita)
     }
 }
@@ -541,13 +602,15 @@ private fun TituloDeParte(parte: MeetingPart, color: Color) {
  * «¿Qué perlas espirituales has encontrado…?», admite varios.
  */
 @Composable
-private fun CuerpoDeParte(parte: MeetingPart) {
+private fun CuerpoDeParte(parte: MeetingPart, onReferencia: (MeetingRef) -> Unit) {
     val preguntas = hablaDePerlas(parte.text)
     parte.body.forEachIndexed { i, parrafo ->
         TextoConCitas(
             parrafo,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = 14.dp, top = if (preguntas) 16.dp else 8.dp),
+            referencias = parte.refs,
+            onReferencia = onReferencia,
         )
         if (preguntas) {
             if (i == parte.body.lastIndex && hablaDePerlas(parrafo)) {
@@ -568,29 +631,42 @@ private fun hablaDePerlas(texto: String): Boolean {
 /**
  * El comentario personal de preparación bajo una pregunta: si no hay nada aún,
  * un «Añadir comentario» discreto; al tocarlo se abre el campo de texto, y lo
- * guardado queda como un apunte en su tarjetita, que se edita volviéndolo a tocar.
+ * guardado queda en su tarjeta, que se edita tocándola y se elimina con la papelera.
  */
 @Composable
 private fun NotaDePreparacion(pregunta: String) {
     val notas = LocalNotas.current
     var texto by remember(pregunta, notas) { mutableStateOf(notas.leer(pregunta)) }
     var editando by rememberSaveable(pregunta) { mutableStateOf(false) }
+    var eliminado by remember(pregunta, notas) { mutableStateOf<String?>(null) }
+    val guardar: (String) -> Unit = {
+        notas.guardar(pregunta, it)
+        texto = it.trim()
+        editando = false
+        eliminado = null
+    }
     Column(Modifier.padding(start = 14.dp)) {
+        val quitado = eliminado
         when {
-            editando -> CampoDeNota(texto) {
-                notas.guardar(pregunta, it)
-                texto = it.trim()
-                editando = false
-            }
-            texto.isNotBlank() -> TarjetaDeNota(texto) { editando = true }
+            editando -> CampoDeNota(texto, guardar)
+            texto.isNotBlank() -> TarjetaDeNota(
+                texto,
+                onEditar = { editando = true },
+                onEliminar = {
+                    val antes = texto
+                    guardar("")
+                    eliminado = antes
+                },
+            )
+            quitado != null -> AvisoDeEliminado(onDeshacer = { guardar(quitado) }, onOlvidar = { eliminado = null })
             else -> BotonDeNota(painterResource(Res.drawable.ic_estudio)) { editando = true }
         }
     }
 }
 
 /**
- * Varios comentarios independientes bajo una misma pregunta: cada uno en su tarjetita
- * y, al final, un «+» que añade otro. Guardar uno vacío lo quita.
+ * Varios comentarios independientes bajo una misma pregunta: cada uno en su tarjeta
+ * y, al final, un «+» que añade otro.
  */
 @Composable
 private fun NotasDePerlas(pregunta: String) {
@@ -598,11 +674,15 @@ private fun NotasDePerlas(pregunta: String) {
     var lista by remember(pregunta, notas) { mutableStateOf(notas.leerVarias(pregunta)) }
     // La posición que se está editando; la siguiente a la última es un comentario nuevo.
     var editando by rememberSaveable(pregunta) { mutableStateOf<Int?>(null) }
-    val guardar: (Int, String) -> Unit = { i, texto ->
-        val nueva = lista.toMutableList()
-        if (i < nueva.size) nueva[i] = texto.trim() else nueva.add(texto.trim())
-        lista = nueva.filter { it.isNotEmpty() }
+    // El último eliminado y el sitio que ocupaba, por si se deshace.
+    var eliminado by remember(pregunta, notas) { mutableStateOf<Pair<Int, String>?>(null) }
+    val poner: (List<String>) -> Unit = { nueva ->
+        lista = nueva.map { it.trim() }.filter { it.isNotEmpty() }
         notas.guardarVarias(pregunta, lista)
+        eliminado = null
+    }
+    val guardar: (Int, String) -> Unit = { i, texto ->
+        poner(lista.toMutableList().apply { if (i < size) set(i, texto) else add(texto) })
         editando = null
     }
     Column(Modifier.padding(start = 14.dp)) {
@@ -610,9 +690,28 @@ private fun NotasDePerlas(pregunta: String) {
             if (editando == i) {
                 CampoDeNota(texto) { guardar(i, it) }
             } else {
-                // Con otro campo abierto no se salta, para no perder lo que se está escribiendo.
-                TarjetaDeNota(texto) { if (editando == null) editando = i }
+                TarjetaDeNota(
+                    texto,
+                    // Con otro campo abierto no se salta, para no perder lo que se está escribiendo.
+                    onEditar = { if (editando == null) editando = i },
+                    onEliminar = {
+                        poner(lista.filterIndexed { otro, _ -> otro != i })
+                        eliminado = i to texto
+                        // El campo abierto más abajo sube un puesto con los demás.
+                        editando = editando?.let { if (it > i) it - 1 else it }
+                    },
+                )
             }
+        }
+        eliminado?.let { (i, texto) ->
+            AvisoDeEliminado(
+                onDeshacer = {
+                    val sitio = i.coerceAtMost(lista.size)
+                    editando = editando?.let { if (it >= sitio) it + 1 else it }
+                    poner(lista.toMutableList().apply { add(sitio, texto) })
+                },
+                onOlvidar = { eliminado = null },
+            )
         }
         when (editando) {
             null -> BotonDeNota(painterResource(Res.drawable.ic_anadir)) { editando = lista.size }
@@ -621,10 +720,18 @@ private fun NotasDePerlas(pregunta: String) {
     }
 }
 
-/** El campo donde se escribe un comentario, con su «Guardar» dentro. */
+private val FORMA_DE_NOTA = RoundedCornerShape(12.dp)
+
+/**
+ * El campo donde se escribe un comentario, con su «Guardar» dentro. Se abre ya listo
+ * para escribir; con atrás se cierra guardando lo escrito, para no perder nada.
+ */
 @Composable
 private fun CampoDeNota(inicial: String, onGuardar: (String) -> Unit) {
     var texto by rememberSaveable { mutableStateOf(inicial) }
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    BackHandler { onGuardar(texto.ifBlank { inicial }) }
     OutlinedTextField(
         value = texto,
         onValueChange = { texto = it },
@@ -634,23 +741,68 @@ private fun CampoDeNota(inicial: String, onGuardar: (String) -> Unit) {
         trailingIcon = {
             TextButton(onClick = { onGuardar(texto) }, modifier = Modifier.padding(end = 6.dp)) { Text(T.guardar) }
         },
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        shape = FORMA_DE_NOTA,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .focusRequester(foco)
+            // Intro hace un salto de línea; Ctrl+Intro guarda. Escape también guarda y cierra.
+            .onPreviewKeyEvent { evento ->
+                val guardar = evento.isCtrlPressed && (evento.key == Key.Enter || evento.key == Key.NumPadEnter)
+                if (guardar && evento.type == KeyEventType.KeyDown) onGuardar(texto)
+                guardar
+            },
     )
 }
 
-/** Un comentario ya guardado; al tocarlo se edita. */
+/** Un comentario guardado, en su tarjeta con contorno: al tocarlo se edita y la papelera lo elimina. */
 @Composable
-private fun TarjetaDeNota(texto: String, onEditar: () -> Unit) {
-    Text(
-        texto,
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier
+private fun TarjetaDeNota(texto: String, onEditar: () -> Unit, onEliminar: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
             .padding(top = 8.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))
-            .clickable(onClick = onEditar)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    )
+            .clip(FORMA_DE_NOTA)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .border(1.dp, MaterialTheme.colorScheme.outline, FORMA_DE_NOTA)
+            .clickable(onClick = onEditar),
+    ) {
+        Text(
+            texto,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+        )
+        IconButton(onClick = onEliminar) {
+            Icon(
+                painterResource(Res.drawable.ic_papelera),
+                contentDescription = T.eliminarComentario,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** «Comentario eliminado · Deshacer», unos segundos en el sitio del comentario. */
+@Composable
+private fun AvisoDeEliminado(onDeshacer: () -> Unit, onOlvidar: () -> Unit) {
+    val olvidar by rememberUpdatedState(onOlvidar)
+    LaunchedEffect(Unit) {
+        delay(8_000)
+        olvidar()
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        Text(
+            T.comentarioEliminado,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onDeshacer) { Text(T.deshacer) }
+    }
 }
 
 /** El «Añadir comentario» discreto que abre el campo. */
@@ -694,7 +846,7 @@ private fun FilaDeCancion(texto: String, ref: MeetingRef?, onCita: (MeetingRef) 
         onClick = { ref?.let(onCita) },
         enabled = ref != null,
         color = Color.Transparent,
-        modifier = Modifier.padding(top = 14.dp),
+        modifier = Modifier.padding(top = 14.dp).burbujaDe(remember(ref) { ref?.let(LoCitado::Publicacion) }),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -748,6 +900,7 @@ private fun Referencia(ref: MeetingRef, onClick: () -> Unit) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
+            .burbujaDe(remember(ref) { LoCitado.Publicacion(ref) })
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
     )
@@ -757,7 +910,11 @@ private fun Referencia(ref: MeetingRef, onClick: () -> Unit) {
 internal data class ContextoDeCitas(
     val indice: Map<String, Pair<Int, Int>>,
     val onVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
-)
+    /** Si está, las citas de los textos se enseñan aquí mismo en vez de ir a la Biblia. */
+    val onTexto: ((cita: CitaEnTexto, etiqueta: String) -> Unit)? = null,
+) {
+    val deUnCapitulo: Set<Int> by lazy { TextosDeReunion.librosDeUnCapitulo(indice) }
+}
 
 /** Lee y guarda los comentarios de preparación (clave: semana y pregunta). */
 private class Notas(
@@ -792,45 +949,77 @@ private fun recordarNotas(vm: ReunionesViewModel, prefijo: String): Notas = reme
     )
 }
 
-internal val LocalContextoDeCitas = compositionLocalOf { ContextoDeCitas(emptyMap()) { _, _, _ -> } }
+internal val LocalContextoDeCitas = compositionLocalOf { ContextoDeCitas(emptyMap(), { _, _, _ -> }) }
 
 /**
  * Un texto cuyas citas bíblicas escritas («Eze 9:4») salen en el color primario
- * y al tocarlas abren el pasaje en la pestaña Biblia, como en el texto diario.
+ * y al tocarlas abren el pasaje: en la barra derecha si la hay, y si no en la Biblia.
+ * Al mantenerlas pulsadas lo enseña la burbuja.
  */
 @Composable
-private fun TextoConCitas(
+internal fun TextoConCitas(
     texto: String,
     style: TextStyle,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
+    /** Las publicaciones que cita el punto: las que el texto nombra («rr 173 párr. 6») se enlazan. */
+    referencias: List<MeetingRef> = emptyList(),
+    onReferencia: (MeetingRef) -> Unit = {},
 ) {
     val contexto = LocalContextoDeCitas.current
     val tramos = remember(texto, contexto.indice) { CitasEnTexto.detectar(texto, contexto.indice) }
-    if (tramos.isEmpty()) {
+    val nombradas = remember(texto, tramos, referencias) { TextosDeReunion.nombradas(texto, referencias, tramos) }
+    if (tramos.isEmpty() && nombradas.isEmpty()) {
         Text(texto, style = style, color = color, fontWeight = fontWeight, modifier = modifier)
         return
     }
-    val alTocar = rememberUpdatedState(contexto.onVersiculo)
+    val alTocar = rememberUpdatedState(contexto)
+    val alTocarReferencia = rememberUpdatedState(onReferencia)
     val enlace = MaterialTheme.colorScheme.primary
-    val anotado = remember(texto, tramos, enlace) {
+    val anotado = remember(texto, tramos, nombradas, enlace) {
         buildAnnotatedString {
             append(texto)
-            for (t in tramos) {
+            tramos.forEachIndexed { i, t ->
                 addLink(
                     LinkAnnotation.Clickable(
-                        tag = "cita",
+                        tag = "$i",
                         styles = TextLinkStyles(style = SpanStyle(color = enlace)),
-                        linkInteractionListener = { alTocar.value(t.libro, t.capitulo, t.versiculo) },
+                        linkInteractionListener = {
+                            val enSuSitio = alTocar.value.onTexto
+                            if (enSuSitio != null) {
+                                enSuSitio(t, texto.substring(t.inicio, t.fin))
+                            } else {
+                                alTocar.value.onVersiculo(t.libro, t.capitulo, t.versiculo)
+                            }
+                        },
                     ),
                     t.inicio,
                     t.fin,
                 )
             }
+            nombradas.forEachIndexed { i, (donde, ref) ->
+                addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "r$i",
+                        styles = TextLinkStyles(style = SpanStyle(color = enlace)),
+                        linkInteractionListener = { alTocarReferencia.value(ref) },
+                    ),
+                    donde.first,
+                    donde.last + 1,
+                )
+            }
         }
     }
-    Text(anotado, style = style, color = color, fontWeight = fontWeight, modifier = modifier)
+    TextoConBurbuja(anotado, style = style, color = color, fontWeight = fontWeight, modifier = modifier) { cita, escrito ->
+        val marca = (cita as? LinkAnnotation.Clickable)?.tag.orEmpty()
+        if (marca.startsWith("r")) {
+            nombradas.getOrNull(marca.drop(1).toInt())?.let { LoCitado.Publicacion(it.second) }
+        } else {
+            marca.toIntOrNull()?.let(tramos::getOrNull)
+                ?.let { LoCitado.Pasaje(TextosDeReunion.citado(escrito, it, contexto.deUnCapitulo)) }
+        }
+    }
 }
 
 // Compiladas una vez: se usan por verso y por recomposición del diálogo del cántico.
@@ -929,7 +1118,8 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
             }
         },
         text = {
-            Column(
+            // Un diálogo es otra ventana: sus citas necesitan su propia burbuja.
+            ConBurbuja { Column(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 540.dp)
@@ -976,7 +1166,7 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
                         )
                     }
                 }
-            }
+            } }
         },
         modifier = Modifier.widthIn(max = 680.dp),
     )
@@ -1024,7 +1214,7 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: 
             FilaDeCancion(texto = estudio.song, ref = estudio.songRef, onCita = onCita)
         }
     }
-    val grupos = remember(estudio) { agrupar(estudio.body) }
+    val grupos = remember(estudio) { TextosDeReunion.agrupar(estudio.body) }
     grupos.forEach { (seccion, partes) ->
         if (seccion == null) {
             partes.forEach { parte -> ParteDeArticulo(parte) }
@@ -1066,16 +1256,11 @@ private fun ParteDeArticulo(parte: MeetingPart) {
 private fun Ilustracion(imagen: String, pie: String, modifier: Modifier = Modifier) {
     val visor = LocalVisor.current
     val ampliable = remember(imagen, pie) { Ampliable(imagen, pie) }
-    val contexto = LocalPlatformContext.current
-    val peticion = remember(imagen) { ImageRequest.Builder(contexto).data(imagen).size(TamanoDeImagen.ORIGINAL).build() }
     Column(modifier.fillMaxWidth().padding(top = 16.dp)) {
         AsyncImage(
-            // A tamaño completo: en el PC la miniatura es pequeña y, estirada mientras crece
-            // hacia el visor, se veía dentada.
-            model = peticion,
+            model = imagen,
             contentDescription = pie.ifEmpty { null },
             contentScale = ContentScale.FillWidth,
-            filterQuality = FilterQuality.High,
             onSuccess = { ampliable.pintada = it.painter },
             modifier = Modifier
                 .fillMaxWidth()

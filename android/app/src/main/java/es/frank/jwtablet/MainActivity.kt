@@ -1,6 +1,7 @@
 package es.frank.jwtablet
 
 import androidx.compose.animation.ExitTransition
+import es.frank.jwtablet.citas.ConBurbuja
 import es.frank.jwtablet.biblioteca.BibliotecaScreen
 import es.frank.jwtablet.biblioteca.BibliotecaViewModel
 import es.frank.jwtablet.reuniones.ReunionesScreen
@@ -118,7 +119,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContent {
-            JwTheme { ConVisor { App() } }
+            JwTheme { ConVisor { ConBurbuja { App() } } }
         }
     }
 }

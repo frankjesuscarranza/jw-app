@@ -5,6 +5,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.withFrameNanos
+import es.frank.jwtablet.citas.LoCitado
+import es.frank.jwtablet.citas.TextoConBurbuja
+import es.frank.jwtablet.citas.burbujaDe
+import es.frank.jwtablet.data.TextosDeReunion
+import es.frank.jwtablet.data.VerseRef
 import es.frank.jwtablet.ui.Plegable
 import es.frank.jwtablet.ui.giroAlPlegar
 import es.frank.jwtablet.ui.asentarEn
@@ -2233,13 +2238,19 @@ private fun LazyListScope.informacionDelLibro(
                     color = scheme.primary,
                     modifier = Modifier.width(44.dp).alignByBaseline(),
                 )
-                Text(
-                    text = remember(dato, scheme.primary) { datoConCitas(dato, scheme.primary, onCita) },
-                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
-                    fontFamily = Literata,
+                TextoConBurbuja(
+                    texto = remember(dato, scheme.primary) { datoConCitas(dato, scheme.primary, onCita) },
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp, fontFamily = Literata),
                     color = scheme.onSurface,
                     modifier = Modifier.weight(1f).alignByBaseline(),
-                )
+                ) { _, escrito ->
+                    CITA_DEL_LIBRO.find(escrito)?.let {
+                        val (capitulo, versiculo) = it.destructured
+                        LoCitado.Pasaje(
+                            TextosDeReunion.citadoEn(escrito, libro.number, capitulo.toInt(), versiculo.toInt()),
+                        )
+                    }
+                }
             }
         }
     }
@@ -2910,6 +2921,9 @@ private fun SeccionesDeNotas(
                 targets.forEach { t ->
                     SuggestionChip(
                         onClick = { onOpenVerse(t.vs) },
+                        modifier = Modifier.burbujaDe(
+                            remember(t) { pasajeDe(t.vs, t.abbreviatedCitation.plainCitation()) },
+                        ),
                         label = {
                             Text(
                                 t.abbreviatedCitation.plainCitation(),
@@ -3057,7 +3071,15 @@ private fun HtmlText(
         )
         parsed.subSequence(0, parsed.text.trimEnd().length)
     }
-    Text(text = text, style = style, modifier = modifier)
+    TextoConBurbuja(text, style, modifier) { enlace, escrito ->
+        val versiculo = (enlace as? LinkAnnotation.Url)?.let { VERSE_LINK.find(it.url) }
+        versiculo?.let { pasajeDe(it.groupValues[1], escrito) }
+    }
+}
+
+/** El pasaje de una referencia de la Biblia de estudio («42012058»), para la burbuja. */
+private fun pasajeDe(vs: String, etiqueta: String): LoCitado? = VerseRef.parse(vs)?.let {
+    LoCitado.Pasaje(TextosDeReunion.citadoEn(etiqueta, it.book, it.chapter, it.verse))
 }
 
 /** El botón de la cabecera de «Libros de la Biblia»: enseña la Biblia en uso y

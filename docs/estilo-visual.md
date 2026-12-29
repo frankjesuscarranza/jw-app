@@ -59,8 +59,15 @@ recomposiciones puntuales de transición sí. Las que existen:
 - Ampliar una ilustración: crece desde su miniatura (340 ms, sale con decisión
   y se posa despacio) y vuelve a ella al cerrar (260 ms); el fondo solo se
   oscurece, y el pie y la cruz entran en la segunda mitad.
+- Burbuja de una cita: aparece y se recoge con un fundido corto, solo al dibujar.
 - Pulso de cita: resalte que decae 2,4 s; la seleccionada conserva alfa 0,06.
 - Velos de fundido (FICHA, panel de info): gradiente `DstIn` dibujado, activo
   solo al scrollear.
 - Esqueletos de carga que laten (`rememberPulso`), y el remate suave de la
   portada del lector al soltar el scroll.
+
+## Iconos de las publicaciones
+
+Los de las estanterías (`ic_pub_*`) son vectores de trazo fino, todos en el mismo
+lienzo (480) y con el mismo grosor (20), teñidos por la app: uno nuevo tiene que
+seguir esa medida para no desentonar.

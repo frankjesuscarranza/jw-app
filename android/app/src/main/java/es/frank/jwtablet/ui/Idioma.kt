@@ -1,5 +1,6 @@
 package es.frank.jwtablet.ui
 
+import es.frank.jwtablet.data.Orden
 import es.frank.jwtablet.data.Api
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -51,7 +52,16 @@ object T {
     val filtrar get() = t("Filtrar", "Filter", "Filtrar")
     val filtrarConTecla get() = t("Filtrar (Ctrl+F)", "Filter (Ctrl+F)", "Filtrar (Ctrl+F)")
     val borrarFiltro get() = t("Borrar el filtro", "Clear the filter", "Esborrar el filtre")
-    val ordenAlfabetico get() = t("Orden alfabético", "Alphabetical order", "Ordre alfabètic")
+    val ordenar get() = t("Ordenar", "Sort", "Ordena")
+    fun orden(o: Orden) = when (o) {
+        Orden.PROPIO -> t("Orden original", "Original order", "Ordre original")
+        Orden.ALFABETICO -> t("Alfabético", "Alphabetical", "Alfabètic")
+        Orden.RECIENTES -> t("Más recientes", "Newest first", "Més recents")
+        Orden.ANTIGUOS -> t("Más antiguos", "Oldest first", "Més antics")
+    }
+    val todo get() = t("Todo", "All", "Tot")
+    val semanas get() = t("Semanas", "Weeks", "Setmanes")
+    val seguirLeyendo get() = t("Seguir leyendo", "Continue reading", "Continua llegint")
     fun nadaCoincide(texto: String) = t(
         "Aquí no hay nada con «$texto».",
         "Nothing here matches “$texto”.",
@@ -345,6 +355,18 @@ object T {
         "El mode integrat treu el contingut directament de jw.org. Si tens un servidor jw-api propi, tria'l aquí.",
     )
     val guardar get() = t("Guardar", "Save", "Desa")
+    val eliminarComentario get() = t("Eliminar comentario", "Delete comment", "Elimina el comentari")
+    val comentarioEliminado get() = t("Comentario eliminado", "Comment deleted", "Comentari eliminat")
+    val deshacer get() = t("Deshacer", "Undo", "Desfés")
+    val textosYReferencias get() = t("Textos y referencias", "Scriptures and references", "Textos i referències")
+    val lecturaDeLaSemana get() = t("Lectura de la semana", "Weekly Bible reading", "Lectura de la setmana")
+    val textosBiblicos get() = t("Textos bíblicos", "Scriptures", "Textos bíblics")
+    val abrirEnLaBiblia get() = t("Abrir en la Biblia", "Open in the Bible", "Obre a la Bíblia")
+    val textoNoCargado get() = t(
+        "No se ha podido traer este texto.",
+        "This scripture couldn't be loaded.",
+        "No s'ha pogut carregar aquest text.",
+    )
     val anadirComentario get() = t("Añadir comentario", "Add a comment", "Afegeix un comentari")
     val comentarioPista get() = t(
         "Escribe tu comentario de preparación",

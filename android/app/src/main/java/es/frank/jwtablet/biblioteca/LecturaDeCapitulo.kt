@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import es.frank.jwtablet.citas.LoCitado
+import es.frank.jwtablet.citas.TextoConBurbuja
 import es.frank.jwtablet.R
 import es.frank.jwtablet.data.WolBlock
 import es.frank.jwtablet.ui.Ampliable
@@ -95,6 +97,12 @@ internal fun LecturaDeCapitulo(
                 else -> {
                     val alTocar = rememberUpdatedState(onAbrirVersiculo)
                     val bloques = capitulo.blocks
+                    val enlaces = remember(vm, pagina) {
+                        Enlaces(
+                            abrir = { url, texto -> vm.abrirEnlace(pagina, url, texto) { l, c, v -> alTocar.value(l, c, v) } },
+                            citado = vm::citadoEn,
+                        )
+                    }
                     // Un enlace a un párrafo de este capítulo (o de uno recién abierto).
                     val pendiente = pagina.parrafoPendiente
                     LaunchedEffect(pendiente, capitulo) {
@@ -120,11 +128,8 @@ internal fun LecturaDeCapitulo(
                                 )
                             }
                             itemsIndexed(bloques, key = { i, _ -> i }, contentType = { _, b -> b.type }) { i, bloque ->
-                                val enlace = { url: String, texto: String ->
-                                    vm.abrirEnlace(pagina, url, texto) { l, c, v -> alTocar.value(l, c, v) }
-                                }
                                 Box(Modifier.width(ancho).recuadro(bloques, i)) {
-                                    Bloque(pagina, i, bloque, ancho, enlace)
+                                    Bloque(pagina, i, bloque, ancho, enlaces)
                                 }
                             }
                             if (siguiente != null) {
@@ -170,19 +175,27 @@ private fun Modifier.recuadro(bloques: List<WolBlock>, i: Int): Modifier {
         .padding(start = 18.dp, end = 18.dp, top = if (primero) 6.dp else 0.dp, bottom = if (ultimo) 16.dp else 0.dp)
 }
 
+/** Qué hacer con los enlaces del texto: abrirlos al tocarlos y saber qué citan. */
+private class Enlaces(
+    val abrir: (url: String, texto: String) -> Unit,
+    val citado: (url: String, texto: String) -> LoCitado?,
+)
+
 @Composable
 private fun Bloque(
     pagina: Pagina,
     i: Int,
     bloque: WolBlock,
     ancho: Dp,
-    onEnlace: (url: String, texto: String) -> Unit,
+    enlaces: Enlaces,
 ) {
     val tipo = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
     @Composable
     fun texto(style: TextStyle, modifier: Modifier = Modifier) =
-        Text(textoDe(pagina, "$i", bloque.text, onEnlace), modifier, style = style)
+        TextoConBurbuja(textoDe(pagina, "$i", bloque.text, enlaces.abrir), style, modifier) { enlace, escrito ->
+            (enlace as? LinkAnnotation.Url)?.let { enlaces.citado(it.url, escrito) }
+        }
 
     when (bloque.type) {
         "seccion" -> texto(
@@ -225,7 +238,7 @@ private fun Bloque(
             texto(tipo.bodyLarge)
         }
         "imagen" -> Ilustracion(bloque)
-        "fila", "cabecera" -> Fila(pagina, i, bloque, ancho, onEnlace)
+        "fila", "cabecera" -> Fila(pagina, i, bloque, ancho, enlaces)
         else -> texto(tipo.bodyLarge, Modifier.padding(top = 12.dp))
     }
 }
@@ -241,7 +254,7 @@ private fun Fila(
     i: Int,
     bloque: WolBlock,
     ancho: Dp,
-    onEnlace: (url: String, texto: String) -> Unit,
+    enlaces: Enlaces,
 ) {
     val columnas = bloque.cells.size
     val dentro = if (bloque.box == 0) ancho else ancho - 36.dp
@@ -257,12 +270,12 @@ private fun Fila(
             .horizontalScroll(pagina.lateral(columnas)),
     ) {
         bloque.cells.forEachIndexed { c, html ->
-            Text(
-                textoDe(pagina, "$i/$c", html, onEnlace),
+            TextoConBurbuja(
+                textoDe(pagina, "$i/$c", html, enlaces.abrir),
                 style = if (esCabecera) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
                 color = if (esCabecera) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.width(celda).padding(end = 10.dp, top = 8.dp, bottom = 8.dp),
-            )
+            ) { enlace, escrito -> (enlace as? LinkAnnotation.Url)?.let { enlaces.citado(it.url, escrito) } }
         }
     }
 }

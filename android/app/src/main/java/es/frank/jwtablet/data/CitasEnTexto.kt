@@ -52,14 +52,30 @@ object CitasEnTexto {
     /** Las citas bíblicas encontradas en un texto, en orden de aparición. */
     fun detectar(texto: String, indice: Map<String, Pair<Int, Int>>): List<CitaEnTexto> {
         if (indice.isEmpty() || texto.length < 4) return emptyList()
-        return regexPara(indice).findAll(texto).mapNotNull { m ->
+        synchronized(detectadas) {
+            if (indiceDetectado !== indice) {
+                detectadas.clear()
+                indiceDetectado = indice
+            }
+            detectadas[texto]?.let { return it }
+        }
+        val citas = regexPara(indice).findAll(texto).mapNotNull { m ->
             val cita = TextoDiarioEpub.parseCita(m.value, indice) ?: return@mapNotNull null
             CitaEnTexto(m.range.first, m.range.last + 1, cita.book, cita.chapter, cita.verse)
         }.toList()
+        synchronized(detectadas) { if (indiceDetectado === indice) detectadas[texto] = citas }
+        return citas
+    }
+
+    // Lo ya detectado, por párrafo: el patrón lleva los nombres de los 66 libros y repasarlo
+    // al volver a una pantalla costaba fotogramas. Reuniones lo deja hecho en segundo plano.
+    private var indiceDetectado: Map<String, Pair<Int, Int>>? = null
+    private val detectadas = object : LinkedHashMap<String, List<CitaEnTexto>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<CitaEnTexto>>) = size > 400
     }
 
     // El patrón ya construido para un índice: compilarlo es caro y el índice no cambia.
-    private var compilada: Pair<Map<String, Pair<Int, Int>>, Regex>? = null
+    @Volatile private var compilada: Pair<Map<String, Pair<Int, Int>>, Regex>? = null
 
     private fun regexPara(indice: Map<String, Pair<Int, Int>>): Regex {
         compilada?.let { if (it.first === indice) return it.second }

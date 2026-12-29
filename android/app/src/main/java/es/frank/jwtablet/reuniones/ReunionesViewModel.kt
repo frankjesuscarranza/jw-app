@@ -2,13 +2,19 @@ package es.frank.jwtablet.reuniones
 
 import android.app.Application
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import es.frank.jwtablet.citas.LectorDeCitas
 import es.frank.jwtablet.data.Api
+import es.frank.jwtablet.data.CitaEnTexto
 import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.Envelope
 import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.MeetingsWeek
+import es.frank.jwtablet.data.SeccionCitada
+import es.frank.jwtablet.data.TextoCitado
+import es.frank.jwtablet.data.TextosDeReunion
 import es.frank.jwtablet.data.WolExtract
 import es.frank.jwtablet.ui.T
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +53,24 @@ data class CitaAbierta(
     val cargando: Boolean = true,
     val error: String? = null,
 )
+
+/** La barra derecha de Vida y Ministerio: lo que cita el programa, repartido por secciones. */
+data class PanelUi(
+    val abierto: Boolean = false,
+    val secciones: List<SeccionCitada> = emptyList(),
+    /** Secciones plegadas (por su índice); entran desplegadas. */
+    val plegadas: Set<Int> = emptySet(),
+    /** Referencias con su extracto desplegado (por su clave). */
+    val desplegadas: Set<String> = emptySet(),
+    /** Lo último que se tocó en el programa, que queda resaltado. */
+    val elegida: String? = null,
+    /** Sube con cada toque: la barra se desliza hasta [elegida] y la hace latir. */
+    val pulso: Int = 0,
+)
+
+/** La clave de un texto o una referencia dentro de su sección. */
+internal fun claveDe(seccion: Int, texto: TextoCitado) = "$seccion:t:${texto.libro}:${texto.tramos.hashCode()}"
+internal fun claveDe(seccion: Int, ref: MeetingRef) = "$seccion:r:${ref.path}"
 
 /** Baja el extracto de una cita y la devuelve ya cargada, o con su error. */
 internal suspend fun cargarCita(api: Api, ref: MeetingRef): CitaAbierta {
@@ -111,18 +135,92 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
     /** El scroll de la pestaña, aquí para que sobreviva a los saltos a la Biblia. */
     val scroll = ScrollState(0)
 
-    init {
-        mostrar(_ui.value.lunes)
-        // El índice de libros de la Biblia, para detectar las citas escritas
-        // («Eze 9:4») en los textos del programa y hacerlas tocables.
-        viewModelScope.launch {
-            val indice = runCatching { CitasEnTexto.indice(api) }.getOrDefault(emptyMap())
-            if (indice.isNotEmpty()) _ui.update { it.copy(indiceCitas = indice) }
+    fun abrir(pantalla: String) {
+        _ui.update { it.copy(pantalla = pantalla) }
+        if (pantalla == VIDA_Y_MINISTERIO) precargarTextos()
+    }
+    fun volver() = _ui.update { it.copy(pantalla = null) }
+
+    /** Atrás (o Escape en el PC): primero cierra la barra derecha y luego la pantalla. */
+    fun atras() {
+        if (_ui.value.pantalla == VIDA_Y_MINISTERIO && _panel.value.abierto) cerrarPanel() else volver()
+    }
+
+    // ── La barra derecha de Vida y Ministerio ──
+
+    // En su propio flujo: abrirla o plegar una sección no recompone el programa.
+    private val _panel = MutableStateFlow(PanelUi())
+    val panel: StateFlow<PanelUi> = _panel.asStateFlow()
+
+    /** Su desplazamiento, aquí para volver de la Biblia al mismo sitio. */
+    val listaDelPanel = LazyListState()
+
+    /** El último [PanelUi.pulso] ya enseñado: al volver a la pestaña no se repite. */
+    var pulsoVisto = 0
+
+    /** Compartido con la burbuja: lo que trae una ya lo tiene la otra. */
+    private val lector = LectorDeCitas.de(api)
+    val versiculos = lector.versiculos
+
+    fun alternarPanel() = _panel.update { it.copy(abierto = !it.abierto) }
+    fun cerrarPanel() = _panel.update { it.copy(abierto = false) }
+
+    fun plegarSeccion(indice: Int) = _panel.update {
+        it.copy(plegadas = if (indice in it.plegadas) it.plegadas - indice else it.plegadas + indice)
+    }
+
+    fun desplegarReferencia(clave: String) = _panel.update {
+        it.copy(desplegadas = if (clave in it.desplegadas) it.desplegadas - clave else it.desplegadas + clave)
+    }
+
+    /** Un texto bíblico tocado en el programa: se abre la barra por él. */
+    fun verTexto(seccion: Int, cita: CitaEnTexto, etiqueta: String) =
+        verEnPanel(seccion, claveDe(seccion, citado(cita, etiqueta)))
+
+    /** Una publicación tocada en el programa: se abre la barra con su extracto desplegado. */
+    fun verReferencia(seccion: Int, ref: MeetingRef) {
+        val clave = claveDe(seccion, ref)
+        _panel.update { it.copy(desplegadas = it.desplegadas + clave) }
+        verEnPanel(seccion, clave)
+    }
+
+    private fun verEnPanel(seccion: Int, clave: String) = _panel.update {
+        it.copy(abierto = true, plegadas = it.plegadas - seccion, elegida = clave, pulso = it.pulso + 1)
+    }
+
+    private var deUnCapitulo: Set<Int> = emptySet()
+
+    /** La cita detectada en un texto, con los versículos que abarca. */
+    fun citado(cita: CitaEnTexto, etiqueta: String): TextoCitado =
+        TextosDeReunion.citado(etiqueta, cita, deUnCapitulo)
+
+    private var repartiendo: Job? = null
+
+    /** Reparte por secciones lo que cita la semana, en segundo plano y una vez por semana. */
+    private fun repartirCitas() {
+        val semana = _ui.value.semana ?: return
+        val indice = _ui.value.indiceCitas.ifEmpty { return }
+        repartiendo?.cancel()
+        repartiendo = viewModelScope.launch {
+            val secciones = withContext(Dispatchers.Default) { TextosDeReunion.secciones(semana, indice) }
+            _panel.update { PanelUi(abierto = it.abierto, secciones = secciones, pulso = it.pulso) }
+            pulsoVisto = _panel.value.pulso
+            if (_ui.value.pantalla == VIDA_Y_MINISTERIO) precargarTextos()
         }
     }
 
-    fun abrir(pantalla: String) = _ui.update { it.copy(pantalla = pantalla) }
-    fun volver() = _ui.update { it.copy(pantalla = null) }
+    private var precarga: Job? = null
+
+    /** Deja los textos en memoria, de uno en uno, para que la barra se abra ya escrita. */
+    private fun precargarTextos() {
+        precarga?.cancel()
+        precarga = viewModelScope.launch {
+            for (seccion in _panel.value.secciones) for (texto in seccion.textos) versiculos.traer(texto)
+        }
+    }
+
+    internal fun extractoListo(ref: MeetingRef): CitaAbierta? = lector.extractoListo(ref)
+    internal suspend fun extracto(ref: MeetingRef): CitaAbierta = lector.extracto(ref)
 
     fun cerrarCita() = _ui.update { it.copy(cita = null) }
 
@@ -143,6 +241,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
     private fun mostrar(lunes: LocalDate) {
         vistas[lunes]?.let { guardada ->
             _ui.update { it.copy(lunes = lunes, semana = guardada, cargando = false, error = null) }
+            repartirCitas()
             return
         }
         _ui.update { it.copy(lunes = lunes, semana = null, cargando = true, error = null) }
@@ -170,8 +269,24 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update {
                     it.copy(semana = semana, cargando = false, error = null, lunesDeHoy = lunesDe(LocalDate.now()))
                 }
+                repartirCitas()
             } else {
                 _ui.update { it.copy(cargando = false, error = r.error ?: T.errorN(r.code, "meetings")) }
+            }
+        }
+    }
+
+    // Al final: usa lo declarado arriba.
+    init {
+        mostrar(_ui.value.lunes)
+        // El índice de libros de la Biblia, para detectar las citas escritas
+        // («Eze 9:4») en los textos del programa y hacerlas tocables.
+        viewModelScope.launch {
+            val indice = runCatching { CitasEnTexto.indice(api) }.getOrDefault(emptyMap())
+            if (indice.isNotEmpty()) {
+                deUnCapitulo = TextosDeReunion.librosDeUnCapitulo(indice)
+                _ui.update { it.copy(indiceCitas = indice) }
+                repartirCitas()
             }
         }
     }

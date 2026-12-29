@@ -14,10 +14,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import es.frank.jwtablet.citas.LoCitado
+import es.frank.jwtablet.data.TextosDeReunion
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.Envelope
+import es.frank.jwtablet.data.FiltroDeBiblioteca
+import es.frank.jwtablet.data.Grupo
 import es.frank.jwtablet.data.MeetingRef
+import es.frank.jwtablet.data.Orden
 import es.frank.jwtablet.data.WolCite
 import es.frank.jwtablet.data.WolDocument
 import es.frank.jwtablet.data.WolEntry
@@ -56,11 +61,25 @@ class Pagina(
     var parrafoPendiente by mutableStateOf(parrafo)
         internal set
 
-    /** Lo que se ha escrito para filtrar este índice, y si se pidió en orden alfabético. */
+    /** Lo que se ha escrito para filtrar este índice, y cómo se ha pedido ver. */
     val campoDeFiltro = TextFieldState()
     val filtro: String get() = campoDeFiltro.text.toString()
-    var alfabetico by mutableStateOf(false)
+    /** El orden elegido, o null con el que trae la lista. */
+    var orden by mutableStateOf<Orden?>(null)
         internal set
+    var grupo by mutableStateOf<Grupo?>(null)
+        internal set
+
+    /** Lo que filtra y ordena este índice, ya preparado fuera del hilo principal. */
+    var filtroDeBiblioteca by mutableStateOf<FiltroDeBiblioteca?>(null)
+        internal set
+
+    /** El último capítulo que se abrió desde este índice, para seguir por él. */
+    var ultimoLeido by mutableStateOf<WolEntry?>(null)
+        internal set
+
+    /** La ruta con que se abrió: no cambia al pasar de una vista a otra. */
+    internal val origen = ruta
 
     val lista = LazyListState()
     val rejilla = LazyGridState()
@@ -92,7 +111,9 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
     var cita by mutableStateOf<CitaAbierta?>(null)
         private set
 
-    private var libros: Map<String, Pair<Int, Int>> = emptyMap()
+    /** El índice de libros de la Biblia, para reconocer las citas escritas. */
+    var libros by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap())
+        private set
 
     /** Se llama al entrar en la pestaña: no se pide nada hasta que hace falta. */
     fun alEntrar() {
@@ -124,6 +145,7 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
         val hermanos = if (!esCapitulo) emptyList() else {
             _pila.lastOrNull()?.indice?.entries.orEmpty().filter { it.path.startsWith("/wol/d/") }
         }
+        if (esCapitulo) apuntarLectura(entrada)
         abrir(Pagina(entrada.path, entrada.subtitle.ifEmpty { entrada.title }, esCapitulo, hermanos))
     }
 
@@ -137,14 +159,32 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
         if (ruta == pagina.ruta) return
         pagina.ruta = ruta
         pagina.campoDeFiltro.clearText()
+        pagina.orden = null
+        pagina.grupo = null
         cargar(pagina)
     }
 
     /** Solo cambia cómo se enseña la lista: anterior y siguiente siguen el orden del libro. */
-    fun ordenar(pagina: Pagina, alfabetico: Boolean) {
-        pagina.alfabetico = alfabetico
+    fun ordenar(pagina: Pagina, orden: Orden) {
+        pagina.orden = orden
         pagina.rejilla.requestScrollToItem(0)
     }
+
+    /** Enseña solo una década o un tipo de artículo; null, todo. */
+    fun verGrupo(pagina: Pagina, grupo: Grupo?) {
+        pagina.grupo = grupo
+        pagina.rejilla.requestScrollToItem(0)
+    }
+
+    /** Apunta en su índice el capítulo que se abre, para ofrecer «Seguir leyendo». */
+    private fun apuntarLectura(entrada: WolEntry) {
+        val indice = _pila.lastOrNull { !it.esCapitulo } ?: return
+        if (indice.indice?.entries.orEmpty().none { it.path == entrada.path }) return
+        indice.ultimoLeido = entrada
+        api.prefs.edit().putString(claveDeLectura(indice), entrada.path).apply()
+    }
+
+    private fun claveDeLectura(pagina: Pagina) = "leyendo_${pagina.origen}"
 
     /** El capítulo que está a [paso] del abierto en su índice (-1 el anterior, 1 el siguiente). */
     fun vecino(pagina: Pagina, paso: Int): WolEntry? {
@@ -155,6 +195,7 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun irA(pagina: Pagina, entrada: WolEntry) {
         val nueva = Pagina(entrada.path, entrada.subtitle.ifEmpty { entrada.title }, true, pagina.hermanos)
+        apuntarLectura(entrada)
         pagina.trabajo?.cancel()
         _pila[_pila.size - 1] = nueva
         cargar(nueva)
@@ -173,7 +214,13 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 // Las estanterías crecen con cada número nuevo: una semana.
                 val indice = pedir<WolIndex>("wol-library", pagina.ruta, 7 * Api.DIA)
-                if (indice != null) pagina.indice = indice
+                if (indice != null) {
+                    val filtro = withContext(Dispatchers.Default) { FiltroDeBiblioteca(indice.entries).preparar() }
+                    val leido = api.prefs.getString(claveDeLectura(pagina), null)
+                    pagina.filtroDeBiblioteca = filtro
+                    pagina.ultimoLeido = indice.entries.firstOrNull { it.path == leido && it.kind == "documento" }
+                    pagina.indice = indice
+                }
                 pagina.fallo = indice == null
             }
         }
@@ -221,6 +268,26 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
             url.startsWith("/wol/pc/") -> abrirCita(MeetingRef(texto.trim(), ruta))
             ruta == pagina.capitulo?.path -> pagina.parrafoPendiente = parrafo
             else -> abrir(Pagina(ruta, texto.trim(), esCapitulo = true, hermanos = pagina.hermanos, parrafo = parrafo))
+        }
+    }
+
+    /** Lo que cita un enlace del texto, para enseñarlo en la burbuja sin irse de la página. */
+    fun citadoEn(url: String, texto: String): LoCitado? {
+        val ruta = url.substringBefore('#')
+        val escrito = texto.trim()
+        return when {
+            url.startsWith("/wol/bc/") -> {
+                val escrita = CitasEnTexto.detectar(escrito, libros).firstOrNull()?.takeIf { it.inicio == 0 }
+                if (escrita == null) LoCitado.Enlace(ruta, escrito)
+                else LoCitado.Pasaje(
+                    TextosDeReunion.citado(escrito, escrita, TextosDeReunion.librosDeUnCapitulo(libros)),
+                )
+            }
+            url.startsWith("/wol/pc/") -> LoCitado.Publicacion(MeetingRef(escrito, ruta))
+            url.startsWith("/wol/d/") -> LoCitado.Documento(
+                ruta, escrito, url.substringAfter("#h=", "").takeWhile { it.isDigit() }.toIntOrNull() ?: 0,
+            )
+            else -> null
         }
     }
 

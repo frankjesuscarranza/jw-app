@@ -58,6 +58,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.runtime.LaunchedEffect
+import es.frank.jwtablet.citas.ConBurbuja
 import es.frank.jwtablet.data.Actualizador
 import java.awt.Dimension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -147,10 +148,12 @@ fun main() = application {
             JwTheme {
                 key(idiomaActivo, reinicioTick) {
                     ConVisor {
-                        App(
-                            entorno = entorno,
-                            onReiniciarContenido = { reinicioTick++ },
-                        )
+                        ConBurbuja {
+                            App(
+                                entorno = entorno,
+                                onReiniciarContenido = { reinicioTick++ },
+                            )
+                        }
                     }
                 }
             }

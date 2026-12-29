@@ -11,17 +11,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,18 +34,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import es.frank.jwtablet.R
+import es.frank.jwtablet.data.Orden
 import es.frank.jwtablet.data.WolEntry
 import es.frank.jwtablet.ui.T
 import kotlinx.coroutines.flow.drop
 
 /**
- * El filtro de un índice y, al lado, el orden alfabético. El botón atrás borra primero lo
+ * El filtro de un índice y, al lado, el orden en que se ve. El botón atrás borra primero lo
  * escrito. En el PC es otro archivo con el mismo nombre: allí se maneja con el teclado.
  */
 @Composable
@@ -49,7 +54,6 @@ internal fun RowScope.FiltroDeIndice(
     pagina: Pagina,
     /** Lo que se está viendo; en el PC, Intro abre la primera. */
     @Suppress("UNUSED_PARAMETER") entradas: List<WolEntry>,
-    conOrden: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -117,30 +121,54 @@ internal fun RowScope.FiltroDeIndice(
             }
         }
     }
-    if (conOrden) {
+    val orden = pagina.filtroDeBiblioteca ?: return
+    if (orden.ordenes.size > 1) {
         Spacer(Modifier.width(8.dp))
-        BotonAZ(pagina.alfabetico) { vm.ordenar(pagina, it) }
+        MenuDeOrden(orden.ordenes, pagina.orden ?: orden.ordenPropio) { vm.ordenar(pagina, it) }
     }
 }
 
-/** «A-Z»: encendido, orden alfabético; apagado, el de la publicación. */
+/** El orden que se está viendo; al tocarlo se elige otro de los que tienen sentido en la lista. */
 @Composable
-private fun BotonAZ(encendido: Boolean, onCambio: (Boolean) -> Unit) {
+private fun MenuDeOrden(ordenes: List<Orden>, actual: Orden, onElegir: (Orden) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (encendido) scheme.primaryContainer else scheme.surfaceContainerLow)
-            .toggleable(encendido, role = Role.Switch, onValueChange = onCambio)
-            .semantics { contentDescription = T.ordenAlfabetico }
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            "A-Z",
-            style = MaterialTheme.typography.labelLarge,
-            color = if (encendido) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-        )
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .height(44.dp)
+                .clip(RoundedCornerShape(50))
+                .background(scheme.surfaceContainerLow)
+                .clickable(onClickLabel = T.ordenar) { abierto = true }
+                .padding(start = 18.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                T.orden(actual),
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Icon(
+                painterResource(R.drawable.ic_desplegar),
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp).size(18.dp),
+            )
+        }
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            ordenes.forEach { orden ->
+                DropdownMenuItem(
+                    text = { Text(T.orden(orden)) },
+                    trailingIcon = if (orden != actual) null else {
+                        { Icon(painterResource(R.drawable.ic_hecho), contentDescription = null, Modifier.size(18.dp)) }
+                    },
+                    onClick = {
+                        abierto = false
+                        onElegir(orden)
+                    },
+                )
+            }
+        }
     }
 }

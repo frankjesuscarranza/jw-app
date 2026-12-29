@@ -53,13 +53,21 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import jw_app_linux.desktop.generated.resources.Res
 import jw_app_linux.desktop.generated.resources.ic_atras
-import jw_app_linux.desktop.generated.resources.ic_biblioteca
 import jw_app_linux.desktop.generated.resources.ic_descargar
-import jw_app_linux.desktop.generated.resources.ic_folleto
-import jw_app_linux.desktop.generated.resources.ic_libro
-import jw_app_linux.desktop.generated.resources.ic_lista
-import jw_app_linux.desktop.generated.resources.ic_revista
-import es.frank.jwtablet.data.FiltroDeBiblioteca
+import jw_app_linux.desktop.generated.resources.ic_pub_articulos
+import jw_app_linux.desktop.generated.resources.ic_pub_atalaya
+import jw_app_linux.desktop.generated.resources.ic_pub_despertad
+import jw_app_linux.desktop.generated.resources.ic_pub_folletos
+import jw_app_linux.desktop.generated.resources.ic_pub_guia
+import jw_app_linux.desktop.generated.resources.ic_pub_indices
+import jw_app_linux.desktop.generated.resources.ic_pub_libros
+import jw_app_linux.desktop.generated.resources.ic_pub_ministerio
+import jw_app_linux.desktop.generated.resources.ic_pub_pautas
+import jw_app_linux.desktop.generated.resources.ic_pub_programas
+import jw_app_linux.desktop.generated.resources.ic_pub_tratados
+import jw_app_linux.desktop.generated.resources.ic_siguiente
+import es.frank.jwtablet.data.Grupo
+import es.frank.jwtablet.data.Orden
 import es.frank.jwtablet.data.WolEntry
 import es.frank.jwtablet.data.WolIndex
 import es.frank.jwtablet.reuniones.ContextoDeCitas
@@ -101,13 +109,13 @@ fun BibliotecaScreen(
     }
 
     vm.cita?.let { cita ->
-        CompositionLocalProvider(LocalContextoDeCitas provides ContextoDeCitas(emptyMap(), onAbrirVersiculo)) {
+        CompositionLocalProvider(LocalContextoDeCitas provides remember(vm.libros, onAbrirVersiculo) { ContextoDeCitas(vm.libros, onAbrirVersiculo) }) {
             DialogoCita(cita, onCerrar = vm::cerrarCita, onReintentar = { vm.abrirCita(cita.ref) })
         }
     }
 }
 
-/** A partir de cuántas entradas aparecen el filtro y el orden alfabético. */
+/** A partir de cuántas entradas aparecen el filtro y el orden. */
 private const val DESDE_CUANTAS_SE_FILTRA = 8
 
 /** Una estantería o el índice de una publicación. La raíz añade el recuadro de los PDF. */
@@ -117,9 +125,9 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
     val indice = pagina.indice
     // Un índice de solo números (el cancionero) va en casillas pequeñas.
     val deNumeros = indice != null && indice.entries.isNotEmpty() && indice.entries.all { it.kind == "numero" }
-    val filtro = remember(indice) { FiltroDeBiblioteca(indice?.entries.orEmpty()) }
-    val entradas = remember(filtro, pagina.filtro, pagina.alfabetico) {
-        filtro.aplicar(pagina.filtro, pagina.alfabetico && !deNumeros)
+    val filtro = pagina.filtroDeBiblioteca
+    val entradas = remember(filtro, pagina.filtro, pagina.orden, pagina.grupo) {
+        filtro?.aplicar(pagina.filtro, pagina.orden, pagina.grupo).orEmpty()
     }
     // En una lista que se ve de un vistazo, el filtro estorba más que ayuda.
     val filtrable = !esRaiz && indice != null && indice.entries.size >= DESDE_CUANTAS_SE_FILTRA
@@ -129,18 +137,25 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
             if (!esRaiz) {
                 CabeceraDeBiblioteca(indice?.title?.ifEmpty { null } ?: pagina.titulo, vm::volver) {
                     if (filtrable && holgada) {
-                        FiltroDeIndice(vm, pagina, entradas, conOrden = !deNumeros, Modifier.width(280.dp))
+                        FiltroDeIndice(vm, pagina, entradas, Modifier.width(260.dp))
                         Spacer(Modifier.width(8.dp))
                     }
                 }
                 if (filtrable && !holgada) {
                     Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp)) {
-                        FiltroDeIndice(vm, pagina, entradas, conOrden = !deNumeros, Modifier.weight(1f))
+                        FiltroDeIndice(vm, pagina, entradas, Modifier.weight(1f))
                     }
                 }
             }
             if (indice != null && indice.tabs.size > 1) {
                 Vistas(indice, pagina.ruta) { vm.cambiarVista(pagina, it) }
+            } else if (filtrable && filtro != null && filtro.grupos.isNotEmpty()) {
+                Grupos(filtro.grupos, pagina.grupo) { vm.verGrupo(pagina, it) }
+            }
+            // Solo en los libros que se leen seguidos: en un diccionario o un cancionero no pinta nada.
+            val seguir = pagina.ultimoLeido?.takeIf {
+                !deNumeros && filtro?.ordenPropio != Orden.ALFABETICO &&
+                    pagina.filtro.isBlank() && pagina.orden == null && pagina.grupo == null
             }
             LazyVerticalGrid(
                 state = pagina.rejilla,
@@ -167,18 +182,25 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
                             )
                         }
-                    // La clave lleva la posición: un mismo capítulo puede salir en dos grupos.
-                    else -> itemsIndexed(
-                        entradas,
-                        key = { i, e -> "$i${e.path}" },
-                        span = { _, e -> GridItemSpan(if (e.kind == "grupo") maxLineSpan else 1) },
-                        contentType = { _, e -> e.kind },
-                    ) { _, entrada ->
-                        when (entrada.kind) {
-                            "grupo" -> RotuloDeGrupo(entrada.title)
-                            "numero" -> Casilla(entrada) { vm.abrirEntrada(entrada) }
-                            else -> FilaDeEntrada(entrada, esRaiz) { vm.abrirEntrada(entrada) }
+                    else -> {
+                        if (seguir != null) {
+                            item(key = "seguir", span = { GridItemSpan(maxLineSpan) }) {
+                                SeguirLeyendo(seguir) { vm.abrirEntrada(seguir) }
+                            }
                         }
+                        // La clave lleva la posición: un mismo capítulo puede salir en dos grupos.
+                        itemsIndexed(
+                            entradas,
+                            key = { i, e -> "$i${e.path}" },
+                            span = { _, e -> GridItemSpan(if (e.kind == "grupo") maxLineSpan else 1) },
+                            contentType = { _, e -> e.kind },
+                        ) { _, entrada ->
+                            when (entrada.kind) {
+                                "grupo" -> RotuloDeGrupo(entrada.title)
+                                "numero" -> Casilla(entrada) { vm.abrirEntrada(entrada) }
+                                else -> FilaDeEntrada(entrada, esRaiz) { vm.abrirEntrada(entrada) }
+                            }
+                    }
                     }
                 }
                 if (esRaiz) {
@@ -241,21 +263,82 @@ private fun Vistas(indice: WolIndex, ruta: String, onVista: (String) -> Unit) {
             .padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (vista in indice.tabs) {
-            val actual = vista === elegida
-            val scheme = MaterialTheme.colorScheme
+        for (vista in indice.tabs) Pastilla(vista.title, vista === elegida) { onVista(vista.path) }
+    }
+}
+
+/** Los botones para ver solo una década o un tipo de artículo; tocar el marcado lo quita. */
+@Composable
+private fun Grupos(grupos: List<Grupo>, elegido: Grupo?, onGrupo: (Grupo?) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Pastilla(T.todo, elegido == null) { onGrupo(null) }
+        for (grupo in grupos) {
+            val nombre = when (grupo) {
+                is Grupo.Decada -> if (grupo.desde == grupo.hasta) "${grupo.desde}" else "${grupo.desde}-${grupo.hasta}"
+                is Grupo.Tema -> grupo.nombre
+                Grupo.Semanas -> T.semanas
+            }
+            Pastilla(nombre, grupo == elegido) { onGrupo(if (grupo == elegido) null else grupo) }
+        }
+    }
+}
+
+@Composable
+private fun Pastilla(texto: String, actual: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        texto,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (actual) scheme.primaryContainer else scheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
+
+/** El último capítulo que se abrió de esta publicación, a mano arriba del todo. */
+@Composable
+private fun SeguirLeyendo(entrada: WolEntry, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
             Text(
-                vista.title,
+                T.seguirLeyendo,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (actual) scheme.primaryContainer else scheme.surfaceContainerLow)
-                    .clickable { onVista(vista.path) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+            )
+            Text(
+                entrada.subtitle.ifEmpty { entrada.title },
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = Literata,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+        Icon(
+            painterResource(Res.drawable.ic_siguiente),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(start = 12.dp).size(18.dp),
+        )
     }
 }
 
@@ -316,7 +399,7 @@ private fun FilaDeEntrada(entrada: WolEntry, conIcono: Boolean, onClick: () -> U
             )
             Spacer(Modifier.width(14.dp))
         } else if (conIcono) {
-            IconoDeEntrada(icono(entrada.icon))
+            IconoDeEntrada(icono(entrada))
         } else if (entrada.icon.isNotEmpty() && entrada.kind == "indice") {
             // Sin portada, el icono ocupa el mismo hueco: los títulos quedan alineados.
             Box(
@@ -327,10 +410,10 @@ private fun FilaDeEntrada(entrada: WolEntry, conIcono: Boolean, onClick: () -> U
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(icono(entrada.icon)),
+                    painterResource(icono(entrada)),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(32.dp),
                 )
             }
             Spacer(Modifier.width(14.dp))
@@ -350,9 +433,9 @@ private fun IconoDeEntrada(icono: DrawableResource) {
         painterResource(icono),
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 6.dp).size(26.dp),
+        modifier = Modifier.padding(start = 4.dp).size(36.dp),
     )
-    Spacer(Modifier.width(18.dp))
+    Spacer(Modifier.width(16.dp))
 }
 
 @Composable
@@ -378,14 +461,25 @@ private fun Textos(titulo: String, detalle: String) {
     }
 }
 
-/** El icono de una estantería, según la marca que le pone wol. */
-private fun icono(marca: String): DrawableResource = when (marca) {
-    "bk", "it", "dict", "yb" -> Res.drawable.ic_libro
-    "w", "g", "km", "mwb" -> Res.drawable.ic_revista
-    "brch", "trct", "pgm", "bklt" -> Res.drawable.ic_folleto
-    "dx", "manual", "articleseries" -> Res.drawable.ic_lista
-    else -> Res.drawable.ic_biblioteca
+/** El icono de una estantería o una publicación, según la marca que le pone wol. */
+private fun icono(entrada: WolEntry): DrawableResource = when (entrada.icon) {
+    "bk", "it", "yb" -> Res.drawable.ic_pub_libros
+    "w" -> Res.drawable.ic_pub_atalaya
+    "g" -> Res.drawable.ic_pub_despertad
+    "km" -> Res.drawable.ic_pub_ministerio
+    "mwb" -> Res.drawable.ic_pub_guia
+    "trct" -> Res.drawable.ic_pub_tratados
+    "pgm" -> Res.drawable.ic_pub_programas
+    // Los programas de asamblea vienen marcados como folletos: los distingue su ruta.
+    "brch", "bklt" -> if (PROGRAMAS in entrada.path) Res.drawable.ic_pub_programas else Res.drawable.ic_pub_folletos
+    "dx", "dict" -> Res.drawable.ic_pub_indices
+    "manual" -> Res.drawable.ic_pub_pautas
+    "articleseries", "web" -> Res.drawable.ic_pub_articulos
+    else -> Res.drawable.ic_pub_libros
 }
+
+/** «programas-de-asambleas», «convention-programs», «programes-d'assemblees». */
+private const val PROGRAMAS = "program"
 
 @Composable
 internal fun NoCarga(onReintentar: () -> Unit) {
