@@ -119,18 +119,6 @@ publicaciones y los capítulos, casillas pequeñas para las canciones por númer
 rótulos entre grupos y, arriba, las otras vistas del índice si las hay
 («Sección 2», «Título», «Temas»). Las Biblias no salen: tienen su pestaña.
 
-**Filtro y orden** (`FiltroDeIndice.kt`, `data/FiltroDeBiblioteca.kt`). Los
-índices de 8 entradas o más llevan un campo para filtrar (en la cabecera si la
-pantalla es ancha; debajo, si no) y un botón «A-Z» que ordena alfabéticamente
-solo lo que se ve: las flechas de capítulo siguen el orden de la publicación.
-Se busca sin tildes y por principio de palabra («jehova» encuentra «Jehová»),
-cada palabra escrita debe aparecer, y los rótulos de grupo solo quedan si les
-queda algo debajo. `FiltroDeBiblioteca` prepara los textos y las claves de
-ordenación una sola vez por índice (perezosamente), para que escribir no repita
-trabajo; el botón atrás borra primero lo escrito. En el cancionero por número no
-hay «A-Z» (no tendría sentido). En los ports de PC, Ctrl+F lleva el foco al
-filtro (`AtajoDeBuscar` en `EntornoLocal.kt`) e Intro abre la primera entrada.
-
 **Filtro y orden alfabético** (`FiltroDeIndice.kt`, `data/FiltroDeBiblioteca.kt`).
 Salen en la cabecera de los índices con 8 entradas o más (en pantalla estrecha,
 debajo). El filtro busca al escribir por principio de palabra, sin tildes, en el
