@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +50,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,6 +62,7 @@ import jw_app_windows.desktop.generated.resources.ic_libro
 import jw_app_windows.desktop.generated.resources.ic_siguiente
 import es.frank.jwtablet.citas.LoCitado
 import es.frank.jwtablet.citas.Portada
+import es.frank.jwtablet.citas.TituloYReferencia
 import es.frank.jwtablet.citas.burbujaDe
 import es.frank.jwtablet.citas.escribirPasaje
 import es.frank.jwtablet.data.MeetingRef
@@ -71,6 +72,7 @@ import es.frank.jwtablet.ui.Literata
 import es.frank.jwtablet.ui.ParrafoEsqueleto
 import es.frank.jwtablet.ui.Plegable
 import es.frank.jwtablet.ui.T
+import kotlinx.coroutines.launch
 import es.frank.jwtablet.ui.asentarEn
 import es.frank.jwtablet.ui.giroAlPlegar
 import es.frank.jwtablet.ui.rememberPulso
@@ -238,6 +240,7 @@ private fun BarraDeTextos(
                 )
             }
         }
+        val alcance = rememberCoroutineScope()
         LazyColumn(
             state = vm.listaDelPanel,
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
@@ -256,6 +259,8 @@ private fun BarraDeTextos(
                                     vm.listaDelPanel.requestScrollToItem(i)
                                 }
                                 vm.plegarSeccion(fila.seccion.indice)
+                                // Al desplegarla sube arriba, con todo lo suyo a la vista.
+                                if (!fila.abierta) alcance.launch { vm.listaDelPanel.animateScrollToItem(i) }
                             },
                             Modifier.animateItem(),
                         )
@@ -470,17 +475,7 @@ private fun ReferenciaDesplegable(
             .padding(vertical = 4.dp),
     ) {
         Portada(ref.label, ref.pub, Modifier.padding(end = 12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(ref.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            if (ref.pub.isNotEmpty()) {
-                Text(
-                    ref.pub,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        TituloYReferencia(ref.pub, ref.label, Modifier.weight(1f))
         Icon(
             painterResource(Res.drawable.ic_desplegar),
             contentDescription = null,

@@ -39,6 +39,7 @@ import es.frank.jwtablet.ui.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +76,8 @@ import es.frank.jwtablet.reuniones.DialogoCita
 import es.frank.jwtablet.reuniones.LocalContextoDeCitas
 import es.frank.jwtablet.ui.Esqueleto
 import es.frank.jwtablet.ui.Literata
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.frank.jwtablet.navegacion.Historial
 import es.frank.jwtablet.ui.T
 import es.frank.jwtablet.ui.rememberPulso
 
@@ -94,7 +97,9 @@ fun BibliotecaScreen(
         return
     }
     val pagina = vm.pila.lastOrNull() ?: return
-    BackHandler(enabled = vm.pila.size > 1) { vm.volver() }
+    val hayVuelta by Historial.pila.collectAsStateWithLifecycle()
+    // De un libro abierto desde Reuniones, atrás vuelve a Reuniones (lo hace la app).
+    BackHandler(enabled = vm.pila.size > 1 && !(pagina.deVisita && hayVuelta.isNotEmpty())) { vm.volver() }
 
     AnimatedContent(
         targetState = pagina,

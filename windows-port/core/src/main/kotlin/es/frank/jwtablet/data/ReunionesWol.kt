@@ -38,6 +38,9 @@ object ReunionesWol {
     private val ATRIBUTO_CLASE = Regex("class=\"([^\"]*)\"")
     private val NUMERO_DE_PARRAFO = Regex("<span [^>]*class=\"[^\"]*parNum[^\"]*\"[^>]*>[\\s\\S]*?</span>")
     private val CAMPO_DE_FORMULARIO = Regex("gen-field|screenReaderText")
+    private val CAMPO_DE_RESPUESTA = Regex("\\s*<div class=\"gen-field\"")
+    /** El enlace a un vídeo: «…/finder?lank=pub-jwb-115_7_VIDEO&amp;wtlocale=S». */
+    private val VIDEO = Regex("href=\"https://www\\.jw\\.org/finder\\?[^\"]*?lank=([\\w-]+_VIDEO)")
     private val BLOQUE_O_PARRAFO = Regex("<(h2|p|figure)([^>]*)>([\\s\\S]*?)</\\1>")
     private val ESPACIOS = Regex("[\\s\\u00a0]+")
 
@@ -120,11 +123,14 @@ object ReunionesWol {
                         .distinctBy { it.path }
                         .toList(),
                 )
+                val parrafos = parrafos(FIGURA.replace(trozo, ""))
                 partes += MeetingPart(
                     tipo, limpio, duracion,
-                    parrafos(FIGURA.replace(trozo, ""), duracion),
+                    parrafos.map { it.texto },
                     image = imagen, imageCaption = pie,
                     refs = citas,
+                    questions = parrafos.indices.filter { parrafos[it].esPregunta },
+                    videos = parrafos.flatMapIndexed { n, p -> p.videos.map { MeetingVideo(it, n) } },
                 )
             }
         }
@@ -146,17 +152,25 @@ object ReunionesWol {
     }
 
     /** Los párrafos de desarrollo de un punto, sin la duración ya extraída ni los campos de respuesta. */
-    private fun parrafos(trozo: String, duracion: String): List<String> =
+    private fun parrafos(trozo: String): List<Parrafo> =
         PARRAFO.findAll(trozo)
             .filter { !CAMPO_DE_FORMULARIO.containsMatchIn(it.groupValues[0]) }
-            .map { limpiar(it.groupValues[1]) }
-            .map { texto ->
+            .map { m ->
+                val entero = limpiar(m.groupValues[1])
                 // La duración ya se enseña aparte: fuera también cuando abre el párrafo.
-                DURACION_SUELTA.find(texto)?.takeIf { it.range.first == 0 }
-                    ?.let { texto.removeRange(it.range).trim() } ?: texto
+                val texto = DURACION_SUELTA.find(entero)?.takeIf { it.range.first == 0 }
+                    ?.let { entero.removeRange(it.range).trim() } ?: entero
+                Parrafo(
+                    texto,
+                    // Las preguntas llevan detrás su campo para responder.
+                    esPregunta = CAMPO_DE_RESPUESTA.matchesAt(trozo, m.range.last + 1),
+                    videos = VIDEO.findAll(m.groupValues[1]).map { it.groupValues[1] }.distinct().toList(),
+                )
             }
-            .filter { it.isNotEmpty() && !DURACION_SUELTA.matches(it) }
+            .filter { it.texto.isNotEmpty() && !DURACION_SUELTA.matches(it.texto) }
             .toList()
+
+    private class Parrafo(val texto: String, val esPregunta: Boolean, val videos: List<String>)
 
     /**
      * El artículo de estudio entero, en orden: subtítulos («seccion»), preguntas

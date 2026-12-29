@@ -26,6 +26,9 @@ Lino, tinta y lapislázuli con dorado. Definida en `ui/Theme.kt`:
 ## Tipografía
 
 - **Literata** (regular, medium, semibold e itálicas) para títulos y lectura.
+- **Lo grande es el título; lo pequeño, la referencia.** «Hacer discípulos: una obra
+  de amor» en grande y «lmd lección 3 punto 5» en pequeño, nunca al revés. Vale para
+  toda la app: listas, barras, burbujas y diálogos (`citas/TituloYReferencia.kt`).
 - La sans del sistema para rótulos pequeños (labels con `letterSpacing`).
 - Rótulos de sección en mayúsculas con espaciado (p. ej. TEXTOS CITADOS,
   ESCRITURAS HEBREOARAMEAS); el rótulo FICHA va en `labelLarge` 13,5 sp Bold,

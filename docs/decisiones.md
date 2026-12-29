@@ -159,3 +159,12 @@ respuesta: unas 50 peticiones). El JSON de cada capítulo sembrado es
 idéntico al de pedirlo suelto, así que el lector no distingue de dónde
 vino. Todo-o-nada se mantiene: sin los 66 libros completos no hay marca de
 descarga.
+
+## Los vídeos los reproduce el sistema, no una biblioteca propia (dic 2026)
+
+Un reproductor empaquetado (ExoPlayer, VLC, FFmpeg) suma entre 2 y más de 50 MB para
+algo que cada sistema ya sabe hacer, y con el descodificador del propio aparato, que en
+los modestos es lo que va fino. Así que: `VideoView` en Android, sin añadir nada; y en el
+PC, `composemediaplayer` (0,8 MB), que usa GStreamer en Linux y Media Foundation en
+Windows. El precio está en Linux: hay distribuciones que no traen `gst-plugins-good` o
+`gst-libav`. La app lo comprueba antes de empezar, dice cuál falta y ofrece el navegador.

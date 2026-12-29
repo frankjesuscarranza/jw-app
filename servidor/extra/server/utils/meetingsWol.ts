@@ -17,6 +17,14 @@ export interface MeetingRef {
   path: string
   /** El nombre de la publicación citada, para que el botón se entienda. */
   pub: string
+  /** El documento citado, para abrirlo en la Biblioteca. */
+  doc: string
+}
+
+/** Un vídeo del programa: su clave en jw.org y el párrafo de `body` que lo pide. */
+export interface MeetingVideo {
+  key: string
+  at: number
 }
 
 export interface MeetingPart {
@@ -27,6 +35,9 @@ export interface MeetingPart {
   image: string
   imageCaption: string
   refs: MeetingRef[]
+  /** Qué párrafos de `body` son preguntas para responder (su posición). */
+  questions: number[]
+  videos: MeetingVideo[]
 }
 
 interface WatchtowerStudy {
@@ -69,9 +80,24 @@ const PIE_DE_IMAGEN = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/
 const NOTA_AL_PIE = /<a [^>]*class="fn[^"]*"[^>]*>[\s\S]*?<\/a>/g
 const NUMERO_DE_PARRAFO = /<span [^>]*class="[^"]*parNum[^"]*"[^>]*>[\s\S]*?<\/span>/g
 const CAMPO_DE_FORMULARIO = /gen-field|screenReaderText/
+const CAMPO_DE_RESPUESTA = /^\s*<div class="gen-field"/
+// El enlace a un vídeo: «…/finder?lank=pub-jwb-115_7_VIDEO&amp;wtlocale=S».
+const VIDEO = /href="https:\/\/www\.jw\.org\/finder\?[^"]*?lank=([\w-]+_VIDEO)/g
 const BLOQUE_O_PARRAFO = /<(h2|p|figure)([^>]*)>([\s\S]*?)<\/\1>/g
 const CLASE = /class="([^"]*)"/
 const ESPACIOS = /[\s ]+/g
+
+const PARTE_VACIA: MeetingPart = {
+  type: '',
+  text: '',
+  detail: '',
+  body: [],
+  image: '',
+  imageCaption: '',
+  refs: [],
+  questions: [],
+  videos: []
+}
 
 const limpiar = (html: string) => html.replace(ETIQUETAS, '').replace(ESPACIOS, ' ').trim()
 
@@ -113,16 +139,21 @@ const imagenDe = (figura: string | undefined, host: string): [string, string] =>
 }
 
 /** Los párrafos de desarrollo de un punto, sin la duración ni los campos de respuesta. */
-const parrafos = (trozo: string): string[] =>
+const parrafos = (trozo: string) =>
   [...trozo.matchAll(PARRAFO)]
     .filter((m) => !CAMPO_DE_FORMULARIO.test(m[0]))
-    .map((m) => limpiar(m[1]))
-    .map((texto) => {
+    .map((m) => {
+      const entero = limpiar(m[1])
       // La duración ya se enseña aparte: fuera también cuando abre el párrafo.
-      const d = DURACION_SUELTA.exec(texto)
-      return d && d.index === 0 ? texto.slice(d[0].length).trim() : texto
+      const d = DURACION_SUELTA.exec(entero)
+      return {
+        // Las preguntas llevan detrás su campo para responder.
+        esPregunta: CAMPO_DE_RESPUESTA.test(trozo.slice(m.index + m[0].length)),
+        texto: d && d.index === 0 ? entero.slice(d[0].length).trim() : entero,
+        videos: [...new Set([...m[1].matchAll(VIDEO)].map((v) => v[1]))]
+      }
     })
-    .filter((t) => t.length > 0 && !SOLO_DURACION.test(t))
+    .filter((p) => p.texto.length > 0 && !SOLO_DURACION.test(p.texto))
 
 /** El programa de Vida y Ministerio: bloques, puntos con duración e ilustración, canciones. */
 const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
@@ -141,7 +172,7 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
       const hastaSeccion = i + 1 < elementos.length ? elementos[i + 1].index : cuerpo.length
       const trozoSeccion = cuerpo.substring((m.index ?? 0) + m[0].length, hastaSeccion)
       figuraPendiente = imagenDe(trozoSeccion.match(FIGURA)?.[0], host)
-      partes.push({ type: tipo, text: texto, detail: '', body: [], image: '', imageCaption: '', refs: [] })
+      partes.push({ ...PARTE_VACIA, type: tipo, text: texto })
       return
     }
     let [limpio, duracion] = sinDuracion(texto)
@@ -180,17 +211,20 @@ const programa = (contenidoMwb: string, host: string): MeetingPart[] => {
         anterior.label = `${anterior.label} ${label}`.replace(ESPACIOS, ' ').trim()
         anterior.path = `${anterior.path},${cita[1]}`
       } else {
-        refs.push({ label, path: cita[1], pub: '' })
+        refs.push({ label, path: cita[1], pub: '', doc: '' })
       }
     }
+    const desarrollo = parrafos(trozo.replace(FIGURA, ''))
     partes.push({
       type: tipo,
       text: limpio,
       detail: duracion,
-      body: parrafos(trozo.replace(FIGURA, '')),
+      body: desarrollo.map((p) => p.texto),
       image: imagen,
       imageCaption: pie,
-      refs
+      refs,
+      questions: desarrollo.flatMap((p, n) => (p.esPregunta ? [n] : [])),
+      videos: desarrollo.flatMap((p, at) => p.videos.map((key) => ({ key, at })))
     })
   })
   return partes
@@ -204,7 +238,7 @@ const atalaya = (contenidoW: string, titulo: string): WatchtowerStudy => {
   // El enlace de la canción en la cabecera lleva a su letra en el cancionero.
   const refCancion =
     [...cabecera.matchAll(CITA_PC)]
-      .map((m) => ({ label: limpiar(m[2]), path: m[1], pub: '' }))
+      .map((m) => ({ label: limpiar(m[2]), path: m[1], pub: '', doc: '' }))
       .find((r) => CANCION.test(r.label)) ?? null
   const tema = TEMA.exec(contenidoW)?.[1]
   return {
@@ -225,7 +259,7 @@ const articulo = (contenidoW: string, host: string): MeetingPart[] => {
     if (etiqueta === 'figure') {
       const [imagen, pie] = imagenDe(m[0], host)
       if (imagen) {
-        partes.push({ type: 'imagen', text: pie, detail: '', body: [], image: imagen, imageCaption: pie, refs: [] })
+        partes.push({ ...PARTE_VACIA, type: 'imagen', text: pie, image: imagen, imageCaption: pie })
       }
       continue
     }
@@ -236,7 +270,7 @@ const articulo = (contenidoW: string, host: string): MeetingPart[] => {
     if (!texto) continue
     const type =
       etiqueta === 'h2' ? 'seccion' : clase.split(' ').includes('qu') ? 'pregunta' : 'parrafo'
-    partes.push({ type, text: texto, detail: '', body: [], image: '', imageCaption: '', refs: [] })
+    partes.push({ ...PARTE_VACIA, type, text: texto })
   }
   return partes
 }
@@ -250,7 +284,7 @@ const wolOptions = {
 }
 
 /**
- * Baja y parsea la semana entera; cacheada un día. La «v10» de la clave debe ir
+ * Baja y parsea la semana entera; cacheada un día. La «v11» de la clave debe ir
  * a la par con la `v` que manda la app en la ruta /meetings.
  */
 const fetchWeek = defineCachedFunction(
@@ -279,25 +313,27 @@ const fetchWeek = defineCachedFunction(
       const vm = programa(mwb.content, host)
 
       // El nombre de la publicación de cada cita (La Atalaya, Disfruta de la
-      // vida…), para que el botón se entienda sin saberse las abreviaturas.
+      // vida…), para que el botón se entienda sin saberse las abreviaturas, y el
+      // documento, para abrirlo entero.
       const rutas = [...new Set(vm.flatMap((p) => p.refs.map((r) => r.path.split(',')[0])))]
-      const nombres = new Map<string, string>()
+      const citados = new Map<string, { pub: string; doc: string }>()
       await Promise.all(
         rutas.map(async (ruta) => {
           try {
-            const doc = await $fetch<{ items: { publicationTitle?: string }[] }>(
+            const doc = await $fetch<{ items: { publicationTitle?: string; url?: string }[] }>(
               `${host}${ruta}`,
               wolOptions
             )
-            nombres.set(ruta, doc.items?.[0]?.publicationTitle ?? '')
+            const { publicationTitle: pub = '', url = '' } = doc.items?.[0] ?? {}
+            citados.set(ruta, { pub, doc: url.startsWith('/wol/d/') ? url : '' })
           } catch {
-            nombres.set(ruta, '')
+            // Sin nombre ni documento: la cita se abre igual, por su extracto.
           }
         })
       )
       for (const parte of vm) {
         for (const ref of parte.refs) {
-          ref.pub = nombres.get(ref.path.split(',')[0]) ?? ''
+          Object.assign(ref, citados.get(ref.path.split(',')[0]))
         }
       }
 
@@ -318,7 +354,7 @@ const fetchWeek = defineCachedFunction(
   },
   {
     getKey: (langwritten: JwLangCode, year: number, week: number) =>
-      `v10-${langwritten}-${year}-${week}`,
+      `v11-${langwritten}-${year}-${week}`,
     maxAge: 60 * 60 * 24,
     name: 'meetingsWolService.fetchWeek'
   }

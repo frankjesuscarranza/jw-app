@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.jetbrains.lifecycle.runtime.compose)
     implementation(libs.coil3.compose)
     implementation(libs.coil3.network.okhttp)
+    implementation(libs.composemediaplayer)
     testImplementation(libs.junit)
     testImplementation(compose.desktop.uiTestJUnit4)
 }

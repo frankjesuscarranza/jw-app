@@ -252,7 +252,15 @@ data class MeetingPart(
     val imageCaption: String = "",
     /** Las citas de publicación del punto (lmd, th, rr…), tocables. */
     val refs: List<MeetingRef> = emptyList(),
+    /** Qué párrafos de [body] son preguntas para responder (su posición). */
+    val questions: List<Int> = emptyList(),
+    /** Los vídeos que se ponen en el punto. */
+    val videos: List<MeetingVideo> = emptyList(),
 )
+
+/** Un vídeo del programa: su clave en jw.org («pub-jwb-115_7_VIDEO») y el párrafo de `body` que lo pide. */
+@Serializable
+data class MeetingVideo(val key: String, val at: Int = 0)
 
 /**
  * Una cita de publicación de un punto del programa: «lmd lección 1 punto 4»,
@@ -260,7 +268,13 @@ data class MeetingPart(
  * se entienda sin saberse las abreviaturas.
  */
 @Serializable
-data class MeetingRef(val label: String, val path: String, val pub: String = "")
+data class MeetingRef(
+    val label: String,
+    val path: String,
+    val pub: String = "",
+    /** El documento citado, para abrirlo en la Biblioteca: «/wol/d/r4/lp-s/1102025923#h=1:0-62:0». */
+    val doc: String = "",
+)
 
 /** El extracto citado de una publicación, pedido a la Biblioteca en línea. */
 @Serializable

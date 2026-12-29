@@ -110,9 +110,11 @@ class LectorDeCitas private constructor(private val api: Api) {
             pasaje(TextosDeReunion.citadoEn(cita.etiqueta, it.book, it.chapter, it.verse))
         }
         is LoCitado.Publicacion -> extracto(cita.ref).extracto?.let {
+            // Arriba, un título; la referencia («lmd lección 3») solo si no hay nada mejor.
+            val pub = it.pub.ifEmpty { cita.ref.pub }
             EnLaBurbuja(
-                titulo = it.title.ifEmpty { cita.ref.label },
-                subtitulo = it.pub.ifEmpty { cita.ref.pub }.ifEmpty { cita.ref.label },
+                titulo = it.title.ifEmpty { pub }.ifEmpty { cita.ref.label },
+                subtitulo = if (it.title.isEmpty() || pub.isEmpty()) cita.ref.label else pub,
                 html = if (ESTROFA.containsMatchIn(it.paragraphs.firstOrNull().orEmpty()) && it.paragraphs.size > 6) {
                     cantico(it.paragraphs)
                 } else {

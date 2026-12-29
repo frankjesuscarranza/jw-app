@@ -15,6 +15,7 @@ import es.frank.jwtablet.data.MeetingsWeek
 import es.frank.jwtablet.data.SeccionCitada
 import es.frank.jwtablet.data.TextoCitado
 import es.frank.jwtablet.data.TextosDeReunion
+import es.frank.jwtablet.data.VideoItem
 import es.frank.jwtablet.data.WolExtract
 import es.frank.jwtablet.ui.T
 import kotlinx.coroutines.Dispatchers
@@ -222,6 +223,20 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
     internal fun extractoListo(ref: MeetingRef): CitaAbierta? = lector.extractoListo(ref)
     internal suspend fun extracto(ref: MeetingRef): CitaAbierta = lector.extracto(ref)
 
+    // ── Los vídeos del programa ──
+
+    private val videos = HashMap<String, VideoItem>()
+    fun videoListo(clave: String): VideoItem? = videos[clave]
+
+    /** Los datos de un vídeo, o null si no han llegado. Una semana: jw.org cambia a veces los archivos. */
+    suspend fun video(clave: String): VideoItem? {
+        val r = api.getCached("/api/v1/mediator/media-items/${Api.CODIGO}/$clave", 7 * Api.DIA)
+        if (!r.ok) return null
+        return withContext(Dispatchers.Default) {
+            runCatching { api.json.decodeFromString<Envelope<VideoItem>>(r.body).data }.getOrNull()
+        }?.takeIf { it.archivo() != null }?.also { videos[clave] = it }
+    }
+
     fun cerrarCita() = _ui.update { it.copy(cita = null) }
 
     /** Abre el extracto de una cita del programa (lmd, th, rr…) en el diálogo. */
@@ -251,7 +266,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
             val anio = lunes.get(campos.weekBasedYear())
             val numero = lunes.get(campos.weekOfWeekBasedYear())
             val r = api.getCached(
-                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=10",
+                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=11",
                 30 * Api.DIA,
             )
             // El JSON de la semana trae el artículo entero de La Atalaya: decodificarlo

@@ -93,6 +93,7 @@ import es.frank.jwtablet.ui.AtajoDeBuscar
 import es.frank.jwtablet.ui.NavegacionAtras
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.video.ConCine
 import jw_app_windows.desktop.generated.resources.Res
 import jw_app_windows.desktop.generated.resources.ic_ajustes
 import jw_app_windows.desktop.generated.resources.ic_atras
@@ -124,11 +125,13 @@ fun main() = application {
         true
     }
 
+    val ventana = rememberWindowState(size = DpSize(1240.dp, 820.dp))
+
     Window(
         onCloseRequest = ::exitApplication,
         title = "JW App",
         icon = androidx.compose.ui.res.painterResource("icono-jw-app.png"),
-        state = rememberWindowState(size = DpSize(1240.dp, 820.dp)),
+        state = ventana,
         onPreviewKeyEvent = { evento ->
             when {
                 evento.type != KeyEventType.KeyDown -> false
@@ -147,12 +150,14 @@ fun main() = application {
         CompositionLocalProvider(LocalEntorno provides entorno) {
             JwTheme {
                 key(idiomaActivo, reinicioTick) {
-                    ConVisor {
-                        ConBurbuja {
-                            App(
-                                entorno = entorno,
-                                onReiniciarContenido = { reinicioTick++ },
-                            )
+                    ConCine(ventana) {
+                        ConVisor {
+                            ConBurbuja {
+                                App(
+                                    entorno = entorno,
+                                    onReiniciarContenido = { reinicioTick++ },
+                                )
+                            }
                         }
                     }
                 }
@@ -184,7 +189,11 @@ private fun App(
                 biblia.volverA(lugar)
                 seccion = BIBLIA
             }
-            is EnReuniones -> seccion = REUNIONES
+            is EnReuniones -> {
+                // Si se había ido a un libro, la Biblioteca queda como estaba antes.
+                biblioteca.cerrarVisita()
+                seccion = REUNIONES
+            }
             is EnBiblioteca -> seccion = BIBLIOTECA
             null -> Unit
         }
@@ -234,6 +243,11 @@ private fun App(
                                 Historial.apilar(EnReuniones(T.volverA(T.reuniones)))
                                 biblia.open(libro, capitulo, versiculo)
                                 seccion = BIBLIA
+                            },
+                            onAbrirLibro = { capitulos, elegido ->
+                                Historial.apilar(EnReuniones(T.volverA(T.reuniones)))
+                                biblioteca.visitar(capitulos, elegido)
+                                seccion = BIBLIOTECA
                             },
                         )
                         else -> PruebasScreen(pruebas)

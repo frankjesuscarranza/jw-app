@@ -1229,7 +1229,8 @@ private fun ErrorBox(message: String, onRetry: () -> Unit) {
 
 /**
  * El botón del capítulo: despliega los capítulos en una columna con scroll, ya colocada
- * en el actual. En libros de un solo capítulo no hay nada que elegir y no despliega.
+ * en el actual, y tan larga como capítulos haya hasta un tope. En libros de un solo
+ * capítulo no hay nada que elegir y no despliega.
  */
 @Composable
 private fun ChipCapitulo(capitulo: Int, total: Int, onIr: (Int) -> Unit) {
@@ -1247,10 +1248,19 @@ private fun ChipCapitulo(capitulo: Int, total: Int, onIr: (Int) -> Unit) {
         ) {
             val scheme = MaterialTheme.colorScheme
             val lista = rememberLazyListState((capitulo - 2).coerceAtLeast(0))
-            LazyColumn(state = lista, modifier = Modifier.width(76.dp).height(312.dp)) {
+            // El menú necesita un alto dado: el de sus filas de 44 dp y las líneas entre ellas.
+            val alto = (44.dp * total + 0.75.dp * (total - 1)).coerceAtMost(312.dp)
+            LazyColumn(state = lista, modifier = Modifier.width(76.dp).height(alto)) {
                 items(total) { indice ->
                     val n = indice + 1
                     val actual = n == capitulo
+                    if (indice > 0) {
+                        HorizontalDivider(
+                            thickness = 0.75.dp,
+                            color = scheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
                     Box(
                         Modifier
                             .fillMaxWidth()

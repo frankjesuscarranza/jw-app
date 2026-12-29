@@ -21,7 +21,8 @@ que allí es el clon de <https://github.com/mtdvlpr-org/jw-api>.
   - `GET /api/v1/meetings?langwritten=S&year=AAAA&week=NN`: el programa de
     reuniones de una semana ISO —Vida y Ministerio con sus puntos, duraciones,
     párrafos e ilustraciones, y el artículo de estudio de La Atalaya entero—
-    parseado de la Biblioteca en línea (wol.jw.org) en el idioma pedido. Es el
+    parseado de la Biblioteca en línea (wol.jw.org) en el idioma pedido. Cada punto
+    dice además cuáles de sus párrafos son preguntas y qué vídeos cita. Es el
     mismo JSON que la app construye sola en modo integrado (`ReunionesWol.kt`);
     el parser está portado en `extra/server/utils/meetingsWol.ts` y un cambio
     de formato exige tocar los dos y subir la versión de la clave de caché.

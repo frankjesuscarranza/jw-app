@@ -15,6 +15,26 @@ class ReunionesWolTest {
     private fun fixture(nombre: String): String =
         javaClass.classLoader!!.getResourceAsStream(nombre)!!.bufferedReader().readText()
 
+    // ── Preguntas y vídeos ──
+
+    @Test
+    fun `las preguntas y el video de un punto se distinguen de sus parrafos`() {
+        val punto = ReunionesWol.programa(fixture("wol-mwb.html")).single { it.videos.isNotEmpty() }
+        assertEquals("pub-osg_16_VIDEO", punto.videos.single().key)
+        assertTrue("VIDEO" in punto.body[punto.videos.single().at])
+        assertTrue(punto.questions.isNotEmpty())
+        punto.questions.forEach { assertTrue(punto.body[it], punto.body[it].endsWith("?")) }
+        assertFalse(punto.videos.single().at in punto.questions)
+    }
+
+    @Test
+    fun `las perlas son todo preguntas, y un punto normal no tiene ninguna`() {
+        val programa = ReunionesWol.programa(fixture("wol-mwb.html"))
+        val perlas = programa.first { it.text.startsWith("2.") }
+        assertEquals(perlas.body.indices.toList(), perlas.questions)
+        assertEquals(emptyList<Int>(), programa.first { it.text.startsWith("3.") }.questions)
+    }
+
     // ── La página semanal ──
 
     @Test

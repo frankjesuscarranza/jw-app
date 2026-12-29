@@ -22,8 +22,8 @@ actualiza este documento en el mismo cambio.
   negrita, 13,5 sp espaciado, como el FICHA de la Biblia) y llevan delante un
   iconito: la Biblia de la pestaña y una revista; el primero
   pliega/despliega con `Plegable` las citas (desplegadas por defecto; «EXTRACTO DE» queda
-  siempre), y la referencia y el título del artículo van juntos en Literata
-  con el mismo cuerpo. El panel se puede recoger y
+  siempre), y del artículo van el título en grande y su referencia debajo, en
+  pequeño (`TituloYReferencia`). El panel se puede recoger y
   reabrir desde la cabecera («Textos citados y fuentes»).
 - La cita del tema se presenta como «Basado en 1 Cor. 6:18», en una línea.
 - Tocar una cita del texto desliza el panel hasta ella (`asentarEn`), le da un
@@ -62,7 +62,8 @@ actualiza este documento en el mismo cambio.
   nombres funden suavemente a los nuevos (`Crossfade`).
 - Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
   píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
-  columna con scroll, el actual en círculo azul); nada de volver a la lista
+  columna con scroll, separados por las mismas líneas y el actual en círculo
+  azul; la lista mide lo que sus capítulos, hasta siete); nada de volver a la lista
   para cambiar de sitio. En libros de un solo capítulo (Abdías, Filemón,
   Judas…) el desplegable de capítulo no se pinta, y la pantalla del libro
   muestra «Leer el libro» en vez de la rejilla de capítulos. Saltar desde un desplegable despide el texto con un
@@ -222,6 +223,29 @@ un momento encima (o mantener pulsado el botón); al apartarlo, se va.
   burbuja, en la barra de Reuniones y en «Extracto de» de Inicio. La dirección
   sale de la abreviatura («rr», «w25.08») y la imagen viene de jw.org; si no
   existe (revistas antiguas) queda el icono. La Biblia no lleva portada.
+- `TituloYReferencia.kt`: el nombre de la publicación en grande y su referencia
+  debajo, en pequeño. Es la regla de toda la app (ver
+  [estilo-visual.md](estilo-visual.md#tipografía)).
+
+## Vídeos (`video/`, `data/Videos.kt`)
+
+- `TarjetaDeVideo`: la vista previa, con la foto del vídeo, su título y lo que dura.
+  Reserva su sitio antes de llegar los datos, así que nada se mueve. Un toque lo pone.
+- `Cine.kt`: el reproductor, por encima de toda la app (`ConCine`, en la raíz). Los
+  mandos se esconden a los 3 s. Con el dedo, un toque los enseña; con ratón, salen al
+  moverlo y un clic pausa. Espacio y flechas también valen. En el PC, además, F o doble
+  clic ponen la pantalla completa, que es **otra ventana**: Cinnamon no devuelve a su
+  medida la que ya la ha llenado.
+- `Pelicula.kt` es lo único distinto en cada plataforma: `VideoView` en Android,
+  GStreamer en Linux y Media Foundation en Windows (el porqué, en
+  [decisiones.md](decisiones.md)). En Android, al salir de la app se pausa y se apunta
+  por dónde iba, porque el sistema se lleva el motor. En Linux, para saltar estando en
+  pausa hay que dejarlo andar un instante en silencio: si no, no entrega la imagen.
+- `PiezasDeVideo.kt` (PC): si al sistema le falta un paquete, se dice cuál y se ofrece
+  abrir el vídeo en el navegador.
+- Los datos salen de `/api/v1/mediator/media-items/{idioma}/{clave}`, que la jw-api ya
+  tenía; en modo integrado se piden al CDN de jw.org. Se guardan 7 días y se elige el MP4
+  de hasta 720p (480p en pantallas pequeñas).
 
 ## Volver de las citas (`navegacion/Historial.kt`)
 
@@ -262,8 +286,12 @@ y cada una abre su propia pantalla:
   color y esquinas redondeadas; dentro, el cuerpo de cada punto queda
   recogido, desde el primer párrafo hasta la última referencia, con una
   barrita lateral del color del bloque (`barraLateral`, pintada en fase de
-  dibujo). En «Busquemos perlas escondidas» cada pregunta va
-  separada y lleva debajo un **comentario de preparación** propio: un
+  dibujo). **Al desplegar una sección se centra** (`Centrador`): si cabe, queda en
+  medio de la pantalla; si no, con su cabecera arriba. **Las preguntas**, en
+  cualquier punto, van en seminegrita con un punto del color del bloque; se sabe
+  cuáles son porque wol les pone debajo un campo de respuesta (`gen-field`), no
+  por el signo de interrogación. Cada una lleva debajo un **comentario de
+  preparación** propio: un
   «Añadir comentario» discreto abre el campo de texto (con el «Guardar»
   dentro, para que no lo tape el teclado) y lo guardado queda
   como un apunte en su tarjeta con contorno: al tocarlo se edita y la papelera
@@ -276,14 +304,18 @@ y cada una abre su propia pantalla:
   lleva también
   sus **citas
   de publicación tocables** (lmd, th, rr, w, it…) al pie de los párrafos,
-  escritas como texto y no como botones (`Referencia`): la abreviatura en
-  azul, igual que las citas bíblicas, y detrás en cursiva tenue el nombre real
-  de la publicación («La Atalaya (estudio)…», «Seamos mejores lectores y
-  maestros») —el nombre sale del
+  escritas como texto y no como botones (`Referencia`): el nombre real de la
+  publicación («La Atalaya (estudio)…», «Seamos mejores lectores y maestros») y
+  detrás, en pequeño y azul, la abreviatura —el nombre sale del
   `publicationTitle` que da wol al construir la semana, nada de mapas a
   mano—, y que abren la barra «Textos y referencias» en su extracto. La misma
   abreviatura escrita dentro de un párrafo también es enlace
-  (`TextosDeReunion.nombradas`). Una cita
+  (`TextosDeReunion.nombradas`). El **Estudio bíblico de la congregación** no
+  repite la cita: es una sola tarjeta con la portada, el título del libro y
+  «Capítulo 23» (`data/LibroDeEstudio.kt`), que abre ese capítulo en la Biblioteca;
+  atrás devuelve a Reuniones y deja la Biblioteca como estaba
+  (`BibliotecaViewModel.visitar`). Los **vídeos** que cita un punto salen en su sitio
+  del texto, con su vista previa (ver [Vídeos](#vídeos-video-datavideoskt)). Una cita
   partida en varios enlaces seguidos del mismo pasaje se fusiona en una sola referencia;
   sus rutas van separadas por comas y sus extractos se encadenan. Las
   canciones son enlaces («Canción 119» en el color primario, sin subrayar)

@@ -5,6 +5,7 @@ coroutines = "1.11.0"
 kotlinxSerialization = "1.13.0"
 lifecycle = "2.11.0"
 coil3 = "3.7.0"
+composemediaplayer = "0.11.4"
 junit = "4.13.2"
 
 [libraries]
@@ -16,6 +17,7 @@ jetbrains-lifecycle-viewmodel-compose = { group = "org.jetbrains.androidx.lifecy
 jetbrains-lifecycle-runtime-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 coil3-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil3" }
 coil3-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil3" }
+composemediaplayer = { group = "io.github.kdroidfilter", name = "composemediaplayer", version.ref = "composemediaplayer" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

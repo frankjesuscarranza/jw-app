@@ -2,6 +2,7 @@ package es.frank.jwtablet.inicio
 
 import es.frank.jwtablet.citas.LoCitado
 import es.frank.jwtablet.citas.Portada
+import es.frank.jwtablet.citas.TituloYReferencia
 import es.frank.jwtablet.citas.TextoConBurbuja
 import es.frank.jwtablet.data.TextosDeReunion
 import es.frank.jwtablet.ui.asentarEn
@@ -550,24 +551,9 @@ private fun ExtractoCompleto(
             Column(Modifier.weight(1f)) {
                 RotuloDePanel(T.extractoDe, painterResource(Res.drawable.ic_revista))
                 val referencia = remember(fuente.reference) { Publicaciones.describir(fuente.reference).texto }
-                // La referencia y el título del artículo, como un solo bloque uniforme.
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                     Portada(fuente.reference, modifier = Modifier.padding(end = 12.dp))
-                    Column {
-                        Text(
-                            text = referencia,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontFamily = Literata,
-                        )
-                        if (fuente.title.isNotBlank()) {
-                            Text(
-                                text = fuente.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontFamily = Literata,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                    }
+                    TituloYReferencia(fuente.title, referencia)
                 }
             }
             Icon(
@@ -607,20 +593,7 @@ private fun ExtractoDe(fuente: Source, onClick: () -> Unit, modifier: Modifier =
             .padding(vertical = 6.dp),
     ) {
         RotuloDePanel(T.extractoDe, painterResource(Res.drawable.ic_revista))
-        Text(
-            text = referencia.texto,
-            style = MaterialTheme.typography.titleSmall,
-            fontFamily = Literata,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        if (fuente.title.isNotBlank()) {
-            Text(
-                text = fuente.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontFamily = Literata,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
+        TituloYReferencia(fuente.title, referencia.texto, Modifier.padding(top = 6.dp))
     }
 }
 

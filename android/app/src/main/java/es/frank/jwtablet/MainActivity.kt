@@ -88,6 +88,7 @@ import es.frank.jwtablet.pruebas.PruebasScreen
 import es.frank.jwtablet.perfil.PerfilScreen
 import es.frank.jwtablet.ui.ConVisor
 import es.frank.jwtablet.ui.JwTheme
+import es.frank.jwtablet.video.ConCine
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,7 +120,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContent {
-            JwTheme { ConVisor { ConBurbuja { App() } } }
+            JwTheme { ConCine { ConVisor { ConBurbuja { App() } } } }
         }
     }
 }
@@ -144,7 +145,11 @@ private fun App() {
                 biblia.volverA(lugar)
                 seccion = BIBLIA
             }
-            is EnReuniones -> seccion = REUNIONES
+            is EnReuniones -> {
+                // Si se había ido a un libro, la Biblioteca queda como estaba antes.
+                biblioteca.cerrarVisita()
+                seccion = REUNIONES
+            }
             is EnBiblioteca -> seccion = BIBLIOTECA
             null -> Unit
         }
@@ -198,6 +203,11 @@ private fun App() {
                                 Historial.apilar(EnReuniones(T.volverA(T.reuniones)))
                                 biblia.open(libro, capitulo, versiculo)
                                 seccion = BIBLIA
+                            },
+                            onAbrirLibro = { capitulos, elegido ->
+                                Historial.apilar(EnReuniones(T.volverA(T.reuniones)))
+                                biblioteca.visitar(capitulos, elegido)
+                                seccion = BIBLIOTECA
                             },
                         )
                         else -> PruebasScreen()

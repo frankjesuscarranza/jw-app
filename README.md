@@ -40,6 +40,7 @@ Lo que ya hace la app de tablet (las casillas se van marcando):
 - [x] En tres idiomas: español, inglés y catalán (interfaz y contenido)
 - [ ] Estudio — sección libre: «Desarrolla tu propia versión»
 - [x] Reuniones: la semana con su programa de Vida y Ministerio y el estudio de La Atalaya, con sus ilustraciones
+- [x] Vídeos de las reuniones, con vista previa y reproductor propio
 - [x] Burbuja de las citas: al mantener pulsado un texto o una publicación (en el PC, con el puntero encima) se ve lo que dice
 - [x] Actualizaciones: la app avisa si hay versión nueva y la instala desde las releases
 

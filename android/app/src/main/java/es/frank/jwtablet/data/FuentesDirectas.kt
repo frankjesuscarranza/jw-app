@@ -33,6 +33,7 @@ import java.util.zip.ZipFile
 object FuentesDirectas {
 
     private const val CDN_PUB = "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS"
+    private const val CDN_VIDEO = "https://b.jw-cdn.org/apis/mediator/v1/media-items"
     private const val AGENTE = "Mozilla/5.0 (compatible; JW-API/1.0)"
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -96,6 +97,9 @@ object FuentesDirectas {
         // La v de la ruta sube cuando cambia la forma del JSON: así la caché vieja no estorba.
         Regex("^/api/v1/meetings\\?langwritten=(\\w+)&year=(\\d{4})&week=(\\d{1,2})(?:&v=\\d+)?$") to { _, m ->
             reuniones(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        },
+        Regex("^/api/v1/mediator/media-items/(\\w+)/([\\w-]+)$") to { _, m ->
+            video(m.groupValues[1], m.groupValues[2])
         },
         Regex("^/api/v1/wol-extract\\?langwritten=(\\w+)&path=([^&]+?)(?:&v=\\d+)?$") to { _, m ->
             extractoDePublicacion(m.groupValues[1], java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"))
@@ -604,6 +608,14 @@ object FuentesDirectas {
         return """{"data":$cuerpo}"""
     }
 
+    /** Los datos de un vídeo por su clave («pub-jwb-115_7_VIDEO»): título, foto y archivos. */
+    private fun video(codigo: String, clave: String): String {
+        val url = "$CDN_VIDEO/$codigo/$clave?clientType=www"
+        val item = json.parseToJsonElement(bajar(url, json = true)).jsonObject["media"]?.jsonArray?.firstOrNull()
+            ?: throw IllegalStateException(T.errorN(404, clave))
+        return """{"data":$item}"""
+    }
+
     private fun reuniones(codigo: String, anio: Int, semana: Int): String {
         val (host, locale, biblioteca) = wolPartes(codigo)
         val pagina = bajar("$host/$locale/wol/meetings/$biblioteca/$anio/$semana")
@@ -623,14 +635,16 @@ object FuentesDirectas {
         val (tituloSemana, mwb) = documento(idMwb)
         val (tituloArticulo, w) = documento(idW)
         // El nombre de la publicación de cada cita (La Atalaya, Disfruta de la
-        // vida…), para que el botón se entienda sin saberse las abreviaturas.
-        val nombres = HashMap<String, String>()
-        fun nombreDePublicacion(ruta: String): String = nombres.getOrPut(ruta) {
+        // vida…), para que el botón se entienda sin saberse las abreviaturas, y el
+        // documento, para abrirlo entero.
+        val citados = HashMap<String, Pair<String, String>>()
+        fun citado(ruta: String): Pair<String, String> = citados.getOrPut(ruta) {
             runCatching {
-                json.parseToJsonElement(bajar("$host$ruta", json = true)).jsonObject
+                val item = json.parseToJsonElement(bajar("$host$ruta", json = true)).jsonObject
                     .get("items")?.jsonArray?.firstOrNull()?.jsonObject
-                    ?.get("publicationTitle")?.jsonPrimitive?.content.orEmpty()
-            }.getOrDefault("")
+                fun campo(nombre: String) = item?.get(nombre)?.jsonPrimitive?.contentOrNull.orEmpty()
+                campo("publicationTitle") to campo("url").takeIf { it.startsWith("/wol/d/") }.orEmpty()
+            }.getOrDefault("" to "")
         }
 
         val datos = MeetingsWeek(
@@ -644,7 +658,8 @@ object FuentesDirectas {
                 } else {
                     parte.copy(
                         refs = parte.refs.map {
-                            it.copy(pub = nombreDePublicacion(it.path.substringBefore(',')))
+                            val (pub, doc) = citado(it.path.substringBefore(','))
+                            it.copy(pub = pub, doc = doc)
                         },
                     )
                 }

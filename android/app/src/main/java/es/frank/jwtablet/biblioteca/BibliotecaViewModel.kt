@@ -92,6 +92,9 @@ class Pagina(
     internal fun lateral(columnas: Int) = laterales.getOrPut(columnas) { ScrollState(0) }
 
     internal var trabajo: Job? = null
+
+    /** Se ha abierto desde otra pestaña: atrás vuelve a ella y no a las estanterías. */
+    internal var deVisita = false
 }
 
 /**
@@ -121,6 +124,30 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
         if (libros.isEmpty()) {
             viewModelScope.launch { libros = runCatching { CitasEnTexto.indice(api) }.getOrDefault(emptyMap()) }
         }
+    }
+
+    /**
+     * Abre un documento desde otra pestaña. Los [capitulos] son los que se citan juntos:
+     * anterior y siguiente pasan de uno a otro.
+     */
+    fun visitar(capitulos: List<WolEntry>, elegido: Int) {
+        enPdf = false
+        cerrarVisita()
+        alEntrar()
+        val hermanos = capitulos.map { it.copy(path = it.path.substringBefore('#')) }
+        val entrada = capitulos[elegido]
+        // «#h=16:0-20:0» es el párrafo por el que empieza lo citado; el 1 es el principio.
+        val parrafo = entrada.path.substringAfter("#h=", "").takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+        abrir(
+            Pagina(hermanos[elegido].path, entrada.title, true, hermanos, if (parrafo > 1) parrafo else 0)
+                .apply { deVisita = true },
+        )
+    }
+
+    /** Quita lo que se abrió con [visitar] y lo que se haya abierto desde ello. */
+    fun cerrarVisita() {
+        val desde = _pila.indexOfFirst { it.deVisita }
+        if (desde > 0) while (_pila.size > desde) cerrarUltima()
     }
 
     fun irALaRaiz() {
@@ -195,6 +222,7 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun irA(pagina: Pagina, entrada: WolEntry) {
         val nueva = Pagina(entrada.path, entrada.subtitle.ifEmpty { entrada.title }, true, pagina.hermanos)
+        nueva.deVisita = pagina.deVisita
         apuntarLectura(entrada)
         pagina.trabajo?.cancel()
         _pila[_pila.size - 1] = nueva

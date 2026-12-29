@@ -13,6 +13,15 @@ Proyecto Gradle independiente para adaptar JW App a escritorio Linux (X11 / Wayl
 - Datos (Texto diario, PDFs Biblioteca): `$XDG_DATA_HOME/jw-app/` (`~/.local/share/jw-app/`)
 - Caché (Biblia por idioma `api2/biblia-*`, imágenes): `$XDG_CACHE_HOME/jw-app/` (`~/.cache/jw-app/`)
 
+## Vídeos
+
+Los reproduce GStreamer, el del sistema. Hacen falta dos paquetes que no todas las
+distribuciones instalan de serie; si falta alguno, la app dice cuál y abre el vídeo en el
+navegador:
+
+- Arch y derivadas: `sudo pacman -S gst-plugins-good gst-libav`
+- Debian, Ubuntu, Mint: `sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav`
+
 ## Comandos principales
 
 ```bash

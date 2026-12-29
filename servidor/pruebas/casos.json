@@ -20,7 +20,7 @@
       "json": { "items": [{ "title": "Un título inventado", "publicationTitle": "Una publicación (2025)" }] },
       "contentDelItem": "muestras/extracto.html"
     },
-    "https://wol.jw.org/wol/pc/r4/lp-s/202026408/1/0": { "json": { "items": [{ "publicationTitle": "Una publicación citada" }] } },
+    "https://wol.jw.org/wol/pc/r4/lp-s/202026408/1/0": { "json": { "items": [{ "publicationTitle": "Una publicación citada", "url": "/wol/d/r4/lp-s/1102017166#h=20:0-23:0" }] } },
     "https://wol.jw.org/es/wol/meetings/r4/lp-s/2026/52": { "html": "../../android/app/src/test/resources/wol-meetings.html" },
     "https://wol.jw.org/wol/d/r4/lp-s/202026408": {
       "json": { "title": "Una <strong>semana</strong>" },
@@ -40,5 +40,5 @@
     { "nombre": "cita", "servicio": "wolLibraryService.getCite", "ruta": "/wol/bc/r4/lp-s/9/0/1", "app": "wol-cite" },
     { "nombre": "extracto", "servicio": "wolExtractService.getExtract", "ruta": "/wol/pc/r4/lp-s/9/0/0", "app": "wol-extract" }
   ],
-  "reuniones": { "anio": 2026, "semana": 52, "huella": "3d58cf973158de87620e4e1ddd4d515bdec74a660b6cc4d4ce542df4a1d4a346" }
+  "reuniones": { "anio": 2026, "semana": 52, "huella": "510715cc26b9a06badd4dda2fecd5355338f4c956a4bf63bd2da0e0fc4903910" }
 }

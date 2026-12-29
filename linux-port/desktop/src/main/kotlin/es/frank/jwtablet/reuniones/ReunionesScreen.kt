@@ -102,6 +102,24 @@ import jw_app_linux.desktop.generated.resources.ic_ovejas
 import jw_app_linux.desktop.generated.resources.ic_papelera
 import jw_app_linux.desktop.generated.resources.ic_siguiente
 import jw_app_linux.desktop.generated.resources.ic_trigo
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import es.frank.jwtablet.citas.Portada
+import es.frank.jwtablet.data.LibroDeEstudio
+import es.frank.jwtablet.data.VideoItem
+import es.frank.jwtablet.data.WolEntry
+import es.frank.jwtablet.video.TarjetaDeVideo
+import kotlinx.coroutines.launch
 import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.MeetingPart
 import es.frank.jwtablet.data.MeetingRef
@@ -131,6 +149,7 @@ private val GRANATE = Color(0xFF7D5A28)
 fun ReunionesScreen(
     vm: ReunionesViewModel,
     onAbrirVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit = { _, _, _ -> },
+    onAbrirLibro: (capitulos: List<WolEntry>, elegido: Int) -> Unit = { _, _ -> },
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     BackHandler(enabled = ui.pantalla != null) { vm.atras() }
@@ -140,9 +159,13 @@ fun ReunionesScreen(
         ContextoDeCitas(ui.indiceCitas, { libro, capitulo, versiculo -> abrirVersiculo(libro, capitulo, versiculo) })
     }
 
+    val centrador = remember(vm) { Centrador(vm.scroll) }
+    val abrirLibro by rememberUpdatedState(onAbrirLibro)
+
     CompositionLocalProvider(
         LocalContextoDeCitas provides contextoDeCitas,
         LocalNotas provides recordarNotas(vm = vm, prefijo = "nota_reu_${ui.lunes}"),
+        LocalCentrador provides centrador,
     ) {
     ConBarraDerecha(
         vm = vm,
@@ -152,6 +175,7 @@ fun ReunionesScreen(
     Column(
         Modifier
             .fillMaxSize()
+            .onPlaced { centrador.ventana = it }
             .verticalScroll(vm.scroll)
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -196,7 +220,7 @@ fun ReunionesScreen(
                 semana == null -> SemanaEsqueleto()
 
                 ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO ->
-                    PantallaVidaYMinisterio(semana, vm)
+                    PantallaVidaYMinisterio(semana, vm, onAbrirLibro = { libros, i -> abrirLibro(libros, i) })
 
                 ui.pantalla == ReunionesViewModel.ATALAYA ->
                     PantallaAtalaya(semana, onVolver = vm::volver, onCita = vm::abrirCita)
@@ -340,17 +364,23 @@ private fun SeccionPlegable(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     var abierta by remember(titulo) { mutableStateOf(true) }
+    val centrador = LocalCentrador.current
+    val alcance = rememberCoroutineScope()
+    val medidas = remember { MedidasDeSeccion() }
     // La sección entera va encapsulada en una tarjeta con un velo de su color;
     // dentro, la cabecera como en la Guía de actividades impresa: icono
     // cuadrado, título en mayúsculas a la izquierda y una regla del color.
     Surface(
         color = color.copy(alpha = 0.05f),
         shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 18.dp).onPlaced { medidas.tarjeta = it },
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Surface(
-                onClick = { abierta = !abierta },
+                onClick = {
+                    abierta = !abierta
+                    if (abierta) alcance.launch { centrador?.centrar(medidas) }
+                },
                 color = Color.Transparent,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -397,10 +427,46 @@ private fun SeccionPlegable(
                     )
                 }
             }
-            Plegable(abierta, Modifier.fillMaxWidth(), contenido)
+            Plegable(abierta, Modifier.fillMaxWidth()) {
+                Column(Modifier.onSizeChanged { medidas.contenido = it.height }, content = contenido)
+            }
         }
     }
 }
+
+/** Lo que mide una sección plegable; se lee al tocarla, así que no hace falta que sea estado. */
+private class MedidasDeSeccion {
+    var tarjeta: LayoutCoordinates? = null
+    /** El alto del contenido desplegado del todo, que se sabe desde el primer fotograma. */
+    var contenido = 0
+}
+
+/** Desplaza la página para dejar a la vista la sección que se despliega. */
+private class Centrador(private val scroll: ScrollState) {
+    var ventana: LayoutCoordinates? = null
+
+    /** En el centro si cabe entera; si no, con su título arriba. Va a la vez que se abre. */
+    suspend fun centrar(seccion: MedidasDeSeccion) {
+        val plegada = seccion.tarjeta?.takeIf { it.isAttached }?.size?.height ?: return
+        seccion.contenido = 0
+        // El contenido se compone y se mide en el fotograma siguiente al toque.
+        var espera = 0
+        while (seccion.contenido == 0 && espera++ < 10) withFrameNanos { }
+        val tarjeta = seccion.tarjeta?.takeIf { it.isAttached } ?: return
+        val hueco = ventana?.takeIf { it.isAttached } ?: return
+        val sobra = hueco.size.height - (plegada + seccion.contenido)
+        val margen = MARGEN_ARRIBA_PX.coerceAtMost(hueco.size.height / 10f)
+        val destino = maxOf(sobra / 2f, margen)
+        val ahora = tarjeta.positionInWindow().y - hueco.positionInWindow().y
+        scroll.animateScrollBy(ahora - destino, tween(360, easing = FastOutSlowInEasing))
+    }
+
+    private companion object {
+        const val MARGEN_ARRIBA_PX = 28f
+    }
+}
+
+private val LocalCentrador = staticCompositionLocalOf<Centrador?> { null }
 
 // ───────────────────────── Vida y Ministerio ─────────────────────────
 
@@ -408,8 +474,11 @@ private fun SeccionPlegable(
 private fun PantallaVidaYMinisterio(
     semana: MeetingsWeek,
     vm: ReunionesViewModel,
+    onAbrirLibro: (capitulos: List<WolEntry>, elegido: Int) -> Unit,
 ) {
     val onCita: (MeetingRef) -> Unit = vm::abrirCita
+    val abrirLibro by rememberUpdatedState(onAbrirLibro)
+    val acciones = remember(vm) { AccionesDelPrograma(vm) { libros, i -> abrirLibro(libros, i) } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         BotonVolver(vm::volver)
         Spacer(Modifier.weight(1f))
@@ -446,7 +515,7 @@ private fun PantallaVidaYMinisterio(
             val onReferencia = remember(vm) { { ref: MeetingRef -> vm.verReferencia(SeccionCitada.LECTURA, ref) } }
             CitasDeSeccion(vm, SeccionCitada.LECTURA) {
                 partes.forEach { parte ->
-                    ParteSuelta(parte, MaterialTheme.colorScheme.onSurface, onCita, onReferencia)
+                    ParteSuelta(parte, MaterialTheme.colorScheme.onSurface, onCita, onReferencia, acciones)
                 }
             }
             return@forEachIndexed
@@ -461,7 +530,7 @@ private fun PantallaVidaYMinisterio(
             icono = iconoDeBloque(bloque),
         ) {
             CitasDeSeccion(vm, i) {
-                partes.forEach { parte -> ParteSuelta(parte, color, onCita, onReferencia) }
+                partes.forEach { parte -> ParteSuelta(parte, color, onCita, onReferencia, acciones) }
             }
         }
     }
@@ -504,6 +573,7 @@ private fun ParteSuelta(
     color: Color,
     onCita: (MeetingRef) -> Unit,
     onReferencia: (MeetingRef) -> Unit,
+    acciones: AccionesDelPrograma,
 ) {
     if (parte.type == "cancion") {
         FilaDeCancion(
@@ -511,6 +581,12 @@ private fun ParteSuelta(
             ref = parte.refs.firstOrNull(),
             onCita = onCita,
         )
+        return
+    }
+    val libro = remember(parte) { LibroDeEstudio.de(parte) }
+    if (libro != null) {
+        TituloDeParte(parte, color)
+        Column(Modifier.barraLateral(color)) { TarjetaDeLibro(libro, onCita, acciones) }
         return
     }
     // La ilustración va encima del título, como en el cuaderno; pero en pantalla
@@ -527,7 +603,7 @@ private fun ParteSuelta(
                     TituloDeParte(parte, color)
                     Column(Modifier.barraLateral(color)) {
                         Row {
-                            Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte, onReferencia) }
+                            Column(Modifier.weight(0.58f)) { CuerpoDeParte(parte, color, onReferencia, acciones) }
                             Spacer(Modifier.width(24.dp))
                             Ilustracion(parte.image, parte.imageCaption, Modifier.weight(0.42f))
                         }
@@ -537,22 +613,27 @@ private fun ParteSuelta(
             } else {
                 Column {
                     Ilustracion(parte.image, parte.imageCaption)
-                    TituloYCuerpo(parte, color, onReferencia)
+                    TituloYCuerpo(parte, color, onReferencia, acciones)
                 }
             }
         }
         return
     }
-    TituloYCuerpo(parte, color, onReferencia)
+    TituloYCuerpo(parte, color, onReferencia, acciones)
 }
 
 /** El título del punto y, recogidos por la barrita, sus párrafos y sus referencias. */
 @Composable
-private fun TituloYCuerpo(parte: MeetingPart, color: Color, onCita: (MeetingRef) -> Unit) {
+private fun TituloYCuerpo(
+    parte: MeetingPart,
+    color: Color,
+    onCita: (MeetingRef) -> Unit,
+    acciones: AccionesDelPrograma,
+) {
     TituloDeParte(parte, color)
     if (parte.body.isEmpty() && parte.refs.isEmpty()) return
     Column(Modifier.barraLateral(color)) {
-        CuerpoDeParte(parte, onCita)
+        CuerpoDeParte(parte, color, onCita, acciones)
         ReferenciasDeParte(parte, onCita)
     }
 }
@@ -596,28 +677,126 @@ private fun TituloDeParte(parte: MeetingPart, color: Color) {
     )
 }
 
+/** Lo que se puede hacer desde un punto del programa además de abrir sus citas. */
+@Stable
+private class AccionesDelPrograma(
+    private val vm: ReunionesViewModel,
+    val abrirLibro: (capitulos: List<WolEntry>, elegido: Int) -> Unit,
+) {
+    val videoListo: (String) -> VideoItem? = vm::videoListo
+    val traerVideo: suspend (String) -> VideoItem? = vm::video
+}
+
 /**
- * Los párrafos del punto. En «Busquemos perlas escondidas» cada párrafo es una
- * pregunta: va más separada y lleva debajo su comentario de preparación. La última,
- * «¿Qué perlas espirituales has encontrado…?», admite varios.
+ * Los párrafos del punto, con cada vídeo debajo del que lo pide. Las preguntas se separan
+ * del resto: su marca del color del bloque, la letra más firme y debajo su comentario de
+ * preparación. «¿Qué perlas espirituales has encontrado…?» admite varios comentarios.
  */
 @Composable
-private fun CuerpoDeParte(parte: MeetingPart, onReferencia: (MeetingRef) -> Unit) {
-    val preguntas = hablaDePerlas(parte.text)
+private fun CuerpoDeParte(
+    parte: MeetingPart,
+    color: Color,
+    onReferencia: (MeetingRef) -> Unit,
+    acciones: AccionesDelPrograma,
+) {
+    // Un servidor sin actualizar no dice cuáles son preguntas: en las perlas lo son todas.
+    val sonPerlas = hablaDePerlas(parte.text)
     parte.body.forEachIndexed { i, parrafo ->
-        TextoConCitas(
-            parrafo,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 14.dp, top = if (preguntas) 16.dp else 8.dp),
-            referencias = parte.refs,
-            onReferencia = onReferencia,
-        )
-        if (preguntas) {
-            if (i == parte.body.lastIndex && hablaDePerlas(parrafo)) {
-                NotasDePerlas(parrafo)
-            } else {
-                NotaDePreparacion(parrafo)
+        val esPregunta = i in parte.questions || (parte.questions.isEmpty() && sonPerlas)
+        if (esPregunta) {
+            Row(Modifier.padding(start = 14.dp, top = 18.dp)) {
+                Box(Modifier.padding(top = 9.dp, end = 12.dp).size(8.dp).background(color, CircleShape))
+                TextoConCitas(
+                    parrafo,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    referencias = parte.refs,
+                    onReferencia = onReferencia,
+                )
             }
+            Column(Modifier.padding(start = 20.dp)) {
+                if (sonPerlas && i == parte.body.lastIndex && hablaDePerlas(parrafo)) {
+                    NotasDePerlas(parrafo)
+                } else {
+                    NotaDePreparacion(parrafo)
+                }
+            }
+        } else {
+            TextoConCitas(
+                parrafo,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 14.dp, top = 8.dp),
+                referencias = parte.refs,
+                onReferencia = onReferencia,
+            )
+        }
+        parte.videos.forEach { video ->
+            if (video.at == i) {
+                TarjetaDeVideo(
+                    video.key,
+                    acciones.videoListo,
+                    acciones.traerVideo,
+                    Modifier.padding(start = 14.dp, top = 12.dp, bottom = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * El libro que se estudia: su portada, su nombre y el capítulo que toca, que se abre en la
+ * Biblioteca al tocarlo. Si tocan varios, cada uno en su línea.
+ */
+@Composable
+private fun TarjetaDeLibro(libro: LibroDeEstudio, onCita: (MeetingRef) -> Unit, acciones: AccionesDelPrograma) {
+    val entradas = remember(libro) { libro.capitulos.map { WolEntry(it.nombre, path = it.ref.doc) } }
+    // Un servidor sin actualizar no dice qué documento es: se abre el extracto, como antes.
+    val abrir: (Int) -> Unit = { i ->
+        if (entradas.all { it.path.isNotEmpty() }) acciones.abrirLibro(entradas, i) else onCita(libro.capitulos[i].ref)
+    }
+    val unico = libro.capitulos.singleOrNull()
+    val forma = RoundedCornerShape(14.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(start = 14.dp, top = 10.dp)
+            .widthIn(max = 520.dp)
+            .fillMaxWidth()
+            .clip(forma)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .then(if (unico != null) Modifier.clickable { abrir(0) } else Modifier)
+            .padding(12.dp),
+    ) {
+        Portada(libro.etiqueta, libro.titulo, Modifier.size(width = 57.dp, height = 75.dp))
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(
+                libro.titulo,
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+            )
+            libro.capitulos.forEachIndexed { i, capitulo ->
+                Text(
+                    capitulo.nombre,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = if (unico != null) 2.dp else 0.dp)
+                        .then(
+                            if (unico != null) Modifier
+                            else Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { abrir(i) }
+                                .padding(vertical = 10.dp),
+                        ),
+                )
+            }
+        }
+        if (unico != null) {
+            Icon(
+                painterResource(Res.drawable.ic_siguiente),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp).size(20.dp),
+            )
         }
     }
 }
@@ -883,21 +1062,19 @@ private fun FilaDeCancion(texto: String, ref: MeetingRef?, onCita: (MeetingRef) 
 }
 
 /**
- * Una referencia (lmd, th, rr…) escrita como texto: la abreviatura en azul, igual que
- * las citas bíblicas, y el nombre de la publicación en cursiva tenue. Abre el extracto.
+ * Una referencia (lmd, th, rr…) escrita como texto: el nombre de la publicación y, más
+ * pequeña y en azul como las citas bíblicas, la abreviatura. Abre el extracto.
  */
 @Composable
 private fun Referencia(ref: MeetingRef, onClick: () -> Unit) {
     val enlace = MaterialTheme.colorScheme.primary
     Text(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = enlace)) { append(ref.label) }
-            if (ref.pub.isNotEmpty()) {
-                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("  ${ref.pub}") }
-            }
+            if (ref.pub.isNotEmpty()) append("${ref.pub}  ")
+            withStyle(SpanStyle(color = enlace, fontSize = 13.sp)) { append(ref.label) }
         },
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .burbujaDe(remember(ref) { LoCitado.Publicacion(ref) })
@@ -1041,11 +1218,14 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
     // Escape cierra la cita, no la pantalla que hay debajo.
     BackHandler(onBack = onCerrar)
     val numero = numeroDeCancion(cita.ref.label)
-    val titulo = cita.extracto?.title?.ifEmpty { cita.ref.label } ?: cita.ref.label
+    val pub = cita.extracto?.pub.orEmpty().ifEmpty { cita.ref.pub }
+    val propio = cita.extracto?.title.orEmpty()
+    // Arriba siempre un título; la referencia («lmd lección 3»), debajo y en pequeño.
+    val titulo = propio.ifEmpty { if (numero == null) pub else "" }.ifEmpty { cita.ref.label }
+    val debajo = if (propio.isEmpty() && titulo != cita.ref.label) cita.ref.label else pub.takeIf { it != titulo }.orEmpty()
     // Mientras no hay extracto el título es la propia etiqueta («Canción 162»):
     // anteponerle el número lo duplicaría.
     val tituloConNumero = numero != null && !titulo.equals(cita.ref.label, ignoreCase = true)
-    val pub = cita.extracto?.pub.orEmpty().ifEmpty { cita.ref.pub }
     AlertDialog(
         onDismissRequest = onCerrar,
         confirmButton = { TextButton(onClick = onCerrar) { Text(T.cerrar) } },
@@ -1063,9 +1243,9 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
                         fontFamily = Literata,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    if (pub.isNotEmpty()) {
+                    if (debajo.isNotEmpty()) {
                         Text(
-                            pub,
+                            debajo,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),

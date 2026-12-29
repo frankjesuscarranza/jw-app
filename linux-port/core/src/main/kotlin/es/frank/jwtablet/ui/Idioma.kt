@@ -367,6 +367,28 @@ object T {
         "This scripture couldn't be loaded.",
         "No s'ha pogut carregar aquest text.",
     )
+    // El estudio del libro: «cap. 23» escrito entero.
+    val capituloEntero get() = t("capítulo", "chapter", "capítol")
+    val capitulosEntero get() = t("capítulos", "chapters", "capítols")
+    // Los vídeos
+    val reproducir get() = t("Reproducir", "Play", "Reprodueix")
+    val pausar get() = t("Pausar", "Pause", "Posa en pausa")
+    val atrasar10 get() = t("Atrasar 10 segundos", "Back 10 seconds", "Enrere 10 segons")
+    val adelantar10 get() = t("Adelantar 10 segundos", "Forward 10 seconds", "Endavant 10 segons")
+    val pantallaCompleta get() = t("Pantalla completa", "Full screen", "Pantalla completa")
+    val salirPantallaCompleta get() = t("Salir de pantalla completa", "Exit full screen", "Surt de pantalla completa")
+    fun faltaParaElVideo(pieza: String) = t(
+        "Para ver vídeos aquí, a este equipo le falta $pieza.",
+        "To play videos here, this computer needs $pieza.",
+        "Per veure vídeos aquí, a aquest equip li falta $pieza.",
+    )
+    val abrirEnNavegador get() = t("Abrir en el navegador", "Open in browser", "Obre al navegador")
+    val videoNoCargado get() = t(
+        "No se ha podido cargar el vídeo. Comprueba la conexión.",
+        "The video couldn't be loaded. Check your connection.",
+        "No s'ha pogut carregar el vídeo. Comprova la connexió.",
+    )
+
     val anadirComentario get() = t("Añadir comentario", "Add a comment", "Afegeix un comentari")
     val comentarioPista get() = t(
         "Escribe tu comentario de preparación",
