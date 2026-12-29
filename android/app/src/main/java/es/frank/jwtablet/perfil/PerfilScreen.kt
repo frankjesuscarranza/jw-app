@@ -137,8 +137,11 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
                 val descargando = progresoBiblia?.let { it.error == null && !it.terminada } == true
-                val completa = remember(api.bibliaSimbolo, refresco, progresoBiblia?.terminada) {
-                    DescargadorBiblia.marcaCompleta(contexto, api.bibliaSimbolo).isFile
+                // La marca se mira en disco: fuera del hilo de interfaz, como los pesos.
+                val completa by produceState(false, api.bibliaSimbolo, refresco, progresoBiblia?.terminada) {
+                    value = withContext(Dispatchers.IO) {
+                        DescargadorBiblia.marcaCompleta(contexto, api.bibliaSimbolo).isFile
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     var abierto by remember { mutableStateOf(false) }
@@ -299,9 +302,16 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     )
                 }
                 // Solo si el dispositivo tiene almacenamiento adicional (tarjeta SD o USB).
-                val adicional = remember { Almacen.adicional(contexto) }
-                if (adicional != null) {
-                    var enAdicional by remember { mutableStateOf(Almacen.enAdicional(contexto)) }
+                // Preguntarlo es una llamada al sistema (y puede crear carpetas): fuera
+                // del hilo de interfaz, junto con dónde se guarda y el espacio libre.
+                val adicional by produceState<java.io.File?>(null) {
+                    value = withContext(Dispatchers.IO) { Almacen.adicional(contexto) }
+                }
+                adicional?.let { carpetaAdicional ->
+                    var enAdicional by remember { mutableStateOf(false) }
+                    LaunchedEffect(carpetaAdicional) {
+                        enAdicional = withContext(Dispatchers.IO) { Almacen.enAdicional(contexto) }
+                    }
                     var moviendo by remember { mutableStateOf(false) }
                     var errorMover by remember { mutableStateOf<String?>(null) }
                     Text(
@@ -309,7 +319,9 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                     )
-                    val libreAdicional = remember(refresco) { Almacen.humano(Almacen.libre(adicional)) }
+                    val libreAdicional by produceState("…", refresco, carpetaAdicional) {
+                        value = withContext(Dispatchers.IO) { Almacen.humano(Almacen.libre(carpetaAdicional)) }
+                    }
                     listOf(
                         false to T.almacenInterno,
                         true to T.almacenAdicional(libreAdicional),

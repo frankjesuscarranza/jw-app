@@ -17,7 +17,6 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -61,14 +60,11 @@ import es.frank.jwtablet.ui.Literata
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.activity.compose.BackHandler
@@ -85,6 +81,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -108,7 +105,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import coil.request.ImageRequest
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -739,7 +735,9 @@ private fun ChapterText(
             // sin tirón en el fotograma del relevo.
             val preparado = async(Dispatchers.Default) {
                 val vs = chapter.indice.conNotaDeEstudio
-                bloquesCacheados(chapter, vs, colors)
+                // Tocar `medidas` fuerza su lazy aquí: su regex es grande y, si no,
+                // se evaluaba bloque a bloque en el hilo de UI al entrar en pantalla.
+                bloquesCacheados(chapter, vs, colors).forEach { it.medidas }
                 vs
             }
             if (anterior != null) {
@@ -889,8 +887,6 @@ private fun ChapterText(
 
 /** El texto del capítulo mientras llega: párrafos falsos del tamaño de la letra elegida. */
 
-private val LOCALE_ES = LocaleList("es")
-
 @Composable
 private fun TextoEsqueleto(fontSize: Float) {
     val pulso = rememberPulso()
@@ -956,9 +952,11 @@ private fun BlockText(
         }
     }
 
-    // Como un libro: justificado con guiones en español y un partidor de líneas de párrafo.
+    // Como un libro: justificado con guiones en el idioma de la Biblia en uso (que puede
+    // cambiar sin recrear la pantalla) y un partidor de líneas de párrafo.
     // Recordado: con cientos de bloques, nada de rehacer estilos en cada recomposición.
-    val style = remember(fontSize, block.kind, scheme) {
+    val idioma = Api.etiquetaLocale(Api.BIBLIA_SIMBOLO)
+    val style = remember(fontSize, block.kind, scheme, idioma) {
         val base = TextStyle(
             fontFamily = Literata,
             fontSize = fontSize.sp,
@@ -967,7 +965,7 @@ private fun BlockText(
             textAlign = TextAlign.Justify,
             hyphens = Hyphens.Auto,
             lineBreak = LineBreak.Paragraph,
-            localeList = LOCALE_ES,
+            localeList = LocaleList(idioma),
         )
         when (block.kind) {
             BlockKind.HEADING -> base.copy(
@@ -1639,53 +1637,59 @@ private fun PortadaLibro(
                     claro to Color.Transparent,
                     1f to Color.Transparent,
                 )
+                // Los otros tres degradados no cambian de forma durante el gesto: se crean
+                // una vez aquí y al dibujar solo se traslada o escala el lienzo. Crearlos
+                // dentro de onDrawBehind asignaba shaders nuevos en cada fotograma del
+                // arrastre de la portada.
+                val altoArriba = arriba.toPx() + 44.dp.toPx()
+                val fundidoArriba = Brush.verticalGradient(
+                    0f to fondo.copy(alpha = if (arriba > 0.dp) 0.94f else 1f),
+                    0.55f to fondo.copy(alpha = 0.6f),
+                    1f to Color.Transparent,
+                    startY = 0f,
+                    endY = altoArriba,
+                )
+                val largoMax = abajo.toPx() + 56.dp.toPx()
+                val fundidoAbajo = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.5f to fondo.copy(alpha = 0.55f),
+                    1f to fondo,
+                    startY = size.height - largoMax,
+                    endY = size.height,
+                )
+                // Óvalo unitario: el lienzo lo lleva a su tamaño y posición al dibujar.
+                val velo = Brush.radialGradient(
+                    0f to fondo.copy(alpha = 0.62f),
+                    0.6f to fondo.copy(alpha = 0.35f),
+                    1f to fondo.copy(alpha = 0f),
+                    center = Offset.Zero,
+                    radius = 1f,
+                )
                 onDrawBehind {
                 val enc = encogido()
                 val c = colapso()
                 drawRect(papel)
                 // Arriba: bajo la cabecera, que sigue en su sitio aunque la portada suba.
-                val finArriba = enc + arriba.toPx() + 44.dp.toPx()
-                drawRect(
-                    Brush.verticalGradient(
-                        0f to fondo.copy(alpha = if (arriba > 0.dp) 0.94f else 1f),
-                        0.55f to fondo.copy(alpha = 0.6f),
-                        1f to Color.Transparent,
-                        startY = enc,
-                        endY = finArriba,
-                    ),
-                    topLeft = Offset(0f, enc),
-                    size = Size(size.width, finArriba - enc),
-                )
+                translate(top = enc) {
+                    drawRect(fundidoArriba, size = Size(size.width, altoArriba))
+                }
                 // Abajo: el final se funde con el papel; encogida, el fundido es más corto.
-                val largo = (abajo.toPx() + 56.dp.toPx()) * (1f - c) + 20.dp.toPx() * c
-                val inicioAbajo = size.height - largo
-                drawRect(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.5f to fondo.copy(alpha = 0.55f),
-                        1f to fondo,
-                        startY = inicioAbajo,
-                        endY = size.height,
-                    ),
-                    topLeft = Offset(0f, inicioAbajo),
-                    size = Size(size.width, largo),
-                )
+                val largo = largoMax * (1f - c) + 20.dp.toPx() * c
+                scale(scaleX = 1f, scaleY = largo / largoMax, pivot = Offset(0f, size.height)) {
+                    drawRect(
+                        fundidoAbajo,
+                        topLeft = Offset(0f, size.height - largoMax),
+                        size = Size(size.width, largoMax),
+                    )
+                }
                 if (zona > 0.dp) {
                     val bajada = c * ((arriba + barra / 2).toPx() + rango - centroTexto.toPx())
                     val centro = Offset(centroX, centroTexto.toPx() + bajada)
                     val ry = zona.toPx() * 0.62f * (1f - 0.45f * c)
-                    scale(scaleX = radioX / ry, scaleY = 1f, pivot = centro) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                0f to fondo.copy(alpha = 0.62f),
-                                0.6f to fondo.copy(alpha = 0.35f),
-                                1f to fondo.copy(alpha = 0f),
-                                center = centro,
-                                radius = ry,
-                            ),
-                            radius = ry,
-                            center = centro,
-                        )
+                    translate(centro.x, centro.y) {
+                        scale(scaleX = radioX, scaleY = ry, pivot = Offset.Zero) {
+                            drawCircle(brush = velo, radius = 1f, center = Offset.Zero)
+                        }
                     }
                 }
                 // Encogida, una línea fina separa la barra del contenido que pasa por debajo.
@@ -1937,34 +1941,43 @@ private fun CapitulosDelLibro(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                                    .drawWithContent {
-                                        drawContent()
-                                        // Con la lista arriba del todo no hay velo, y así el
-                                        // rótulo FICHA se ve entero; al scrollear, el fundido
-                                        // entra deslizándose desde arriba hasta su sitio.
-                                        val avance =
-                                            if (estadoInfo.firstVisibleItemIndex > 0) 1f
-                                            else (estadoInfo.firstVisibleItemScrollOffset / (fundido * 0.6f))
-                                                .coerceIn(0f, 1f)
-                                        if (avance > 0f) {
-                                            val desplaza = fundido * (1f - avance)
-                                            drawRect(
-                                                // Retenida al principio (la franja del título queda
-                                                // limpia, sin renglones fantasma) y continua después,
-                                                // sin codos que el ojo perciba como una línea.
-                                                brush = Brush.verticalGradient(
-                                                    0f to Color.Transparent,
-                                                    0.35f to Color.Black.copy(alpha = 0.02f),
-                                                    0.5f to Color.Black.copy(alpha = 0.12f),
-                                                    0.65f to Color.Black.copy(alpha = 0.35f),
-                                                    0.8f to Color.Black.copy(alpha = 0.65f),
-                                                    0.9f to Color.Black.copy(alpha = 0.86f),
-                                                    1f to Color.Black,
-                                                    startY = -desplaza,
-                                                    endY = fundido - desplaza,
-                                                ),
-                                                blendMode = BlendMode.DstIn,
-                                            )
+                                    .drawWithCache {
+                                        // Retenida al principio (la franja del título queda
+                                        // limpia, sin renglones fantasma) y continua después,
+                                        // sin codos que el ojo perciba como una línea. Creada
+                                        // una vez: al scrollear solo se traslada el lienzo (un
+                                        // shader nuevo por fotograma asignaba memoria).
+                                        val velo = Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            0.35f to Color.Black.copy(alpha = 0.02f),
+                                            0.5f to Color.Black.copy(alpha = 0.12f),
+                                            0.65f to Color.Black.copy(alpha = 0.35f),
+                                            0.8f to Color.Black.copy(alpha = 0.65f),
+                                            0.9f to Color.Black.copy(alpha = 0.86f),
+                                            1f to Color.Black,
+                                            startY = 0f,
+                                            endY = fundido,
+                                        )
+                                        onDrawWithContent {
+                                            drawContent()
+                                            // Con la lista arriba del todo no hay velo, y así el
+                                            // rótulo FICHA se ve entero; al scrollear, el fundido
+                                            // entra deslizándose desde arriba hasta su sitio.
+                                            val avance =
+                                                if (estadoInfo.firstVisibleItemIndex > 0) 1f
+                                                else (estadoInfo.firstVisibleItemScrollOffset / (fundido * 0.6f))
+                                                    .coerceIn(0f, 1f)
+                                            if (avance > 0f) {
+                                                val desplaza = fundido * (1f - avance)
+                                                translate(top = -desplaza) {
+                                                    drawRect(
+                                                        brush = velo,
+                                                        topLeft = Offset(0f, desplaza),
+                                                        size = size,
+                                                        blendMode = BlendMode.DstIn,
+                                                    )
+                                                }
+                                            }
                                         }
                                     },
                                 state = estadoInfo,
@@ -2221,7 +2234,7 @@ private fun LazyListScope.informacionDelLibro(
                     modifier = Modifier.width(44.dp).alignByBaseline(),
                 )
                 Text(
-                    text = remember(dato) { datoConCitas(dato, scheme.primary, onCita) },
+                    text = remember(dato, scheme.primary) { datoConCitas(dato, scheme.primary, onCita) },
                     style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
                     fontFamily = Literata,
                     color = scheme.onSurface,
@@ -2314,29 +2327,34 @@ private fun SeccionPegada(texto: String) {
         Modifier
             .fillMaxWidth()
             .onGloballyPositioned { posicion.floatValue = it.positionInParent().y }
-            .drawBehind {
-                // Suelto es transparente, como cualquier otro título; el velo solo aparece
-                // cuando el título llega arriba y el contenido va a pasarle por detrás.
-                val cerca = 16.dp.toPx()
-                val lejos = 56.dp.toPx()
-                val visibilidad = (1f - (posicion.floatValue - cerca) / (lejos - cerca)).coerceIn(0f, 1f)
-                if (visibilidad <= 0f) return@drawBehind
-                // El velo empieza por encima del propio título: lo que pasa por detrás se
-                // desvanece antes de llegar, y el título queda siempre sobre fondo opaco.
-                val extra = 24.dp.toPx()
+            .drawWithCache {
+                // El velo es constante (solo su alfa varía): creado una vez, no un shader
+                // nuevo en cada fotograma de scroll de la lista.
                 val sangrado = 36.dp.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to fondo.copy(alpha = 0f),
-                        0.8f to fondo,
-                        1f to fondo,
-                        startY = -sangrado,
-                        endY = 0f,
-                    ),
-                    topLeft = Offset(-extra, -sangrado),
-                    size = Size(size.width + extra * 2, size.height + sangrado),
-                    alpha = visibilidad,
+                val velo = Brush.verticalGradient(
+                    0f to fondo.copy(alpha = 0f),
+                    0.8f to fondo,
+                    1f to fondo,
+                    startY = -sangrado,
+                    endY = 0f,
                 )
+                onDrawBehind {
+                    // Suelto es transparente, como cualquier otro título; el velo solo aparece
+                    // cuando el título llega arriba y el contenido va a pasarle por detrás.
+                    val cerca = 16.dp.toPx()
+                    val lejos = 56.dp.toPx()
+                    val visibilidad = (1f - (posicion.floatValue - cerca) / (lejos - cerca)).coerceIn(0f, 1f)
+                    if (visibilidad <= 0f) return@onDrawBehind
+                    // El velo empieza por encima del propio título: lo que pasa por detrás se
+                    // desvanece antes de llegar, y el título queda siempre sobre fondo opaco.
+                    val extra = 24.dp.toPx()
+                    drawRect(
+                        brush = velo,
+                        topLeft = Offset(-extra, -sangrado),
+                        size = Size(size.width + extra * 2, size.height + sangrado),
+                        alpha = visibilidad,
+                    )
+                }
             },
     )
 }

@@ -49,26 +49,28 @@ object Actualizador {
 
     fun comprobar(context: Context, aMano: Boolean = false) {
         val app = context.applicationContext
-        val api = Api.get(app)
-        if (!aMano) {
-            val hace = System.currentTimeMillis() - api.prefs.getLong("actualizador_visto", 0)
-            if (hace < CADA_CUANTO || _estado.value.comprobando || _estado.value.nueva.isNotEmpty()) {
-                // Dentro de la tregua no se vuelve a preguntar a GitHub, pero la última
-                // respuesta guardada sirve para que el aviso de arranque salga igual.
-                if (_estado.value.nueva.isEmpty() && !_estado.value.comprobando) {
-                    val nueva = api.prefs.getString("actualizador_nueva", "").orEmpty()
-                    val url = api.prefs.getString("actualizador_url", "").orEmpty()
-                    val instalada = app.packageManager
-                        .getPackageInfo(app.packageName, 0).versionName.orEmpty()
-                    if (nueva.isNotEmpty() && url.isNotEmpty() && esMasNueva(nueva, instalada)) {
-                        _estado.update { it.copy(nueva = nueva, url = url) }
-                    }
-                }
-                return
-            }
-        }
-        _estado.update { it.copy(comprobando = true, alDia = false, error = null) }
+        // Todo en el alcance propio: la parte «síncrona» también lee preferencias y
+        // pregunta al sistema por la versión instalada, y se llama en cada arranque.
         alcance.launch {
+            val api = Api.get(app)
+            if (!aMano) {
+                val hace = System.currentTimeMillis() - api.prefs.getLong("actualizador_visto", 0)
+                if (hace < CADA_CUANTO || _estado.value.comprobando || _estado.value.nueva.isNotEmpty()) {
+                    // Dentro de la tregua no se vuelve a preguntar a GitHub, pero la última
+                    // respuesta guardada sirve para que el aviso de arranque salga igual.
+                    if (_estado.value.nueva.isEmpty() && !_estado.value.comprobando) {
+                        val nueva = api.prefs.getString("actualizador_nueva", "").orEmpty()
+                        val url = api.prefs.getString("actualizador_url", "").orEmpty()
+                        val instalada = app.packageManager
+                            .getPackageInfo(app.packageName, 0).versionName.orEmpty()
+                        if (nueva.isNotEmpty() && url.isNotEmpty() && esMasNueva(nueva, instalada)) {
+                            _estado.update { it.copy(nueva = nueva, url = url) }
+                        }
+                    }
+                    return@launch
+                }
+            }
+            _estado.update { it.copy(comprobando = true, alDia = false, error = null) }
             val r = api.get(ULTIMA_RELEASE)
             if (!r.ok) {
                 _estado.update { it.copy(comprobando = false, error = r.error ?: T.errorN(r.code, "GitHub")) }
@@ -122,15 +124,30 @@ object Actualizador {
         alcance.launch {
             runCatching {
                 val carpeta = File(app.cacheDir, "actualizaciones").apply { mkdirs() }
+                // Fuera los APK de versiones anteriores: se acumulaban en la caché.
+                carpeta.listFiles()?.forEach { it.delete() }
                 val destino = File(carpeta, "jw-app-${ahora.nueva}.apk")
+                val temporal = File(carpeta, "${destino.name}.tmp")
                 val conexion = (URL(ahora.url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8_000
                     readTimeout = 120_000
                     instanceFollowRedirects = true
                 }
-                conexion.inputStream.use { entrada ->
-                    destino.outputStream().use { salida -> entrada.copyTo(salida) }
+                try {
+                    val codigo = conexion.responseCode
+                    if (codigo !in 200..299) {
+                        conexion.errorStream?.close()
+                        throw IllegalStateException(T.errorN(codigo, "GitHub"))
+                    }
+                    // Primero a un temporal: si la descarga se corta, no queda un APK
+                    // truncado con nombre bueno que el instalador intentaría abrir.
+                    conexion.inputStream.use { entrada ->
+                        temporal.outputStream().use { salida -> entrada.copyTo(salida) }
+                    }
+                } finally {
+                    conexion.disconnect()
                 }
+                if (!temporal.renameTo(destino)) throw IllegalStateException(T.respuestaInesperada(null))
                 val uri = FileProvider.getUriForFile(app, "${app.packageName}.archivos", destino)
                 app.startActivity(
                     Intent(Intent.ACTION_VIEW).apply {

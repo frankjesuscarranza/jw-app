@@ -193,8 +193,11 @@ private fun App() {
                 }
 
                 // «Volver a…»: abajo, sobre el contenido, mientras haya un sitio al que volver.
-                var ultimoAviso by remember { mutableStateOf("") }
-                pila.lastOrNull()?.let { ultimoAviso = it.aviso }
+                // El último texto se guarda en un simple var (no en estado observable):
+                // escribir un MutableState en plena composición provoca otra recomposición.
+                val guardaAviso = remember { object { var texto = "" } }
+                val ultimoAviso = pila.lastOrNull()?.aviso ?: guardaAviso.texto
+                guardaAviso.texto = ultimoAviso
                 AvisoVolverAnimado(
                     visible = pila.isNotEmpty(),
                     texto = ultimoAviso,
@@ -238,7 +241,8 @@ private fun AvisoActualizacion(modifier: Modifier = Modifier) {
         when {
             estado.descargando -> descargo = true
             // Tras la descarga se abre el instalador: el aviso ya hizo su trabajo.
-            descargo -> oculto = true
+            // Si falló, el aviso se queda, que es el único sitio donde reintentar.
+            descargo && estado.error == null -> oculto = true
         }
     }
 

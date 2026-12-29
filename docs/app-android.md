@@ -123,7 +123,9 @@ PDF. La flecha de la cabecera (o el botón atrás) vuelve a los recuadros.
   eliminar la descarga.
 - Mientras llega el catálogo se pintan esqueletos; sin servidor, un aviso. El
   catálogo parseado queda memorizado en RAM (`Biblioteca.enMemoria`): entrar y
-  salir de la pestaña no re-parsea ni re-pide nada.
+  salir de la pestaña no re-parsea ni re-pide nada. Si alguna ficha falló (red
+  floja a medio cargar), en la siguiente entrada se reintentan solo las que
+  faltan: lo ya cargado no se vuelve a pedir.
 - Las portadas muestran un esqueleto pulsante hasta que la imagen llega y se
   funde encima (el fundido de 240 ms es global, del `ImageLoader` de Coil en
   `MainActivity`; de la caché de memoria sale al instante, sin fundido). Qué
@@ -319,7 +321,8 @@ versión nueva en el navegador.
   (tabla + grupos) y el JSON del año del texto diario se parsean una vez por
   proceso, y el EPUB del año se guarda en disco 365 días (el año publicado no
   cambia). Todos los regex de los parsers (`TextoDiarioEpub`, `InfoLibros`,
-  `TextoDiarioWol`) son constantes compiladas una vez, no por llamada.
+  `TextoDiarioWol`, `ReunionesWol`, los de `FuentesDirectas`) son constantes
+  compiladas una vez, no por llamada.
 - **Texto diario sin EPUB** (`TextoDiarioWol`): algunos idiomas (el catalán)
   no publican el libro del año en EPUB. Al detectarlo (y solo entonces), el
   día se pide a la Biblioteca en línea: `wol/dt` da el día, `wol/bc` cada cita

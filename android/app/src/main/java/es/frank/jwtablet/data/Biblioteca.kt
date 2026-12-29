@@ -92,14 +92,21 @@ object Biblioteca {
     // El catálogo de la sesión, por idioma: entrar y salir de la pestaña no re-parsea nada.
     @Volatile private var enMemoria: Pair<String, List<Publicacion>>? = null
 
-    /** Pide el catálogo entero (con caché de una semana) y descarta lo que falle. */
+    /**
+     * Pide el catálogo entero (con caché de una semana) y descarta lo que falle. Si
+     * alguna ficha falló (red floja a medio cargar), en la siguiente entrada se
+     * reintentan SOLO las que faltan: antes el catálogo cojo quedaba memorizado
+     * para toda la sesión y la Biblioteca se veía medio vacía hasta matar la app.
+     */
     suspend fun cargar(api: Api): List<Publicacion> {
-        enMemoria?.takeIf { it.first == Api.CODIGO }?.second?.let { return it }
+        val guardado = enMemoria?.takeIf { it.first == Api.CODIGO }?.second
+        if (guardado != null && guardado.size == CATALOGO.size) return guardado
+        val hechas = guardado.orEmpty().associateBy { it.simbolo }
         val lista = coroutineScope {
             val calma = Semaphore(4)
             CATALOGO.map { ficha ->
                 async {
-                    calma.withPermit {
+                    hechas[ficha.simbolo] ?: calma.withPermit {
                         val path = if (ficha.esRevista) {
                             "/api/v1/pub-media/watchtower?langwritten=${Api.CODIGO}"
                         } else {
@@ -130,10 +137,10 @@ object Biblioteca {
 
     /** Baja el PDF de jw.org a `files/biblioteca/`; primero a un temporal, por si se corta. */
     suspend fun descargar(context: Context, pub: Publicacion): Boolean = withContext(Dispatchers.IO) {
+        val destino = archivo(context, pub.simbolo)
+        destino.parentFile?.mkdirs()
+        val tmp = File(destino.parentFile, "${destino.name}.tmp")
         runCatching {
-            val destino = archivo(context, pub.simbolo)
-            destino.parentFile?.mkdirs()
-            val tmp = File(destino.parentFile, "${destino.name}.tmp")
             val conexion = URL(pub.pdfUrl).openConnection() as HttpURLConnection
             conexion.connectTimeout = 15_000
             conexion.readTimeout = 60_000
@@ -146,6 +153,10 @@ object Biblioteca {
             }
             if (tmp.length() == 0L) throw IllegalStateException("vacío")
             tmp.renameTo(destino) || throw IllegalStateException("rename")
+        }.onFailure {
+            // Sin restos: el temporal de una descarga fallida ocupaba sitio y
+            // engordaba el peso que enseña Ajustes.
+            tmp.delete()
         }.isSuccess
     }
 
@@ -171,7 +182,7 @@ object Biblioteca {
 
     /** Lo que ocupan los PDF descargados, para la tarjeta Descargas de Ajustes. */
     fun peso(context: Context): Long =
-        carpeta(context).listFiles().orEmpty().sumOf { it.length() }
+        carpeta(context).listFiles().orEmpty().filter { it.name.endsWith(".pdf") }.sumOf { it.length() }
 
     /** El nombre de una categoría, en el idioma de la app. */
     fun nombre(categoria: Categoria): String = when (categoria) {

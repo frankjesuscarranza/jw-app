@@ -11,12 +11,14 @@ import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.MeetingsWeek
 import es.frank.jwtablet.data.WolExtract
 import es.frank.jwtablet.ui.T
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.WeekFields
@@ -102,8 +104,11 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
                     "/api/v1/wol-extract?langwritten=${Api.CODIGO}&path=${java.net.URLEncoder.encode(ruta, "UTF-8")}&v=2",
                     30 * Api.DIA,
                 )
+                // El parseo, fuera del hilo principal: el diálogo está animándose mientras carga.
                 val extracto = if (r.ok) {
-                    runCatching { api.json.decodeFromString<Envelope<WolExtract>>(r.body).data }.getOrNull()
+                    withContext(Dispatchers.Default) {
+                        runCatching { api.json.decodeFromString<Envelope<WolExtract>>(r.body).data }.getOrNull()
+                    }
                 } else {
                     null
                 }
@@ -148,8 +153,12 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
                 "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=10",
                 30 * Api.DIA,
             )
+            // El JSON de la semana trae el artículo entero de La Atalaya: decodificarlo
+            // en el hilo principal costaba fotogramas justo al cambiar de semana.
             val semana = if (r.ok) {
-                runCatching { api.json.decodeFromString<Envelope<MeetingsWeek>>(r.body).data }.getOrNull()
+                withContext(Dispatchers.Default) {
+                    runCatching { api.json.decodeFromString<Envelope<MeetingsWeek>>(r.body).data }.getOrNull()
+                }
             } else {
                 null
             }

@@ -3,8 +3,10 @@ package es.frank.jwtablet.data
 import es.frank.jwtablet.ui.T
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -159,9 +161,17 @@ class Api private constructor(context: Context) {
                     return@withContext T.errorN(conexion.responseCode, path)
                 }
                 conexion.inputStream.bufferedReader().useLines { lineas ->
-                    lineas.forEach { if (it.isNotBlank()) porLinea(it) }
+                    lineas.forEach {
+                        // La lectura bloqueante no ve la cancelación: comprobarla por
+                        // línea hace que Cancelar pare el flujo de verdad.
+                        ensureActive()
+                        if (it.isNotBlank()) porLinea(it)
+                    }
                 }
                 null
+            } catch (e: CancellationException) {
+                conexion?.disconnect()
+                throw e
             } catch (e: Exception) {
                 conexion?.disconnect()
                 e.message ?: e.javaClass.simpleName
@@ -293,6 +303,9 @@ class Api private constructor(context: Context) {
         val SIMBOLO: String get() = instancia?.simbolo ?: "es" // para /bible y /jw
         val CODIGO: String get() = instancia?.codigo ?: "S" // para /wol, /mediator, /pub-media y /meeting
         val BIBLIA_SIMBOLO: String get() = instancia?.bibliaSimbolo ?: SIMBOLO
+
+        /** Etiqueta BCP 47 de un símbolo de jw.org, para el guionado («cat» es «ca»). */
+        fun etiquetaLocale(simbolo: String): String = if (simbolo == "cat") "ca" else simbolo
 
         @Volatile
         private var instancia: Api? = null

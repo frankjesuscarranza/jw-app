@@ -4,12 +4,15 @@ import android.content.Context
 import es.frank.jwtablet.ui.T
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.joinAll
@@ -52,7 +55,11 @@ object DescargadorBiblia {
         File(File(File(context.cacheDir, "api2"), "biblia-$simbolo"), ".completa")
 
     fun cancelar() {
-        trabajo?.cancel()
+        val t = trabajo
+        // La barra se limpia también cuando el trabajo muera de verdad: entre el cancel
+        // y la muerte, un libro que estuviera terminando podía volver a publicarla.
+        t?.invokeOnCompletion { _progreso.value = null }
+        t?.cancel()
         _progreso.value = null
     }
 
@@ -111,10 +118,17 @@ object DescargadorBiblia {
         var completos = 0
         var tropiezos = 0
         while (cola.isNotEmpty() && tropiezos < 4) {
+            // El camino feliz no suspende nunca (peticiones bloqueantes): sin esta
+            // comprobación, Cancelar no detenía la descarga hasta terminarla entera.
+            coroutineContext.ensureActive()
             val tanda = buildList { repeat(minOf(12, cola.size)) { add(cola.removeFirst()) } }
-            val resultado = runCatching {
+            val resultado = try {
                 FuentesDirectas.sembrarTrozos(api, simbolo, tanda)
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             var avance = false
             for (trozo in tanda) {
                 val hasta = resultado?.get(trozo)
@@ -143,6 +157,7 @@ object DescargadorBiblia {
             }
         }
         for (libro in libros) {
+            coroutineContext.ensureActive()
             if ((sembrados[libro.number] ?: 0) < libro.book.chapters) continue
             pedirConCalma(api, "/api/v1/bible-info/$simbolo/${libro.number}")?.let {
                 api.sembrar("/api/v1/bible-info/$simbolo/${libro.number}", it)
@@ -211,11 +226,14 @@ object DescargadorBiblia {
 
     fun descargar(context: Context, simbolo: String) {
         if (trabajo?.isActive == true) return
-        val api = Api.get(context.applicationContext)
+        // Solo el contexto de aplicación: la descarga dura minutos y sobrevive a la
+        // pantalla; capturar el Activity que llama lo retendría todo ese tiempo.
+        val app = context.applicationContext
+        val api = Api.get(app)
         trabajo = alcance.launch {
             _progreso.value = Progreso(simbolo, 0, 0)
             // Sustituye lo que hubiera de este idioma: se baja limpia y entera.
-            File(File(context.cacheDir, "api2"), "biblia-$simbolo").deleteRecursively()
+            File(File(app.cacheDir, "api2"), "biblia-$simbolo").deleteRecursively()
 
             val rLibros = api.getCached("/api/v1/bible/$simbolo/books", 30 * Api.DIA)
             if (!rLibros.ok) {
@@ -276,7 +294,7 @@ object DescargadorBiblia {
             if (fallos.get() > 0) {
                 _progreso.value = Progreso(simbolo, hechos.get(), total, T.noSeDescargaron(fallos.get()))
             } else {
-                runCatching { marcaCompleta(context, simbolo).writeText(System.currentTimeMillis().toString()) }
+                runCatching { marcaCompleta(app, simbolo).writeText(System.currentTimeMillis().toString()) }
                 _progreso.value = Progreso(simbolo, total, total, terminada = true)
             }
         }

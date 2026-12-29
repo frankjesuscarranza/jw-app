@@ -1,6 +1,7 @@
 package es.frank.jwtablet.data
 
 import es.frank.jwtablet.ui.T
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -49,6 +50,10 @@ object FuentesDirectas {
     @Volatile private var wolEnMemoria: Pair<String, Triple<String, String, String>>? = null
     private val UN_NUMERO = Regex("\\d+")
     private val PORTADA_WOL = Regex("^(https://[^/]+)/([^/]+)/wol/h/(.+)$")
+    private val PARRAFO_HTML = Regex("<p>([\\s\\S]*?)</p>")
+    private val CUALQUIER_ETIQUETA = Regex("<[^>]+>")
+    private val CITA_WOL_PC = Regex("href=\"(/wol/pc/[^\"]+)\"")
+    private val NUMERO_FINAL = Regex("/\\d+$")
 
     /**
      * Resuelve una ruta de la API como lo haría el servidor: devuelve `{"data": …}`.
@@ -63,6 +68,10 @@ object FuentesDirectas {
                 return HttpResult(url, 200, System.currentTimeMillis() - inicio, accion(api, m))
             }
             HttpResult(url, 404, 0, """{"success":false,"message":"${T.soloConServidor}"}""")
+        } catch (e: CancellationException) {
+            // La cancelación no es un error: si se convierte en HttpResult, la corrutina
+            // cancelada sigue trabajando (lee caché, publica estado) en vez de parar.
+            throw e
         } catch (e: Exception) {
             HttpResult(url, 0, System.currentTimeMillis() - inicio, "", error = e.message ?: e.javaClass.simpleName)
         }
@@ -575,7 +584,7 @@ object FuentesDirectas {
         val item = json.parseToJsonElement(bajar("$host$ruta", json = true)).jsonObject
             .get("items")?.jsonArray?.firstOrNull()?.jsonObject
             ?: throw IllegalStateException(T.errorN(404, ruta))
-        val parrafos = Regex("<p>([\\s\\S]*?)</p>")
+        val parrafos = PARRAFO_HTML
             .findAll(TextoDiarioWol.extracto(item["content"]?.jsonPrimitive?.content.orEmpty()))
             .map { it.groupValues[1] }
         val cuerpo = buildJsonObject {
@@ -616,7 +625,7 @@ object FuentesDirectas {
         }
 
         val datos = MeetingsWeek(
-            week = Regex("<[^>]+>").replace(tituloSemana, "").trim(),
+            week = CUALQUIER_ETIQUETA.replace(tituloSemana, "").trim(),
             reading = ReunionesWol.lectura(mwb),
             vmTitle = tituloVm,
             wtTitle = tituloWt,
@@ -711,10 +720,10 @@ object FuentesDirectas {
         ).jsonObject
         val contenido = texto["items"]?.jsonArray?.firstOrNull()?.jsonObject
             ?.get("content")?.jsonPrimitive?.content.orEmpty()
-        val citas = Regex("href=\"(/wol/pc/[^\"]+)\"").findAll(contenido).toList()
+        val citas = CITA_WOL_PC.findAll(contenido).toList()
         val ultima = citas.lastOrNull()?.groupValues?.get(1)
             ?: throw IllegalStateException(T.errorN(404, fecha))
-        val primera = ultima.replace(Regex("/\\d+$"), "/0")
+        val primera = ultima.replace(NUMERO_FINAL, "/0")
 
         val articulo = json.parseToJsonElement(bajar("$host$primera", json = true)).jsonObject
         val item = articulo["items"]?.jsonArray?.firstOrNull()?.jsonObject

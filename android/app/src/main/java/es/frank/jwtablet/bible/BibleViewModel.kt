@@ -330,15 +330,19 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Marca o desmarca como favoritos los versículos seleccionados (si todos lo son, los quita). */
     fun alternarFavoritos() {
+        // Sin efectos dentro de update: su lambda puede re-ejecutarse si hay contención,
+        // y escribiría las preferencias dos veces.
+        var nuevos: Set<String>? = null
         _ui.update { s ->
             val objetivo = s.marcados.ifEmpty { listOfNotNull(s.selected?.takeUnless { it.endsWith("000") }) }
             if (objetivo.isEmpty()) return@update s
-            val nuevos =
+            val favoritos =
                 if (s.favoritos.containsAll(objetivo)) s.favoritos - objetivo.toSet()
                 else s.favoritos + objetivo
-            prefs.edit().putStringSet("favoritos", nuevos).apply()
-            s.copy(favoritos = nuevos)
+            nuevos = favoritos
+            s.copy(favoritos = favoritos)
         }
+        nuevos?.let { prefs.edit().putStringSet("favoritos", it).apply() }
     }
 
     fun changeFont(delta: Float) {
