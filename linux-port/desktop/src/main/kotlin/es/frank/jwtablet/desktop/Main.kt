@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
@@ -87,6 +88,7 @@ import es.frank.jwtablet.ui.BackHandler
 import es.frank.jwtablet.ui.ConVisor
 import es.frank.jwtablet.ui.JwTheme
 import es.frank.jwtablet.ui.LocalEntorno
+import es.frank.jwtablet.ui.AtajoDeBuscar
 import es.frank.jwtablet.ui.NavegacionAtras
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
@@ -127,10 +129,11 @@ fun main() = application {
         icon = androidx.compose.ui.res.painterResource("icono-jw-app.png"),
         state = rememberWindowState(size = DpSize(1240.dp, 820.dp)),
         onPreviewKeyEvent = { evento ->
-            if (evento.type == KeyEventType.KeyDown && evento.key == Key.Escape) {
-                NavegacionAtras.manejarEscape()
-            } else {
-                false
+            when {
+                evento.type != KeyEventType.KeyDown -> false
+                evento.key == Key.Escape -> NavegacionAtras.manejarEscape()
+                evento.key == Key.F && evento.isCtrlPressed -> AtajoDeBuscar.manejar()
+                else -> false
             }
         },
     ) {

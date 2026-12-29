@@ -48,6 +48,15 @@ object T {
         "Saved on this device",
         "Es desen al dispositiu",
     )
+    val filtrar get() = t("Filtrar", "Filter", "Filtrar")
+    val filtrarConTecla get() = t("Filtrar (Ctrl+F)", "Filter (Ctrl+F)", "Filtrar (Ctrl+F)")
+    val borrarFiltro get() = t("Borrar el filtro", "Clear the filter", "Esborrar el filtre")
+    val ordenAlfabetico get() = t("Orden alfabético", "Alphabetical order", "Ordre alfabètic")
+    fun nadaCoincide(texto: String) = t(
+        "Aquí no hay nada con «$texto».",
+        "Nothing here matches “$texto”.",
+        "Aquí no hi ha res amb «$texto».",
+    )
     val bibliotecaNoCarga get() = t(
         "No se pudo cargar. Comprueba la conexión y prueba otra vez.",
         "Couldn't load it. Check your connection and try again.",

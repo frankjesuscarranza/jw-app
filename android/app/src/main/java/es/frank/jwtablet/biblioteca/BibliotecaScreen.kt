@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import es.frank.jwtablet.R
+import es.frank.jwtablet.data.FiltroDeBiblioteca
 import es.frank.jwtablet.data.WolEntry
 import es.frank.jwtablet.data.WolIndex
 import es.frank.jwtablet.reuniones.ContextoDeCitas
@@ -96,52 +99,86 @@ fun BibliotecaScreen(
     }
 }
 
+/** A partir de cuántas entradas aparecen el filtro y el orden alfabético. */
+private const val DESDE_CUANTAS_SE_FILTRA = 8
+
 /** Una estantería o el índice de una publicación. La raíz añade el recuadro de los PDF. */
 @Composable
 private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
     val esRaiz = pagina.ruta.isEmpty()
     val indice = pagina.indice
-    Column(Modifier.fillMaxSize()) {
-        if (!esRaiz) CabeceraDeBiblioteca(indice?.title?.ifEmpty { null } ?: pagina.titulo, vm::volver)
-        if (indice != null && indice.tabs.size > 1) {
-            Vistas(indice, pagina.ruta) { vm.cambiarVista(pagina, it) }
-        }
-        // Un índice de solo números (el cancionero) va en casillas pequeñas.
-        val deNumeros = indice != null && indice.entries.isNotEmpty() && indice.entries.all { it.kind == "numero" }
-        LazyVerticalGrid(
-            state = pagina.rejilla,
-            columns = GridCells.Adaptive(if (deNumeros) 68.dp else 330.dp),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = if (esRaiz) 24.dp else 10.dp, bottom = 80.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            when {
-                pagina.fallo && indice == null -> item(key = "fallo", span = { GridItemSpan(maxLineSpan) }) {
-                    NoCarga { vm.reintentar(pagina) }
+    // Un índice de solo números (el cancionero) va en casillas pequeñas.
+    val deNumeros = indice != null && indice.entries.isNotEmpty() && indice.entries.all { it.kind == "numero" }
+    val filtro = remember(indice) { FiltroDeBiblioteca(indice?.entries.orEmpty()) }
+    val entradas = remember(filtro, pagina.filtro, pagina.alfabetico) {
+        filtro.aplicar(pagina.filtro, pagina.alfabetico && !deNumeros)
+    }
+    // En una lista que se ve de un vistazo, el filtro estorba más que ayuda.
+    val filtrable = !esRaiz && indice != null && indice.entries.size >= DESDE_CUANTAS_SE_FILTRA
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val holgada = maxWidth >= 700.dp
+        Column(Modifier.fillMaxSize()) {
+            if (!esRaiz) {
+                CabeceraDeBiblioteca(indice?.title?.ifEmpty { null } ?: pagina.titulo, vm::volver) {
+                    if (filtrable && holgada) {
+                        FiltroDeIndice(vm, pagina, entradas, conOrden = !deNumeros, Modifier.width(280.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
                 }
-                indice == null -> items(List(12) { it }, key = { "hueco$it" }) {
-                    Esqueleto(Modifier.fillMaxWidth().height(76.dp), rememberPulso(), radio = 16.dp)
-                }
-                // La clave lleva la posición: un mismo capítulo puede salir en dos grupos.
-                else -> itemsIndexed(
-                    indice.entries,
-                    key = { i, e -> "$i${e.path}" },
-                    span = { _, e -> GridItemSpan(if (e.kind == "grupo") maxLineSpan else 1) },
-                    contentType = { _, e -> e.kind },
-                ) { _, entrada ->
-                    when (entrada.kind) {
-                        "grupo" -> RotuloDeGrupo(entrada.title)
-                        "numero" -> Casilla(entrada) { vm.abrirEntrada(entrada) }
-                        else -> FilaDeEntrada(entrada, esRaiz) { vm.abrirEntrada(entrada) }
+                if (filtrable && !holgada) {
+                    Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp)) {
+                        FiltroDeIndice(vm, pagina, entradas, conOrden = !deNumeros, Modifier.weight(1f))
                     }
                 }
             }
-            if (esRaiz) {
-                item(key = "pdf") {
-                    Recuadro(onClick = { vm.enPdf = true }) {
-                        IconoDeEntrada(R.drawable.ic_descargar)
-                        Textos(T.pdfParaDescargar, T.pdfParaDescargarDetalle)
+            if (indice != null && indice.tabs.size > 1) {
+                Vistas(indice, pagina.ruta) { vm.cambiarVista(pagina, it) }
+            }
+            LazyVerticalGrid(
+                state = pagina.rejilla,
+                columns = GridCells.Adaptive(if (deNumeros) 68.dp else 330.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = if (esRaiz) 24.dp else 10.dp, bottom = 80.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                when {
+                    pagina.fallo && indice == null -> item(key = "fallo", span = { GridItemSpan(maxLineSpan) }) {
+                        NoCarga { vm.reintentar(pagina) }
+                    }
+                    indice == null -> items(List(12) { it }, key = { "hueco$it" }) {
+                        Esqueleto(Modifier.fillMaxWidth().height(76.dp), rememberPulso(), radio = 16.dp)
+                    }
+                    entradas.isEmpty() && pagina.filtro.isNotBlank() ->
+                        item(key = "nada", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                T.nadaCoincide(pagina.filtro.trim()),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                            )
+                        }
+                    // La clave lleva la posición: un mismo capítulo puede salir en dos grupos.
+                    else -> itemsIndexed(
+                        entradas,
+                        key = { i, e -> "$i${e.path}" },
+                        span = { _, e -> GridItemSpan(if (e.kind == "grupo") maxLineSpan else 1) },
+                        contentType = { _, e -> e.kind },
+                    ) { _, entrada ->
+                        when (entrada.kind) {
+                            "grupo" -> RotuloDeGrupo(entrada.title)
+                            "numero" -> Casilla(entrada) { vm.abrirEntrada(entrada) }
+                            else -> FilaDeEntrada(entrada, esRaiz) { vm.abrirEntrada(entrada) }
+                        }
+                    }
+                }
+                if (esRaiz) {
+                    item(key = "pdf") {
+                        Recuadro(onClick = { vm.enPdf = true }) {
+                            IconoDeEntrada(R.drawable.ic_descargar)
+                            Textos(T.pdfParaDescargar, T.pdfParaDescargarDetalle)
+                        }
                     }
                 }
             }

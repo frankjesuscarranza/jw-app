@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -52,6 +54,12 @@ class Pagina(
     var fallo by mutableStateOf(false)
         internal set
     var parrafoPendiente by mutableStateOf(parrafo)
+        internal set
+
+    /** Lo que se ha escrito para filtrar este índice, y si se pidió en orden alfabético. */
+    val campoDeFiltro = TextFieldState()
+    val filtro: String get() = campoDeFiltro.text.toString()
+    var alfabetico by mutableStateOf(false)
         internal set
 
     val lista = LazyListState()
@@ -128,7 +136,14 @@ class BibliotecaViewModel(app: Application) : AndroidViewModel(app) {
     fun cambiarVista(pagina: Pagina, ruta: String) {
         if (ruta == pagina.ruta) return
         pagina.ruta = ruta
+        pagina.campoDeFiltro.clearText()
         cargar(pagina)
+    }
+
+    /** Solo cambia cómo se enseña la lista: anterior y siguiente siguen el orden del libro. */
+    fun ordenar(pagina: Pagina, alfabetico: Boolean) {
+        pagina.alfabetico = alfabetico
+        pagina.rejilla.requestScrollToItem(0)
     }
 
     /** El capítulo que está a [paso] del abierto en su índice (-1 el anterior, 1 el siguiente). */

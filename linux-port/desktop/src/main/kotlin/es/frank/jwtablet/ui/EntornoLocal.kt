@@ -26,6 +26,22 @@ object NavegacionAtras {
     }
 }
 
+/** Lo mismo para Ctrl+F: la pantalla que tenga un filtro a la vista lo recibe. */
+object AtajoDeBuscar {
+    private val manejadores = ArrayList<() -> Unit>()
+
+    fun registrar(accion: () -> Unit): () -> Unit {
+        manejadores.add(accion)
+        return { manejadores.remove(accion) }
+    }
+
+    fun manejar(): Boolean {
+        val ultimo = manejadores.lastOrNull() ?: return false
+        ultimo()
+        return true
+    }
+}
+
 @Composable
 fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {
     if (!enabled) return
