@@ -1,5 +1,6 @@
 package es.frank.jwtablet.reuniones
 
+import es.frank.jwtablet.data.FechaDeEntrada
 import androidx.compose.ui.text.style.TextOverflow
 import es.frank.jwtablet.ui.ALTO_DE_BARRA
 import es.frank.jwtablet.ui.BarraAzul
@@ -230,6 +231,7 @@ private fun BarraDeReuniones(ui: ReunionesUi, vm: ReunionesViewModel) {
     BarraAzul {
         BoxWithConstraints(contentAlignment = Alignment.Center) {
             val holgada = maxWidth >= 1000.dp
+            val estrecha = maxWidth < 600.dp
             Row(
                 Modifier
                     .widthIn(max = ANCHO_DE_PORTADA + 56.dp)
@@ -244,19 +246,27 @@ private fun BarraDeReuniones(ui: ReunionesUi, vm: ReunionesViewModel) {
                     }
                     Spacer(Modifier.width(6.dp))
                 }
-                Column(Modifier.weight(1f)) {
-                    val donde = if (enPrograma) ui.semana?.vmTitle else if (ui.pantalla != null) ui.semana?.wtTitle else T.reuniones
-                    if (ui.semana != null && !donde.isNullOrEmpty()) {
+                Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
+                    // En grande, lo que se está viendo; en pequeño, de cuándo es. En la portada lo
+                    // que se está viendo es la semana.
+                    val semana = ui.semana?.week?.let(FechaDeEntrada::sinAnio)
+                    val reunion = (if (enPrograma) ui.semana?.vmTitle else if (ui.pantalla != null) ui.semana?.wtTitle else null)
+                        ?.ifEmpty { null }
+                    if (semana != null) {
                         Text(
-                            donde,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 1.5.sp),
+                            if (reunion != null) semana else T.reuniones,
+                            // En un móvil, más junto: «28 de diciembre a 3 de enero» tiene que caber.
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = if (estrecha) 12.5.sp else 14.sp,
+                                letterSpacing = if (estrecha) 0.sp else 1.5.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Text(
-                        text = ui.semana?.week ?: T.reuniones,
+                        text = reunion ?: semana ?: T.reuniones,
                         style = MaterialTheme.typography.titleLarge,
                         fontFamily = Literata,
                         fontWeight = FontWeight.SemiBold,

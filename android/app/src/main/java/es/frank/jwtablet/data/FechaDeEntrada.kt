@@ -25,6 +25,11 @@ object FechaDeEntrada {
     fun anio(e: WolEntry): Int? =
         (ANIO.findAll(e.detail).lastOrNull() ?: ANIO.findAll(e.title).lastOrNull())?.value?.toInt()
 
+    private val ANIO_DE_MES = Regex(",?(?:\\s+del?)?\\s+20\\d\\d(?!\\d)")
+
+    /** «28 de diciembre de 2026 a 3 de enero de 2027» → «28 de diciembre a 3 de enero». */
+    fun sinAnio(semana: String): String = ANIO_DE_MES.replace(semana, "")
+
     /** El primer mes que se nombra, de 1 a 12. */
     private fun mes(titulo: String): Int? = PALABRA.findAll(titulo).firstNotNullOfOrNull {
         MESES[FiltroDeBiblioteca.simplificar(it.value)]

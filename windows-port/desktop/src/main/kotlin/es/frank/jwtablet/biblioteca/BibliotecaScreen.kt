@@ -256,8 +256,8 @@ internal fun CabeceraDeBiblioteca(
     titulo: String,
     /** null en la primera pantalla, que no tiene a dónde volver. */
     onVolver: (() -> Unit)?,
-    /** En un capítulo: la cabecera solo dice dónde se está, porque el título va en el texto. */
-    discreta: Boolean = false,
+    /** Dónde se está dentro de la publicación: «be págs. 1-2». */
+    referencia: String = "",
     acciones: @Composable RowScope.() -> Unit = {},
 ) {
     BarraAzul { Row(
@@ -277,16 +277,25 @@ internal fun CabeceraDeBiblioteca(
             }
             Spacer(Modifier.width(6.dp))
         }
-        Text(
-            titulo,
-            style = if (discreta) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge,
-            color = if (discreta) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            fontFamily = Literata,
-            fontWeight = if (discreta) FontWeight.Normal else FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            if (referencia.isNotEmpty()) {
+                Text(
+                    referencia,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                titulo,
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         acciones()
     } }
 }

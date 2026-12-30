@@ -2,9 +2,7 @@ package es.frank.jwtablet
 
 import es.frank.jwtablet.bible.GRUPOS_GRIEGAS
 import es.frank.jwtablet.bible.GRUPOS_HEBREAS
-import es.frank.jwtablet.bible.tinteDeLibro
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GruposLibrosTest {
@@ -18,11 +16,10 @@ class GruposLibrosTest {
     }
 
     @Test
-    fun `grupos contiguos se pintan con tonos distintos`() {
-        (GRUPOS_HEBREAS + GRUPOS_GRIEGAS).zipWithNext().forEach { (a, b) ->
-            assertTrue("${a.desde}-${a.hasta} y ${b.desde}-${b.hasta}", a.tinte != b.tinte)
+    fun `cada grupo de una leyenda lleva su color, en claro y en oscuro`() {
+        for (leyenda in listOf(GRUPOS_HEBREAS, GRUPOS_GRIEGAS)) {
+            assertEquals(leyenda.size, leyenda.map { it.claro }.distinct().size)
+            assertEquals(leyenda.size, leyenda.map { it.oscuro }.distinct().size)
         }
-        assertTrue(tinteDeLibro(1) != tinteDeLibro(6))
-        assertTrue(tinteDeLibro(39) != tinteDeLibro(40))
     }
 }

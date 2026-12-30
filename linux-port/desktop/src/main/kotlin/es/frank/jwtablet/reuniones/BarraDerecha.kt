@@ -116,7 +116,9 @@ internal fun ConBarraDerecha(
     ) {
         // Por el ancho y no por la orientación: con el teclado fuera, una tablet en vertical
         // se queda más ancha que alta y la barra saltaría de sitio a media frase.
-        val alLado = maxWidth >= 800.dp || (maxWidth >= 640.dp && maxHeight < 480.dp)
+        // Con menos de 920 dp (una tablet en vertical) al programa le quedaría media pantalla,
+        // también con la barra cerrada: ahí sale por abajo, como en Inicio.
+        val alLado = maxWidth >= 920.dp || (maxWidth >= 640.dp && maxHeight < 480.dp)
         val anchoBarra = (maxWidth * 0.34f).coerceIn(340.dp, 420.dp)
         val altoBarra = (maxHeight * 0.5f).coerceAtMost(420.dp)
         // En una pantalla apaisada muy pequeña no caben los dos: la barra va por encima.

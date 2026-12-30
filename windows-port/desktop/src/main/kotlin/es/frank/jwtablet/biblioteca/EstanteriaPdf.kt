@@ -170,7 +170,8 @@ private fun TarjetaPublicacion(
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                // La medida de un libro: cuadradas, a las portadas les faltaban el título o los pies.
+                .aspectRatio(0.7f)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {

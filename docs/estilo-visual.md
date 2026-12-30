@@ -12,7 +12,8 @@ Lino, tinta y lapislázuli con dorado. Definida en `ui/Theme.kt`:
 | `background` / `surface` | `#F7F2E9` | lino, fondo de todo |
 | `onBackground` / `onSurface` | `#2B241D` | tinta, el texto |
 | `primary` | `#3F5E8E` | lapislázuli: enlaces, citas, radios, resaltes, FICHA |
-| `primaryContainer` | `#D9E2F2` | píldora activa de la barra inferior |
+| `primaryContainer` | `#D9E2F2` | resaltes suaves (el salto por letra, lo descargado) |
+| `azulDeBarra` | `#3F5E8E` | barras de arriba, títulos de paneles y burbujas, pestaña elegida |
 | `secondary` | `#B98B4C` | dorado, acento secundario |
 | `surfaceContainerLow…Highest` | `#FCF8F1…#E6DECF` | tarjetas y celdas |
 | `onSurfaceVariant` | `#6B6258` | texto secundario y rótulos |
@@ -27,7 +28,8 @@ La misma identidad con la luz apagada: tinta cálida de fondo, nunca negro puro.
 | `background` / `surface` | `#171410` | tinta, fondo de todo |
 | `onBackground` / `onSurface` | `#E7E0D4` | papel, el texto |
 | `primary` | `#A9C2EC` | lapislázuli aclarado: enlaces, citas, resaltes |
-| `primaryContainer` | `#30466B` | píldora activa de la barra inferior |
+| `primaryContainer` | `#30466B` | resaltes suaves |
+| `azulDeBarra` | `#2B4168` | barras de arriba, títulos de paneles y burbujas, pestaña elegida |
 | `secondary` | `#D9B27A` | dorado |
 | `surfaceContainerLow…Highest` | `#201C17…#38332B` | tarjetas y celdas |
 | `onSurfaceVariant` | `#B9B0A2` | texto secundario y rótulos |
@@ -36,9 +38,25 @@ La misma identidad con la luz apagada: tinta cálida de fondo, nunca negro puro.
 - Los colores fijos de las secciones de Reuniones tienen su versión clara para el
   tema oscuro (`segunElTema` en `ReunionesScreen.kt`). Un color nuevo que no salga de
   la paleta necesita también sus dos versiones.
-- Los iconos de las barras del sistema y el fondo de la ventana siguen al tema de la
-  app, no al del sistema (`vestirVentana` en `MainActivity`).
+- El fondo de la ventana y los iconos de la barra del sistema de abajo siguen al tema de
+  la app, no al del sistema; los de arriba (hora, batería) van siempre en blanco, porque
+  tienen debajo el azul (`vestirVentana` en `MainActivity`).
 - El visor de ilustraciones y el cine son negros en los dos temas.
+
+## Barras en azul
+
+Arriba, en todas las pantallas, una **barra azul con letras blancas** (`BarraAzul`, en
+`ui/BarraAzul.kt`), que sube hasta la franja de la hora: así se sabe siempre cuál es la
+barra de navegación. Llevan el mismo azul los títulos de los paneles («Textos citados»,
+«Textos y referencias», «Anotaciones») y de las burbujas.
+
+- **La barra de pestañas, abajo, se queda en el color del papel** y solo la pestaña
+  elegida va en azul, con icono y texto blancos. Entera en azul pesaba demasiado.
+- Lo que va dentro de `BarraAzul` usa los colores del tema de siempre, que ahí son otros.
+  Un menú que se abra desde ella va en `EnPapel`, para recuperar los normales.
+- Miden al menos `ALTO_DE_BARRA` (66 dp): dos que van juntas quedan a la par.
+- La barra dice dónde se está aunque se haya bajado: el libro en la Biblia, la
+  publicación en la Biblioteca, la reunión en Reuniones.
 
 ## Tipografía
 
@@ -46,22 +64,29 @@ La misma identidad con la luz apagada: tinta cálida de fondo, nunca negro puro.
 - **Lo grande es el título; lo pequeño, la referencia.** «Hacer discípulos: una obra
   de amor» en grande y «lmd lección 3 punto 5» en pequeño, nunca al revés. Vale para
   toda la app: listas, barras, burbujas y diálogos (`citas/TituloYReferencia.kt`).
+- **El nombre del libro, entero si cabe**: «Lucas 15:22-24» y no «Luc. 15:22-24» en los
+  títulos de las citas (`TituloDeCita`, `TituloQueQuepa`); si no cabe en un renglón, el
+  abreviado. Dentro de un texto se deja como lo escribe la publicación.
 - La sans del sistema para rótulos pequeños (labels con `letterSpacing`).
 - Rótulos de sección en mayúsculas con espaciado (p. ej. TEXTOS CITADOS,
   ESCRITURAS HEBREOARAMEAS); el rótulo FICHA va en `labelLarge` 13,5 sp Bold,
   y los del panel de Inicio (TEXTOS CITADOS, EXTRACTO DE) comparten ese mismo
   estilo en azul `primary`, con un iconito de 16 dp delante (`RotuloDePanel`).
 
-## Tonos de los grupos de libros
+## Colores de los grupos de libros
 
-Cada grupo clásico de libros se pinta mezclando `surfaceContainerHighest` con
-`primary` (`lerp`), en `GruposLibros.kt`:
+Cuatro colores, apagados al 20 % sobre `surfaceContainerHighest`, con su versión para el
+tema oscuro (`GruposLibros.kt`):
 
-Ley 0,06 · Históricos 0,18 · Poéticos 0,34 · Proféticos 0,10 ·
-Evangelios 0,18 · Hechos 0,34 · Cartas 0,06 · Revelación 0,26.
+| Color | Hebreas | Griegas |
+|---|---|---|
+| dorado | Ley | Cartas |
+| verde azulado | Históricos | Hechos |
+| azul | Poéticos | Evangelios |
+| teja | Proféticos | Apocalipsis |
 
-La leyenda de cada sección repite estos tonos con el nombre del grupo. Ningún
-libro se resalta por ser el actual: inducía a confusión.
+Antes eran tonos de un mismo azul y no se distinguía un grupo de otro ni se podía seguir
+la leyenda. Ningún libro se resalta por ser el actual: inducía a confusión.
 
 ## Movimiento
 

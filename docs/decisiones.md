@@ -186,3 +186,18 @@ los modestos es lo que va fino. Así que: `VideoView` en Android, sin añadir na
 PC, `composemediaplayer` (0,8 MB), que usa GStreamer en Linux y Media Foundation en
 Windows. El precio está en Linux: hay distribuciones que no traen `gst-plugins-good` o
 `gst-libav`. La app lo comprueba antes de empezar, dice cuál falta y ofrece el navegador.
+
+## La barra de arriba en azul, la de abajo no (dic 2026)
+
+Con todo en color papel no se veía de un vistazo qué era barra y qué era contenido. Ahora
+la de arriba y los títulos de paneles y burbujas van en lapislázuli con letras blancas. Se
+probó también la de pestañas entera en azul y se descartó: dos franjas azules pesan
+demasiado. Abajo solo va en azul la pestaña elegida.
+
+## Las portadas que faltan las busca la app, no el servidor (dic 2026)
+
+La Biblioteca en línea no enseña la portada de muchas publicaciones que sí la tienen en
+jw.org. Se podían haber añadido a la respuesta del servidor, pero entonces quien tuviera
+uno sin actualizar seguiría sin verlas, y el servidor tendría que comprobar cada imagen
+antes de darla. La dirección se deduce del símbolo, así que la app la prueba al pintar la
+fila y, si no llega, pone el icono.

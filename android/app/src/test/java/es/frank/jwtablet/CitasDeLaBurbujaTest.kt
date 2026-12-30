@@ -1,5 +1,6 @@
 package es.frank.jwtablet
 
+import es.frank.jwtablet.data.FechaDeEntrada
 import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.WolEntry
 import es.frank.jwtablet.data.MeetingRef
@@ -120,5 +121,13 @@ class CitasDeLaBurbujaTest {
         assertEquals("Salmo 83:18", entera("Sal. 83:18"))
         assertNull(entera("versículo 21"))
         assertNull(entera("40, 41"))
+    }
+
+    @Test
+    fun `la semana se dice sin el anio en los tres idiomas`() {
+        assertEquals("28 de diciembre a 3 de enero", FechaDeEntrada.sinAnio("28 de diciembre de 2026 a 3 de enero de 2027"))
+        assertEquals("December 28–January 3", FechaDeEntrada.sinAnio("December 28, 2026–January 3, 2027"))
+        assertEquals("28 de desembre a 3 de gener", FechaDeEntrada.sinAnio("28 de desembre de 2026 a 3 de gener del 2027"))
+        assertEquals("21-27 de diciembre", FechaDeEntrada.sinAnio("21-27 de diciembre"))
     }
 }

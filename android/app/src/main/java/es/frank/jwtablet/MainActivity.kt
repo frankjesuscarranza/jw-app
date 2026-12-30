@@ -426,7 +426,7 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
             val estrecha = maxWidth < 680.dp
             val holgada = maxWidth >= 1000.dp
             Row(
-                Modifier.fillMaxWidth().height(if (estrecha) 58.dp else 48.dp),
+                Modifier.fillMaxWidth().height(if (estrecha) 58.dp else 48.dp).padding(horizontal = if (estrecha) 6.dp else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (estrecha) 0.dp else 8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

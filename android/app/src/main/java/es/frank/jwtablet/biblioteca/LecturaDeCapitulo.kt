@@ -80,7 +80,15 @@ internal fun LecturaDeCapitulo(
     val siguiente = remember(capitulo) { vm.vecino(pagina, 1) }
 
     Column(Modifier.fillMaxSize()) {
-        CabeceraDeBiblioteca(capitulo?.location?.ifEmpty { null } ?: pagina.titulo, vm::volver, discreta = true) {
+        // De qué publicación es, en grande, y su referencia encima, en pequeño.
+        val publicacion = remember(pagina) {
+            vm.pila.getOrNull(vm.pila.indexOf(pagina) - 1)?.takeIf { !it.esCapitulo }?.let { it.indice?.title?.ifEmpty { null } ?: it.titulo }
+        }
+        CabeceraDeBiblioteca(
+            publicacion ?: capitulo?.title?.ifEmpty { null } ?: pagina.titulo,
+            vm::volver,
+            referencia = capitulo?.location.orEmpty(),
+        ) {
             if (anterior != null || siguiente != null) {
                 IconButton(onClick = { anterior?.let { vm.irA(pagina, it) } }, enabled = anterior != null) {
                     Icon(painterResource(R.drawable.ic_anterior), contentDescription = T.capAnterior)

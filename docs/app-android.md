@@ -5,9 +5,12 @@ actualiza este documento en el mismo cambio.
 
 ## Navegación (`MainActivity.kt`)
 
-- Barra inferior con cinco secciones: **Inicio · Biblia · Estudio · Reuniones ·
-  Ajustes**. Por debajo de 680 dp de ancho (móvil) el nombre va debajo del
-  icono, porque las cinco no caben con el nombre al lado.
+- Barra inferior con seis secciones: **Inicio · Biblia · Biblioteca · Estudio ·
+  Reuniones · Ajustes**. Por debajo de 680 dp de ancho (móvil) el nombre va debajo del
+  icono, porque no caben con el nombre al lado. La elegida va en azul.
+- Arriba, cada pantalla lleva su barra azul fija, `BarraAzul` (ver
+  [estilo-visual.md](estilo-visual.md#barras-en-azul)); la franja de la hora la pinta
+  `MainActivity` del mismo color.
   La pantalla de **Pruebas** no está en la barra: se abre desde Ajustes → Servidor
   personalizado → «Pruebas de la API» (el botón atrás vuelve a Ajustes).
 - El cambio de sección usa `AnimatedContent` con fundido solo de la pantalla
@@ -18,14 +21,14 @@ actualiza este documento en el mismo cambio.
 
 - `InicioScreen`: el texto diario del día con el panel «TEXTOS CITADOS» al lado
   (horizontal, 420 dp) o debajo (vertical, 400 dp, y nunca más del 42 % del alto:
-  en un móvil taparía el texto). Los rótulos «TEXTOS
+  en un móvil taparía el texto). La fecha va en la barra azul, fija. Los rótulos «TEXTOS
   CITADOS» y «EXTRACTO DE» comparten estilo (`RotuloDePanel`: azul primario,
   negrita, 13,5 sp espaciado, como el FICHA de la Biblia) y llevan delante un
   iconito: la Biblia de la pestaña y una revista; el primero
   pliega/despliega con `Plegable` las citas (desplegadas por defecto; «EXTRACTO DE» queda
   siempre), y del artículo van el título en grande y su referencia debajo, en
   pequeño (`TituloYReferencia`). El panel se puede recoger y
-  reabrir desde la cabecera («Textos citados y fuentes»). Al desplegar el extracto, el
+  reabrir desde la cabecera («Textos citados y fuentes»; en un móvil, solo el icono). Al desplegar el extracto, el
   panel sube solo hasta él (`Centrador`, en [Interfaz común](#interfaz-común-ui)).
 - La cita del tema se presenta como «Basado en 1 Cor. 6:18», en una línea.
 - Tocar una cita del texto desliza el panel hasta ella (`asentarEn`), le da un
@@ -43,7 +46,9 @@ actualiza este documento en el mismo cambio.
 
 - `BibleScreen`: lista de libros → pantalla de libro (portada, rejilla de
   capítulos, FICHA, «Sobre…», datos) → lector. La X del libro vuelve a la lista;
-  el selector abierto desde el lector conserva su X.
+  el selector abierto desde el lector conserva su X. La portada empieza donde acaba
+  la barra azul y, al bajar, se encoge del todo: el nombre del libro pasa a la barra,
+  en el sitio de «Todos los libros».
 - Lista de libros: en vertical, rejilla adaptativa con nombres completos; en
   horizontal, `LibrosDeUnVistazo` (9 columnas fijas, todo en pantalla sin
   scroll). Los libros se tintan por grupo clásico (`GruposLibros.kt`: Ley,
@@ -67,7 +72,7 @@ actualiza este documento en el mismo cambio.
   (papelera). Elegir otra cambia la Biblia **sin reiniciar la app**
   (`BibleViewModel.cambiarBiblia`): la lista vieja queda en pantalla y los
   nombres funden suavemente a los nuevos (`Crossfade`).
-- Barra del lector: dos desplegables, «Libros» (los 66 nombres, el actual en
+- Barra del lector: dos desplegables, el libro que se lee (los 66 nombres, el actual en
   píldora azul, separados por líneas sutiles) y «Capítulo N» (números en
   columna con scroll, separados por las mismas líneas y el actual en círculo
   azul; la lista mide lo que sus capítulos, hasta siete); nada de volver a la lista
@@ -113,7 +118,8 @@ actualiza este documento en el mismo cambio.
   (`BarraSeleccion`) con copiar, compartir y favoritos; si está la píldora «Volver
   a…», la barra va encima de ella. En pantalla estrecha (y con la tablet en
   vertical) tocar **solo marca**: las notas salen en una hoja inferior con el botón
-  «Notas» de esa barra, y al cerrarla los versículos siguen marcados. Antes la hoja
+  «Notas» de esa barra, y al cerrarla los versículos siguen marcados. Atrás (o Escape)
+  los desmarca antes de salir de la pantalla. Antes la hoja
   salía con el primer toque, tapaba la lectura y no había manera de marcar otro.
 - El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
@@ -134,6 +140,15 @@ rótulos entre grupos y, arriba, las otras vistas del índice si las hay
 
 Cada estantería lleva su icono (`icono(entrada)`, vectores `ic_pub_*`), que
 también hace de portada cuando una publicación no la tiene.
+
+**Portadas** (`Portadas.direcciones(entrada, idioma)`). La página de wol solo trae la de
+las publicaciones nuevas, pero jw.org guarda casi todas con una dirección fija por
+símbolo, y muchas antiguas solo en la versión para todos los idiomas (`univ`): son las
+lisas de color, como en JW Library. Se prueba por orden la de la página, la `univ` y la
+del idioma; el símbolo sale del enlace o del título («Razonamiento (rs)») y el número de
+una revista, de su fecha. No existen, y ni se piden, las de las revistas de antes de 2011,
+los anuarios de antes de 2010 y las *Noticias del Reino*: esas llevan el icono. Lo pide la
+app directamente, también con servidor propio.
 
 **Buscar y ordenar** (`FiltroDeIndice.kt`, `data/FiltroDeBiblioteca.kt`,
 `data/FechaDeEntrada.kt`). Salen en la cabecera de los índices con 8 entradas o
@@ -172,8 +187,8 @@ con un borde en la que está marcada.
 (párrafo, título, pregunta, punto de lista, cita, nota, verso de canción, tabla,
 ilustración…), a un ancho cómodo de leer. Los recuadros comparten fondo, las
 tablas anchas se deslizan de lado y las ilustraciones abren el visor. La
-cabecera solo dice dónde se está («rs págs. 29-32») y lleva las flechas de
-capítulo anterior y siguiente. Los enlaces del texto:
+cabecera lleva el nombre de la publicación en grande, dónde se está encima, en pequeño
+(«rs págs. 29-32»), y las flechas de capítulo anterior y siguiente. Los enlaces del texto:
 
 - al mantener pulsado cualquiera, sale su burbuja (ver «Burbuja de las citas»);
 - una cita bíblica abre la Biblia, con «Volver a…»; si su texto no basta para
@@ -197,8 +212,8 @@ ya leído sigue abriéndose sin conexión.
 
 ### PDF para descargar (`EstanteriaPdf.kt`, `data/Biblioteca.kt`)
 
-Una rejilla con las publicaciones que tienen PDF, por categorías, con portada,
-título oficial y tamaño.
+Una rejilla con las publicaciones que tienen PDF, por categorías, con la portada entera
+(a la medida de un libro), título oficial y tamaño.
 
 - El catálogo es una lista de símbolos en `data/Biblioteca.kt`; los datos
   reales (título oficial, portada, enlace del PDF) vienen del servidor por
@@ -247,7 +262,8 @@ el pasaje no cabe, se desliza, y el borde de abajo se funde para que se note.
 - `Portada.kt` y `data/Portadas.kt`: la portada pequeña de la publicación, en la
   burbuja, en la barra de Reuniones y en «Extracto de» de Inicio. La dirección
   sale de la abreviatura («rr», «w25.08») y la imagen viene de jw.org; si no
-  existe (revistas antiguas) queda el icono. La Biblia no lleva portada.
+  existe (revistas antiguas) queda el icono. La Biblia no lleva portada. Las de la
+  Biblioteca salen de aquí también (ver [Biblioteca](#biblioteca-biblioteca-databibliotecawolkt-databibliotecakt)).
 - `TituloYReferencia.kt`: el nombre de la publicación en grande y su referencia
   debajo, en pequeño. Es la regla de toda la app (ver
   [estilo-visual.md](estilo-visual.md#tipografía)).
@@ -283,8 +299,10 @@ antepasados») y lo deja por donde se iba leyendo.
 
 ## Reuniones (`reuniones/`)
 
-Arriba, la semana de lunes a domingo («21-27 de diciembre», con flechas para
-cambiar de semana y «Esta semana» para volver). Debajo, la portada: dos
+Arriba, en la barra azul fija, la semana de lunes a domingo («21-27 de diciembre», sin el
+año, que wol añade cuando la semana cae entre dos: `FechaDeEntrada.sinAnio`), con flechas
+para cambiar de semana y «Esta semana» para volver. Dentro de una reunión, la barra lleva
+su nombre en grande y la semana encima, en pequeño. Debajo, la portada: dos
 tarjetas con imagen, **Vida y Ministerio** (lectura bíblica y canción) y **Estudio de
 La Atalaya** (título del artículo y su texto base). En horizontal van lado a lado y
 en vertical una sobre otra, y la imagen crece con la pantalla para no dejar hueco
@@ -356,7 +374,8 @@ su propia pantalla:
 - **Barra «Textos y referencias»** (`BarraDerecha.kt`,
   `data/TextosDeReunion.kt`): tocar un texto o una publicación en Vida y
   Ministerio no se va de la pantalla, abre a la derecha una barra colocada en
-  esa cita (en pantalla estrecha, debajo). Está dividida en las mismas
+  esa cita. Con menos de 920 dp de ancho (móvil, tablet en vertical) sale por abajo, como
+  en Inicio: al lado, el programa se quedaba con media pantalla. Está dividida en las mismas
   secciones que el programa, que se pliegan y despliegan; en cada una, los textos
   bíblicos con sus versículos y las publicaciones con su portada, cuyo extracto se
   abre al tocarlas. Las secciones salen de los datos una sola vez por semana y los
@@ -385,7 +404,7 @@ su propia pantalla:
   notas al pie al final, en pequeño, tras una raya. Las llamadas de nota («a»,
   «b») se quitan del texto corrido.
 
-El botón atrás (y «‹ Reuniones») vuelve a la portada.
+El botón atrás (y la flecha de la barra) vuelve a la portada.
 
 Los datos salen de la Biblioteca en línea con la ruta propia
 `/api/v1/meetings` (`FuentesDirectas.reuniones` + parser puro

@@ -238,6 +238,7 @@ fun InicioScreen(
                         onSiguiente = vm::siguiente,
                         onHoy = vm::irAHoy,
                         onPanel = if (panelAbierto) null else ({ panelAbierto = true }),
+                        conNombre = this@BoxWithConstraints.maxWidth >= 600.dp,
                         modifier = Modifier.widthIn(max = 760.dp).padding(start = 26.dp, end = 14.dp),
                     )
                 }
@@ -625,10 +626,12 @@ private fun Cabecera(
     onSiguiente: () -> Unit,
     onHoy: () -> Unit,
     onPanel: (() -> Unit)? = null,
+    /** En un móvil el nombre del botón se comería la fecha: solo el icono. */
+    conNombre: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxWidth().heightIn(min = ALTO_DE_BARRA), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
             Text(
                 text = if (ui.fecha.year == ui.hoy.year) T.textoDiario else "${T.textoDiario} · ${ui.fecha.year}",
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 1.5.sp),
@@ -640,7 +643,8 @@ private fun Cabecera(
                     fontFamily = Literata,
                     fontWeight = FontWeight.SemiBold,
                 ),
-                maxLines = 1,
+                // En un móvil la fecha no cabe en un renglón, y cortada no dice el mes.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -653,7 +657,11 @@ private fun Cabecera(
         IconButton(onClick = onSiguiente) {
             Icon(painterResource(R.drawable.ic_siguiente), contentDescription = T.diaSiguiente)
         }
-        if (onPanel != null) {
+        if (onPanel != null && !conNombre) {
+            IconButton(onClick = onPanel) {
+                Icon(painterResource(R.drawable.ic_lista), contentDescription = T.textosYFuentes)
+            }
+        } else if (onPanel != null) {
             // Con el panel recogido, un botón con nombre: se entiende mejor que un icono suelto.
             TextButton(
                 onClick = onPanel,

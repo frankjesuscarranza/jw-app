@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 /** Lo que miden de alto las barras de arriba, para que dos que van juntas queden a la par. */
-internal val ALTO_DE_BARRA = 62.dp
+internal val ALTO_DE_BARRA = 66.dp
 
 /**
  * El azul de las barras de arriba, de los títulos de paneles y burbujas y de la pestaña elegida.

@@ -1,5 +1,6 @@
 package es.frank.jwtablet.bible
 
+import androidx.compose.ui.graphics.takeOrElse
 import es.frank.jwtablet.ui.ALTO_DE_BARRA
 import es.frank.jwtablet.ui.EnPapel
 import es.frank.jwtablet.ui.BarraAzul
@@ -13,7 +14,6 @@ import es.frank.jwtablet.ui.recordarSeccion
 import es.frank.jwtablet.ui.recordarCentrador
 import es.frank.jwtablet.ui.LocalCentrador
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.withFrameNanos
@@ -283,6 +283,9 @@ fun BibleScreen(vm: BibleViewModel) {
         if (pickerBook != null) pickerBook = null else showPicker = false
     }
 
+    // Con versículos marcados, atrás los desmarca: salir de la pantalla sería perderlos.
+    BackHandler(enabled = !showPicker && ui.marcados.isNotEmpty()) { vm.select(null) }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         // En pantalla estrecha las notas tapan la lectura: tocar versículos solo los marca, y
@@ -543,8 +546,9 @@ private fun Reader(
                 Modifier.fillMaxWidth().height(BARRA_LECTURA).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // El nombre del libro ya está en grande en la portada: aquí, el salto a otro.
-                ChipLibro(actual = ui.book, libros = ui.books, onIr = alLibro)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                // El nombre del libro y no «Libros»: al bajar, la portada se va y no se sabría cuál es.
+                ChipLibro(actual = ui.book, libros = ui.books, onIr = alLibro, Modifier.weight(1f, fill = false))
                 // En libros de un solo capítulo no hay nada que elegir: fuera el chip.
                 if ((ui.currentBook?.book?.chapters ?: 1) > 1) {
                     Spacer(Modifier.width(8.dp))
@@ -559,7 +563,8 @@ private fun Reader(
                 BotonRedondo(Res.drawable.ic_anterior, T.capAnterior, alAnterior)
                 Spacer(Modifier.width(6.dp))
                 BotonRedondo(Res.drawable.ic_siguiente, T.capSiguiente, alSiguiente)
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                }
                 if (onPanel != null) {
                     BotonRedondo(Res.drawable.ic_lista, T.anotaciones, onPanel)
                     Spacer(Modifier.width(6.dp))
@@ -709,7 +714,7 @@ private fun compactar(numeros: List<Int>): String {
 
 /** Alto de la barra de lectura (libro, capítulo, letra, anterior/siguiente). */
 private val BARRA_LECTURA = ALTO_DE_BARRA
-private val ALTO_PORTADA_LECTURA = BARRA_LECTURA + 176.dp
+private val ALTO_PORTADA_LECTURA = BARRA_LECTURA + 204.dp
 /** Cuánto del final de la portada de lectura queda bajo el texto, fundiéndose. */
 private val SOLAPE_LECTURA = 36.dp
 
@@ -1059,7 +1064,7 @@ private fun BlockText(
             .requiredWidth(ancho)
             .padding(start = start, top = top),
     ) {
-        val tinte = remember(scheme) { scheme.primary.copy(alpha = 0.09f) }
+        val tinte = remember(scheme) { scheme.primary.copy(alpha = 0.17f) }
         val densidad = LocalDensity.current
         // Franjas de altura uniforme ancladas a la línea base, como un subrayador de verdad:
         // ni cajas gigantes en la línea del número de capítulo ni muescas en los voladitos.
@@ -1360,11 +1365,11 @@ private fun ChipCapitulo(capitulo: Int, total: Int, onIr: (Int) -> Unit) {
  * en el libro que se lee, que va resaltado. Tocar otro lo abre por su primer capítulo.
  */
 @Composable
-private fun ChipLibro(actual: Int, libros: List<NumberedBook>, onIr: (Int) -> Unit) {
+private fun ChipLibro(actual: Int, libros: List<NumberedBook>, onIr: (Int) -> Unit, modifier: Modifier = Modifier) {
     var abierto by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         NavChip(
-            text = T.libros,
+            text = libros.firstOrNull { it.number == actual }?.book?.standardName ?: T.libros,
             description = T.verLibros,
             onClick = { if (libros.isNotEmpty()) abierto = true },
         )
@@ -1469,6 +1474,7 @@ private fun Picker(
     modifier: Modifier = Modifier,
 ) {
     val picked = ui.books.firstOrNull { it.number == pickedBook }
+    val encogida = remember(pickedBook) { mutableFloatStateOf(0f) }
 
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
         val cabecera: @Composable () -> Unit = { BarraAzul { Row(
@@ -1479,16 +1485,30 @@ private fun Picker(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (picked != null) {
-                TextButton(onClick = { onPickedBook(null) }) {
+                Box(Modifier.weight(1f)) { TextButton(onClick = { onPickedBook(null) }) {
                     Icon(
                         painterResource(Res.drawable.ic_atras),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(T.todosLibros)
-                }
-                Spacer(Modifier.weight(1f))
+                    // Con la portada encogida, el nombre del libro ocupa el sitio del rótulo.
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        Text(
+                            T.todosLibros,
+                            modifier = Modifier.graphicsLayer { alpha = (1f - encogida.floatValue * 2f).coerceIn(0f, 1f) },
+                        )
+                        Text(
+                            picked.book.standardName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontFamily = Literata,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer { alpha = (encogida.floatValue * 2f - 1f).coerceIn(0f, 1f) },
+                        )
+                    }
+                } }
             } else {
                 Text(
                     text = T.librosBiblia,
@@ -1550,7 +1570,7 @@ private fun Picker(
                                 onClick = {
                                     if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
                                 },
-                                tinte = tinteDeLibro(b.number),
+                                color = colorDeLibro(b.number),
                             )
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -1577,6 +1597,7 @@ private fun Picker(
                     libro = libro,
                     info = info[libro.number],
                     infoFallida = libro.number in infoFallida,
+                    encogida = encogida,
                     onPick = onPick,
                     onCita = onCita,
                 )
@@ -1637,8 +1658,6 @@ private fun PortadaLibro(
     capitulos: Boolean = false,
     arriba: Dp = 0.dp,
     abajo: Dp = 0.dp,
-    /** Alto de la barra que queda al encogerse del todo, bajo la cabecera. */
-    barra: Dp = 0.dp,
     encogido: () -> Float = { 0f },
     rango: Float = 0f,
     /** Píxeles que la portada lleva subidos en el lector: su texto se queda en parallax y se disuelve. */
@@ -1654,7 +1673,7 @@ private fun PortadaLibro(
     // Un halo del color del papel alrededor de las letras: se leen sobre cualquier imagen.
     val halo = Shadow(color = fondo, offset = Offset.Zero, blurRadius = 22f)
     val colapso = { if (rango > 0f) (encogido() / rango).coerceIn(0f, 1f) else 0f }
-    // Lo que no es el nombre se desvanece enseguida al encogerse.
+    // Los textos se desvanecen enseguida al encogerse: el nombre pasa a la cabecera.
     val secundario = { (1f - colapso() * 1.8f).coerceIn(0f, 1f) }
 
     val ancha = book.imagenAncha()
@@ -1678,7 +1697,6 @@ private fun PortadaLibro(
     // recomponía la portada entera (imagen y textos). Lo que dependía del ancho se
     // calcula ahora al dibujar, a partir de size.width.
     val zona = alto - arriba - abajo
-    // Centro del texto y cuánto baja al encogerse para quedar en medio de la barra.
     val centroTexto = arriba + zona / 2
     Box(modifier.height(alto).clipToBounds()) {
         if (!lista && previa == null) {
@@ -1697,7 +1715,8 @@ private fun PortadaLibro(
                     previa = imagen
                 },
                 onError = { if (imagen == ancha) fallo = true else lista = true },
-                modifier = Modifier.matchParentSize(),
+                // Empieza donde acaba la barra: debajo de ella se perdían las caras.
+                modifier = Modifier.matchParentSize().padding(top = arriba),
             )
         }
         // Papel por la izquierda, donde va el texto; fundidos arriba y abajo; y un velo suave en
@@ -1764,22 +1783,13 @@ private fun PortadaLibro(
                     )
                 }
                 if (zona > 0.dp) {
-                    val bajada = c * ((arriba + barra / 2).toPx() + rango - centroTexto.toPx())
-                    val centro = Offset(centroX, centroTexto.toPx() + bajada)
+                    val centro = Offset(centroX, centroTexto.toPx())
                     val ry = zona.toPx() * 0.62f * (1f - 0.45f * c)
                     translate(centro.x, centro.y) {
                         scale(scaleX = radioX, scaleY = ry, pivot = Offset.Zero) {
                             drawCircle(brush = velo, radius = 1f, center = Offset.Zero)
                         }
                     }
-                }
-                // Encogida, una línea fina separa la barra del contenido que pasa por debajo.
-                if (c > 0.01f) {
-                    drawRect(
-                        linea.copy(alpha = linea.alpha * c),
-                        topLeft = Offset(0f, size.height - 1.dp.toPx()),
-                        size = Size(size.width, 1.dp.toPx()),
-                    )
                 }
                 }
             }
@@ -1806,15 +1816,7 @@ private fun PortadaLibro(
                             scaleY = e
                             transformOrigin = TransformOrigin(0f, 0f)
                         }
-                        val c = colapso()
-                        if (c > 0f) {
-                            translationY = c * ((arriba + barra / 2).toPx() + rango - centroTexto.toPx())
-                            val s = 1f - 0.3f * c
-                            scaleX = s
-                            scaleY = s
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                        }
-                        alpha *= alfaTexto()
+                        alpha *= alfaTexto() * secundario()
                     },
             ) {
                 Column(Modifier.fillMaxWidth(0.62f)) {
@@ -1825,7 +1827,7 @@ private fun PortadaLibro(
                             style = MaterialTheme.typography.labelMedium.copy(shadow = halo),
                             color = scheme.primary,
                             letterSpacing = 2.sp,
-                            modifier = Modifier.padding(bottom = 2.dp).graphicsLayer { alpha = secundario() },
+                            modifier = Modifier.padding(bottom = 2.dp),
                         )
                     }
                     Text(
@@ -1842,7 +1844,7 @@ private fun PortadaLibro(
                             fontFamily = Literata,
                             fontStyle = FontStyle.Italic,
                             color = scheme.onSurface.copy(alpha = 0.9f),
-                            modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = secundario() },
+                            modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                     if (!capitulos) {
@@ -1885,6 +1887,8 @@ private fun CapitulosDelLibro(
     libro: NumberedBook,
     info: BookInfo?,
     infoFallida: Boolean,
+    /** Cuánto se ha encogido la portada, de 0 a 1: la cabecera enseña entonces el nombre. */
+    encogida: MutableFloatState,
     onPick: (book: Int, chapter: Int, verse: Int?) -> Unit,
     onCita: (book: Int, chapter: Int, verse: Int) -> Unit,
 ) {
@@ -1897,11 +1901,12 @@ private fun CapitulosDelLibro(
     // a crecer cuando el contenido ya ha llegado arriba. Así el nombre queda siempre a la vista.
     // Encogerse solo mueve capas (sube la portada y el contenido): no recompone ni vuelve a medir.
     val densidad = LocalDensity.current
-    val rango = with(densidad) { (ALTO_PORTADA - ALTO_BARRA - CABECERA).toPx() }
+    val rango = with(densidad) { (ALTO_PORTADA - CABECERA).toPx() }
     val altoPortada = with(densidad) { ALTO_PORTADA.toPx() }
     val solape = with(densidad) { SOLAPE.toPx() }
-    val arribaEncogida = with(densidad) { (CABECERA + ALTO_BARRA).roundToPx() }
+    val arribaEncogida = with(densidad) { CABECERA.roundToPx() }
     val encogido = remember(libro.number) { mutableFloatStateOf(0f) }
+    LaunchedEffect(encogido, rango) { snapshotFlow { encogido.floatValue / rango }.collect { encogida.floatValue = it } }
     val conexion = remember(rango, encogido) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -1948,7 +1953,6 @@ private fun CapitulosDelLibro(
                 capitulos = true,
                 arriba = CABECERA,
                 abajo = SOLAPE,
-                barra = ALTO_BARRA,
                 encogido = { encogido.floatValue },
                 rango = rango,
             )
@@ -2096,7 +2100,6 @@ private fun CapitulosDelLibro(
 /** Alto de la cabecera del selector («Todos los libros», cerrar), que va sobre la portada. */
 private val CABECERA = ALTO_DE_BARRA
 private val ALTO_PORTADA = CABECERA + 226.dp
-private val ALTO_BARRA = 72.dp
 /** Cuánto del final de la portada queda bajo el contenido, fundiéndose. */
 private val SOLAPE = 44.dp
 
@@ -2476,19 +2479,19 @@ private fun datoConCitas(texto: String, color: Color, onCita: (Int, Int) -> Unit
 
 /** Celda de un libro, con su nombre completo, para la rejilla de un solo vistazo. */
 @Composable
-private fun CeldaLibro(nombre: String, tinte: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CeldaLibro(nombre: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = lerp(scheme.surfaceContainerHighest, scheme.primary, tinte),
+        color = color,
         contentColor = scheme.onSurface,
         modifier = modifier,
     ) {
         Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
             Text(
                 text = nombre,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, lineHeight = 14.sp),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 16.sp),
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -2506,13 +2509,13 @@ private fun LeyendaGrupos(grupos: List<GrupoDeLibros>, modifier: Modifier = Modi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(10.dp)
-                        .background(lerp(scheme.surfaceContainerHighest, scheme.primary, g.tinte), RoundedCornerShape(3.dp)),
+                        .size(12.dp)
+                        .background(g.color(), RoundedCornerShape(4.dp)),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = g.nombre(),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
                 )
             }
@@ -2560,7 +2563,7 @@ private fun LibrosDeUnVistazo(
                                 // El espacio duro evita que «1 Samuel» se parta tras el número.
                                 nombre = b.book.standardName.replaceFirst(NUMERO_INICIAL, "$1\u00A0")
                                     .ifBlank { b.number.toString() },
-                                tinte = tinteDeLibro(b.number),
+                                color = colorDeLibro(b.number),
                                 onClick = {
                                     if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
                                 },
@@ -2590,21 +2593,21 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun Tile(label: String, current: Boolean, onClick: () -> Unit, tinte: Float = 0f) {
+private fun Tile(label: String, current: Boolean, onClick: () -> Unit, color: Color = Color.Unspecified) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = if (current) scheme.primary else lerp(scheme.surfaceContainerHighest, scheme.primary, tinte),
+        color = if (current) scheme.primary else color.takeOrElse { scheme.surfaceContainerHighest },
         contentColor = if (current) scheme.onPrimary else scheme.onSurface,
     ) {
         Box(
-            Modifier.height(44.dp).fillMaxWidth().padding(horizontal = 6.dp),
+            Modifier.height(52.dp).fillMaxWidth().padding(horizontal = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 15.sp),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 17.sp),
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
