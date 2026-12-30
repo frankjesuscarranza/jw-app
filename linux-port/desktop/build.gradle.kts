@@ -26,7 +26,7 @@ dependencies {
     testImplementation(compose.desktop.uiTestJUnit4)
 }
 
-val versionApp = "0.6.33"
+val versionApp = "0.6.34"
 
 compose.desktop {
     application {
