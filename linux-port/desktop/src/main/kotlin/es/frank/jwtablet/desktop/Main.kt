@@ -1,5 +1,7 @@
 package es.frank.jwtablet.desktop
 
+import es.frank.jwtablet.ui.azulDeBarra
+import es.frank.jwtablet.ui.LocalOscuro
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
@@ -440,8 +442,8 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                     Surface(
                         onClick = { onSeccion(id) },
                         shape = RoundedCornerShape(if (estrecha) 14.dp else 50.dp),
-                        color = if (actual) scheme.primaryContainer else Color.Transparent,
-                        contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        color = if (actual) azulDeBarra(LocalOscuro.current) else Color.Transparent,
+                        contentColor = if (actual) Color.White else scheme.onSurfaceVariant,
                         modifier = (if (estrecha) Modifier.weight(1f) else Modifier).semantics {
                             role = Role.Tab
                             selected = actual

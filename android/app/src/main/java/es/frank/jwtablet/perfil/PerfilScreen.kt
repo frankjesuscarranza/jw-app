@@ -1,5 +1,7 @@
 package es.frank.jwtablet.perfil
 
+import es.frank.jwtablet.ui.ALTO_DE_BARRA
+import es.frank.jwtablet.ui.BarraAzul
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -21,7 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.semantics.Role
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -87,20 +88,20 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
         )
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 760.dp)
-                .fillMaxWidth()
-                .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 32.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize()) {
+    BarraAzul {
+        Box(contentAlignment = Alignment.Center) {
+            Row(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = ALTO_DE_BARRA)
+                    .padding(horizontal = 32.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = T.ajustes,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontFamily = Literata,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -115,12 +116,23 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     Text(
                         text = "v$it",
                         style = MaterialTheme.typography.labelMedium,
-                        color = tenue,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-
-            Etiqueta(T.lectura, Modifier.padding(top = 28.dp))
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 32.dp),
+        ) {
+            Etiqueta(T.lectura)
             Tarjeta {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(T.tamanoLetra, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -502,6 +514,7 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
     }
 }
 

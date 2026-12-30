@@ -1,5 +1,8 @@
 package es.frank.jwtablet.reuniones
 
+import androidx.compose.ui.text.style.TextOverflow
+import es.frank.jwtablet.ui.ALTO_DE_BARRA
+import es.frank.jwtablet.ui.BarraAzul
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -178,6 +181,8 @@ fun ReunionesScreen(
         LocalNotas provides recordarNotas(vm = vm, prefijo = "nota_reu_${ui.lunes}"),
         LocalCentrador provides centrador,
     ) {
+    Column(Modifier.fillMaxSize()) {
+    BarraDeReuniones(ui, vm)
     ConBarraDerecha(
         vm = vm,
         activa = ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO,
@@ -193,28 +198,6 @@ fun ReunionesScreen(
     ) {
         // La portada no es para leer de corrido: aprovecha el ancho para sus dos tarjetas.
         Column(Modifier.widthIn(max = if (ui.pantalla == null) ANCHO_DE_PORTADA else anchoDeLectura)) {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = ui.semana?.week ?: T.reuniones,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = Literata,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!ui.esEstaSemana) {
-                    TextButton(onClick = vm::estaSemana) { Text(T.estaSemana) }
-                }
-                IconButton(onClick = vm::anterior) {
-                    Icon(painterResource(Res.drawable.ic_anterior), contentDescription = T.semanaAnterior)
-                }
-                IconButton(onClick = vm::siguiente) {
-                    Icon(painterResource(Res.drawable.ic_siguiente), contentDescription = T.semanaSiguiente)
-                }
-            }
-
             val semana = ui.semana
             when {
                 ui.error != null -> Column(
@@ -236,7 +219,7 @@ fun ReunionesScreen(
                 }
 
                 ui.pantalla == ReunionesViewModel.ATALAYA -> ConLetraElegida {
-                    Column { PantallaAtalaya(semana, onVolver = vm::volver, onCita = vm::abrirCita) }
+                    Column { PantallaAtalaya(semana, onCita = vm::abrirCita) }
                 }
 
                 else -> Portada(
@@ -249,10 +232,77 @@ fun ReunionesScreen(
         }
     }
     }
+    }
 
     ui.cita?.let { cita ->
         DialogoCita(cita, onCerrar = vm::cerrarCita, onReintentar = { vm.abrirCita(cita.ref) })
     }
+    }
+}
+
+/** La semana, las flechas para cambiarla y, dentro de una reunión, cómo se vuelve. */
+@Composable
+private fun BarraDeReuniones(ui: ReunionesUi, vm: ReunionesViewModel) {
+    val enPrograma = ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO
+    BarraAzul {
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val holgada = maxWidth >= 1000.dp
+            Row(
+                Modifier
+                    .widthIn(max = ANCHO_DE_PORTADA + 56.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = ALTO_DE_BARRA)
+                    .padding(start = if (ui.pantalla == null) 28.dp else 8.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (ui.pantalla != null) {
+                    IconButton(onClick = vm::volver) {
+                        Icon(painterResource(Res.drawable.ic_atras), contentDescription = T.volverA(T.reuniones))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    val donde = if (enPrograma) ui.semana?.vmTitle else if (ui.pantalla != null) ui.semana?.wtTitle else T.reuniones
+                    if (ui.semana != null && !donde.isNullOrEmpty()) {
+                        Text(
+                            donde,
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 1.5.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = ui.semana?.week ?: T.reuniones,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontFamily = Literata,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (enPrograma && holgada) {
+                    TextButton(onClick = vm::alternarPanel) {
+                        Icon(painterResource(Res.drawable.ic_lista), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(T.textosYReferencias)
+                    }
+                } else if (enPrograma) {
+                    IconButton(onClick = vm::alternarPanel) {
+                        Icon(painterResource(Res.drawable.ic_lista), contentDescription = T.textosYReferencias)
+                    }
+                }
+                if (!ui.esEstaSemana) {
+                    TextButton(onClick = vm::estaSemana) { Text(T.estaSemana) }
+                }
+                IconButton(onClick = vm::anterior) {
+                    Icon(painterResource(Res.drawable.ic_anterior), contentDescription = T.semanaAnterior)
+                }
+                IconButton(onClick = vm::siguiente) {
+                    Icon(painterResource(Res.drawable.ic_siguiente), contentDescription = T.semanaSiguiente)
+                }
+            }
+        }
     }
 }
 
@@ -419,15 +469,6 @@ private fun FilaConIcono(icono: DrawableResource, texto: String, negrita: Boolea
     }
 }
 
-@Composable
-private fun BotonVolver(onVolver: () -> Unit) {
-    TextButton(onClick = onVolver, modifier = Modifier.padding(top = 2.dp)) {
-        Icon(painterResource(Res.drawable.ic_atras), contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(T.reuniones)
-    }
-}
-
 // ───────────────────────── Secciones plegables ─────────────────────────
 
 /**
@@ -517,15 +558,6 @@ private fun PantallaVidaYMinisterio(
     val onCita: (MeetingRef) -> Unit = vm::abrirCita
     val abrirLibro by rememberUpdatedState(onAbrirLibro)
     val acciones = remember(vm) { AccionesDelPrograma(vm) { libros, i -> abrirLibro(libros, i) } }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        BotonVolver(vm::volver)
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = vm::alternarPanel, modifier = Modifier.padding(top = 2.dp)) {
-            Icon(painterResource(Res.drawable.ic_lista), contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(T.textosYReferencias)
-        }
-    }
     if (semana.reading.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
             Icon(
@@ -1412,8 +1444,7 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
 // ───────────────────────── El estudio de La Atalaya ─────────────────────────
 
 @Composable
-private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: (MeetingRef) -> Unit) {
-    BotonVolver(onVolver)
+private fun PantallaAtalaya(semana: MeetingsWeek, onCita: (MeetingRef) -> Unit) {
     val estudio: WatchtowerStudy? = semana.wt
     if (estudio == null) {
         Text(

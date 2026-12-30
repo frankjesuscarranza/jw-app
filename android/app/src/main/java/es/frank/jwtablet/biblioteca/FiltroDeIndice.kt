@@ -1,5 +1,6 @@
 package es.frank.jwtablet.biblioteca
 
+import es.frank.jwtablet.ui.EnPapel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -156,18 +157,20 @@ private fun MenuDeOrden(ordenes: List<Orden>, actual: Orden, onElegir: (Orden) -
                 modifier = Modifier.padding(start = 4.dp).size(18.dp),
             )
         }
-        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-            ordenes.forEach { orden ->
-                DropdownMenuItem(
-                    text = { Text(T.orden(orden)) },
-                    trailingIcon = if (orden != actual) null else {
-                        { Icon(painterResource(R.drawable.ic_hecho), contentDescription = null, Modifier.size(18.dp)) }
-                    },
-                    onClick = {
-                        abierto = false
-                        onElegir(orden)
-                    },
-                )
+        EnPapel {
+            DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+                ordenes.forEach { orden ->
+                    DropdownMenuItem(
+                        text = { Text(T.orden(orden)) },
+                        trailingIcon = if (orden != actual) null else {
+                            { Icon(painterResource(R.drawable.ic_hecho), contentDescription = null, Modifier.size(18.dp)) }
+                        },
+                        onClick = {
+                            abierto = false
+                            onElegir(orden)
+                        },
+                    )
+                }
             }
         }
     }

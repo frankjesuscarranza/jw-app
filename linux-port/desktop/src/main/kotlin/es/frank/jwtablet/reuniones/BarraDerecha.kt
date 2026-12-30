@@ -1,5 +1,7 @@
 package es.frank.jwtablet.reuniones
 
+import es.frank.jwtablet.citas.TituloDeCita
+import es.frank.jwtablet.ui.BarraAzul
 import es.frank.jwtablet.ui.ventanaDe
 import es.frank.jwtablet.ui.seccion
 import es.frank.jwtablet.ui.recordarSeccion
@@ -227,9 +229,9 @@ private fun BarraDeTextos(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
+        BarraAzul { Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 6.dp),
+            modifier = Modifier.padding(start = 24.dp, end = 12.dp),
         ) {
             Text(
                 T.textosYReferencias.uppercase(),
@@ -245,7 +247,7 @@ private fun BarraDeTextos(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
+        } }
         val alcance = rememberCoroutineScope()
         // El título de la sección, fijo arriba, tapa el principio de la lista.
         val centrador = recordarCentrador(vm.listaDelPanel, tapado = tope)
@@ -421,7 +423,7 @@ private fun TextoDelPasaje(
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
+        TituloDeCita(
             texto.etiqueta,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,

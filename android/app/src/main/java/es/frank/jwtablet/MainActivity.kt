@@ -1,5 +1,8 @@
 package es.frank.jwtablet
 
+import es.frank.jwtablet.ui.azulDeBarra
+import es.frank.jwtablet.ui.LocalOscuro
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.animation.ExitTransition
 import es.frank.jwtablet.citas.ConBurbuja
 import es.frank.jwtablet.biblioteca.BibliotecaScreen
@@ -40,7 +43,6 @@ import es.frank.jwtablet.navegacion.EnBiblioteca
 import es.frank.jwtablet.navegacion.EnReuniones
 import es.frank.jwtablet.navegacion.EnTextoDiario
 import es.frank.jwtablet.navegacion.Historial
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import coil.Coil
@@ -127,11 +129,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Los iconos de las barras del sistema y el fondo de la ventana siguen al tema de la app, no al del sistema. */
+    /**
+     * El fondo de la ventana y los iconos de la barra de abajo del sistema siguen al tema de la
+     * app, no al del sistema. Los de arriba van siempre en blanco: tienen debajo el azul.
+     */
     private fun vestirVentana(oscuro: Boolean) {
         val transparente = android.graphics.Color.TRANSPARENT
-        val barras = if (oscuro) SystemBarStyle.dark(transparente) else SystemBarStyle.light(transparente, transparente)
-        enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
+        val deNoche = SystemBarStyle.dark(transparente)
+        enableEdgeToEdge(
+            statusBarStyle = deNoche,
+            navigationBarStyle = if (oscuro) deNoche else SystemBarStyle.light(transparente, transparente),
+        )
         // Sin esto algunos sistemas (HyperOS) pintan una franja clara bajo la barra de la app.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         window.setBackgroundDrawable(ColorDrawable(fondoDe(oscuro).toArgb()))
@@ -173,12 +181,19 @@ private fun App() {
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().imePadding()) {
+            // La franja de la hora y la batería sigue el azul de la barra de cada pantalla.
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.safeDrawing)
+                    .background(azulDeBarra(LocalOscuro.current)),
+            )
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                     ),
             ) {
                 // Cambiar de sección es un fundido rápido.
@@ -421,8 +436,8 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                         selected = actual,
                         onClick = { onSeccion(id) },
                         shape = RoundedCornerShape(if (estrecha) 14.dp else 50.dp),
-                        color = if (actual) scheme.primaryContainer else Color.Transparent,
-                        contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        color = if (actual) azulDeBarra(LocalOscuro.current) else Color.Transparent,
+                        contentColor = if (actual) Color.White else scheme.onSurfaceVariant,
                         modifier = (if (estrecha) Modifier.weight(1f) else Modifier).semantics { role = Role.Tab },
                     ) {
                         if (estrecha) {

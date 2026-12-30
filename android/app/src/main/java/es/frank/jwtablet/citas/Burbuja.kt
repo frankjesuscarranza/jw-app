@@ -1,5 +1,6 @@
 package es.frank.jwtablet.citas
 
+import es.frank.jwtablet.ui.BarraAzul
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithContent
 import es.frank.jwtablet.R
@@ -509,24 +510,26 @@ private fun ContenidoDeBurbuja(burbuja: Burbuja, cita: LoCitado) {
     }
     val esquema = MaterialTheme.colorScheme
     val listo = contenido
-    Column(Modifier.padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = if (listo?.esDeLaBiblia == true) 4.dp else 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+    Column {
+        BarraAzul { Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 18.dp, end = 4.dp),
+        ) {
             if (listo != null && listo.publicacion.isNotEmpty()) {
-                Portada(listo.publicacion, listo.subtitulo, Modifier.padding(end = 12.dp, top = 8.dp, bottom = 4.dp))
+                Portada(listo.publicacion, listo.subtitulo, Modifier.padding(end = 12.dp, top = 8.dp, bottom = 8.dp))
             }
-            Column(Modifier.weight(1f)) {
-                Text(
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                TituloQueQuepa(
                     listo?.titulo.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = esquema.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    listo?.tituloCorto.orEmpty(),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (listo != null && listo.subtitulo.isNotEmpty() && listo.subtitulo != listo.titulo) {
                     Text(
                         listo.subtitulo,
                         style = MaterialTheme.typography.bodySmall,
-                        color = esquema.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -536,12 +539,11 @@ private fun ContenidoDeBurbuja(burbuja: Burbuja, cita: LoCitado) {
                 Icon(
                     painterResource(R.drawable.ic_cerrar),
                     contentDescription = T.cerrar,
-                    tint = esquema.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
             }
-        }
-        when {
+        } }
+        Column(Modifier.padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = if (listo?.esDeLaBiblia == true) 4.dp else 14.dp)) { when {
             listo != null -> {
                 val texto = remember(listo, esquema) {
                     listo.pasaje?.let { escribirPasaje(it, esquema.onSurfaceVariant) }
@@ -581,7 +583,7 @@ private fun ContenidoDeBurbuja(burbuja: Burbuja, cita: LoCitado) {
             )
 
             else -> ParrafoEsqueleto(3, rememberPulso(), Modifier.widthIn(max = 320.dp).padding(end = 10.dp, bottom = 6.dp))
-        }
+        } }
     }
 }
 

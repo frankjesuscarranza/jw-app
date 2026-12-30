@@ -1,5 +1,10 @@
 package es.frank.jwtablet.inicio
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import es.frank.jwtablet.citas.TituloDeCita
+import es.frank.jwtablet.ui.ALTO_DE_BARRA
+import es.frank.jwtablet.ui.BarraAzul
 import es.frank.jwtablet.ui.ventanaDe
 import es.frank.jwtablet.ui.seccion
 import es.frank.jwtablet.ui.recordarSeccion
@@ -229,19 +234,25 @@ fun InicioScreen(
         // En un móvil, un alto fijo dejaría a la vista un solo renglón del texto.
         val altoPanel = minOf(400.dp, maxHeight * 0.42f)
         val columnaTexto: @Composable () -> Unit = {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            BarraAzul {
+                Box(contentAlignment = Alignment.Center) {
+                    Cabecera(
+                        ui,
+                        onAnterior = vm::anterior,
+                        onSiguiente = vm::siguiente,
+                        onHoy = vm::irAHoy,
+                        onPanel = if (panelAbierto) null else ({ panelAbierto = true }),
+                        modifier = Modifier.widthIn(max = 760.dp).padding(start = 26.dp, end = 14.dp),
+                    )
+                }
+            }
             Column(
                 Modifier
                     .widthIn(max = 760.dp)
                     .verticalScroll(scrollPagina)
-                    .padding(start = 26.dp, end = 26.dp, top = 18.dp, bottom = 24.dp),
+                    .padding(start = 26.dp, end = 26.dp, top = 10.dp, bottom = 24.dp),
             ) {
-                Cabecera(
-                    ui,
-                    onAnterior = vm::anterior,
-                    onSiguiente = vm::siguiente,
-                    onHoy = vm::irAHoy,
-                    onPanel = if (panelAbierto) null else ({ panelAbierto = true }),
-                )
                 Column(
                     Modifier.graphicsLayer {
                         alpha = aparicion.value
@@ -257,11 +268,12 @@ fun InicioScreen(
                     Spacer(Modifier.height(24.dp))
                 }
             }
+            }
         }
         val panelCitas: @Composable (Modifier) -> Unit = { modificadorPanel ->
             Column(modificadorPanel) {
                 // La etiqueta queda fija: al cambiar de día solo se funde la lista.
-                Row(
+                BarraAzul { Row(
                     verticalAlignment = Alignment.CenterVertically,
                     // 28 = los 18 del panel más los 10 internos de las tarjetas: así el rótulo
                     // queda en la misma vertical que las citas y que EXTRACTO DE.
@@ -272,7 +284,9 @@ fun InicioScreen(
                             if (citasDesplegadas) scope.launch { estadoCitas.animateScrollToItem(0) }
                         }
                         .anunciaPlegado(citasDesplegadas)
-                        .padding(start = 28.dp, end = 12.dp, top = 4.dp),
+                        // Al lado del texto, a la par con la barra del día.
+                        .heightIn(min = if (horizontal) ALTO_DE_BARRA else 48.dp)
+                        .padding(start = 28.dp, end = 12.dp),
                 ) {
                     RotuloDePanel(T.textosCitados, painterResource(Res.drawable.ic_libro))
                     Icon(
@@ -292,7 +306,7 @@ fun InicioScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
+                } }
                 val centrador = recordarCentrador(estadoCitas)
                 CompositionLocalProvider(LocalCentrador provides centrador) { ConLetraElegida { LazyColumn(
                     state = estadoCitas,
@@ -507,11 +521,7 @@ private fun CitaDelDia(
             }
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Text(
-            text = cita.citation.plainCitation(),
-            style = MaterialTheme.typography.labelLarge,
-            color = realce,
-        )
+        TituloDeCita(cita.citation.plainCitation(), style = MaterialTheme.typography.labelLarge, color = realce)
         TextoHtml(
             html = cita.text,
             style = TextStyle(
@@ -620,13 +630,14 @@ private fun Cabecera(
     onSiguiente: () -> Unit,
     onHoy: () -> Unit,
     onPanel: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = ALTO_DE_BARRA), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = if (ui.fecha.year == ui.hoy.year) T.textoDiario else "${T.textoDiario} · ${ui.fecha.year}",
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, letterSpacing = 1.5.sp),
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 1.5.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = ui.texto?.title?.ifBlank { null } ?: T.fechaLarga(ui.fecha),
@@ -634,7 +645,8 @@ private fun Cabecera(
                     fontFamily = Literata,
                     fontWeight = FontWeight.SemiBold,
                 ),
-                modifier = Modifier.padding(top = 2.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (!ui.esHoy) {

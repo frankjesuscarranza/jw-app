@@ -100,7 +100,7 @@ object TextoDiarioEpub {
     private fun stripTags(html: String): String =
         decodeEntities(html.replace(ETIQUETAS, "")).replace(ESPACIOS, " ").trim()
 
-    private fun normalizeBookName(name: String): String =
+    internal fun normalizeBookName(name: String): String =
         decodeEntities(name).replace(".", "").replace(ESPACIOS, " ").trim().lowercase()
 
     /** Índice de nombres y abreviaturas («mat», «1 cor», «salmos»…) a (número, capítulos). */

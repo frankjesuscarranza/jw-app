@@ -40,6 +40,8 @@ sealed interface LoCitado {
 /** Lo que enseña la burbuja: un pasaje, o párrafos en HTML mínimo. */
 data class EnLaBurbuja(
     val titulo: String,
+    /** El título abreviado, por si el entero no cabe; vacío si no hay otro. */
+    val tituloCorto: String = "",
     val subtitulo: String = "",
     val pasaje: TextoDeCita? = null,
     val html: String = "",
@@ -106,7 +108,7 @@ class LectorDeCitas private constructor(private val api: Api) {
     suspend fun traer(cita: LoCitado): EnLaBurbuja? = yaListo(cita) ?: preparar(cita)?.await() ?: yaListo(cita)
 
     private suspend fun buscar(cita: LoCitado): EnLaBurbuja? = when (cita) {
-        is LoCitado.Escrito -> EnLaBurbuja(cita.titulo, html = cita.html, esDeLaBiblia = true)
+        is LoCitado.Escrito -> EnLaBurbuja(entera(cita.titulo) ?: cita.titulo, cita.titulo, html = cita.html, esDeLaBiblia = true)
         is LoCitado.Pasaje -> pasaje(cita.texto)
         is LoCitado.Enlace -> pedir<WolCite>("wol-cite", cita.ruta, 365 * Api.DIA)?.let {
             pasaje(TextosDeReunion.citadoEn(cita.etiqueta, it.book, it.chapter, it.verse))
@@ -158,16 +160,30 @@ class LectorDeCitas private constructor(private val api: Api) {
         val indice = indice()
         val entera = CitasEnTexto.detectar(texto.etiqueta, indice).firstOrNull()?.inicio == 0
         // «versículo 21» no dice de dónde: se escribe el pasaje entero.
-        val titulo = if (entera) texto.etiqueta else TextosDeReunion.nombrar(texto, indice) ?: texto.etiqueta
-        return EnLaBurbuja(titulo, pasaje = versos)
+        val corto = if (entera) texto.etiqueta else TextosDeReunion.nombrar(texto, indice) ?: texto.etiqueta
+        return EnLaBurbuja(entera(corto) ?: corto, corto, pasaje = versos)
     }
 
+    /** La cita con el nombre del libro entero; null si no es una cita. */
+    suspend fun entera(cita: String): String? {
+        indice()
+        return enteraYa(cita)
+    }
+
+    /** Lo mismo sin esperar: null también si los libros aún no se han traído. */
+    fun enteraYa(cita: String): String? =
+        libros?.takeIf { it.first == api.simbolo }?.let { CitasEnTexto.entera(cita, it.second, nombres) }
+
     private var libros: Pair<String, Map<String, Pair<Int, Int>>>? = null
+    private var nombres: Map<Int, String> = emptyMap()
 
     private suspend fun indice(): Map<String, Pair<Int, Int>> {
         libros?.let { if (it.first == api.simbolo) return it.second }
         val nuevo = runCatching { CitasEnTexto.indice(api) }.getOrDefault(emptyMap())
-        if (nuevo.isNotEmpty()) libros = api.simbolo to nuevo
+        if (nuevo.isNotEmpty()) {
+            nombres = runCatching { CitasEnTexto.nombres(api) }.getOrDefault(emptyMap())
+            libros = api.simbolo to nuevo
+        }
         return nuevo
     }
 

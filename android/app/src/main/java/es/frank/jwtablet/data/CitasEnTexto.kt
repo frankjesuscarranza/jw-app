@@ -1,5 +1,7 @@
 package es.frank.jwtablet.data
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -22,14 +24,32 @@ data class CitaEnTexto(
  */
 object CitasEnTexto {
 
-    /** El índice de libros del idioma actual, por la ruta ya cacheada (30 días). */
-    suspend fun indice(api: Api): Map<String, Pair<Int, Int>> {
+    /** Los libros del idioma actual, por la ruta ya cacheada (30 días). */
+    private suspend fun libros(api: Api): JsonObject? {
         val r = api.getCached("/api/v1/bible/${api.simbolo}/books", 30 * Api.DIA)
-        if (!r.ok) return emptyMap()
-        val data = runCatching {
-            api.json.parseToJsonElement(r.body).jsonObject["data"]?.jsonObject
-        }.getOrNull() ?: return emptyMap()
-        val libros = data.entries.mapNotNull { (numero, libro) ->
+        if (!r.ok) return null
+        return runCatching { api.json.parseToJsonElement(r.body).jsonObject["data"]?.jsonObject }.getOrNull()
+    }
+
+    /** El nombre entero de cada libro, por su número y en singular: «Salmo», que va ante un capítulo. */
+    suspend fun nombres(api: Api): Map<Int, String> = libros(api)?.entries.orEmpty().mapNotNull { (numero, libro) ->
+        fun campo(nombre: String) = libro.jsonObject[nombre]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val nombre = campo("standardSingularBookName").ifEmpty { campo("standardName") }
+        numero.toIntOrNull()?.takeIf { nombre.isNotEmpty() }?.let { it to nombre }
+    }.toMap()
+
+    /** «Luc. 15:22-24» → «Lucas 15:22-24»; null si no empieza por el nombre de un libro. */
+    fun entera(cita: String, indice: Map<String, Pair<Int, Int>>, nombres: Map<Int, String>): String? {
+        val partes = LIBRO_Y_PASAJE.matchEntire(cita.trim()) ?: return null
+        val libro = indice[TextoDiarioEpub.normalizeBookName(partes.groupValues[1])]?.first ?: return null
+        return nombres[libro]?.let { "$it ${partes.groupValues[2]}" }
+    }
+
+    private val LIBRO_Y_PASAJE = Regex("((?:[1-5]\\s*)?\\p{L}[^\\d]*?)\\s*(\\d.*)", RegexOption.DOT_MATCHES_ALL)
+
+    /** El índice de libros del idioma actual. */
+    suspend fun indice(api: Api): Map<String, Pair<Int, Int>> {
+        val libros = libros(api)?.entries.orEmpty().mapNotNull { (numero, libro) ->
             val b = libro.jsonObject
             fun campo(nombre: String) = b[nombre]?.jsonPrimitive?.content.orEmpty()
             LibroParaCitas(

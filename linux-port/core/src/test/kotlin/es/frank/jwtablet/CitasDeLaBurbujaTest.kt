@@ -1,5 +1,7 @@
 package es.frank.jwtablet
 
+import es.frank.jwtablet.data.CitasEnTexto
+import es.frank.jwtablet.data.WolEntry
 import es.frank.jwtablet.data.MeetingRef
 import es.frank.jwtablet.data.Portadas
 import es.frank.jwtablet.data.TextosDeReunion
@@ -68,5 +70,55 @@ class CitasDeLaBurbujaTest {
         assertEquals(dos[1], Portadas.elegir(dos))
         Portadas.haFallado(dos[1])
         assertTrue(Portadas.elegir(dos) == null)
+    }
+
+    @Test
+    fun `las revistas quincenales encuentran su portada en los tres idiomas`() {
+        fun numero(etiqueta: String) = Portadas.publicacion(etiqueta)
+        assertEquals(Portadas.Publicacion("w", "20120115"), numero("w12 15/1 10 párr. 3"))
+        assertEquals(Portadas.Publicacion("w", "20120115"), numero("w12 1/15 10 par. 3"))
+        assertEquals(Portadas.Publicacion("wp", "20130501"), numero("w13 1/5 4"))
+        assertEquals(Portadas.Publicacion("wp", "20130501"), numero("w13 5/1 4"))
+    }
+
+    @Test
+    fun `una entrada de la Biblioteca sin portada la busca por su simbolo o su fecha`() {
+        fun de(titulo: String, icono: String, ruta: String) = Portadas.deEntrada(WolEntry(title = titulo, icon = icono, path = ruta))
+        val revistas = "/es/wol/library/r4/lp-s/biblioteca/la-atalaya/la-atalaya-"
+        assertEquals("rs", de("Razonamiento (rs)", "bk", "/es/wol/publication/r4/lp-s/rs")?.simbolo)
+        assertEquals("yp1", de("Los jóvenes preguntan (vol. 1) (yp1)", "bk", "/x")?.simbolo)
+        assertEquals("S-38", de("S-038 Instrucciones", "manual", "/es/wol/publication/r4/lp-s/S-38")?.simbolo)
+        assertEquals(Portadas.Publicacion("wp", "20120101"), de("1 de enero", "w", revistas + "2012/edición-para-el-público/1-de-enero"))
+        assertEquals(Portadas.Publicacion("w", "20120615"), de("June 15", "w", revistas + "2012/study-edition/june-15"))
+        assertEquals(Portadas.Publicacion("ws", "20130115"), de("15 de enero", "w", revistas + "2013/edición-en-lenguaje-sencillo/15-de-enero"))
+        assertEquals(Portadas.Publicacion("w", "201702"), de("febrero", "w", revistas + "2017/edición-de-estudio/febrero"))
+        assertEquals(Portadas.Publicacion("wp", "201702"), de("Núm. 2", "w", revistas + "2017/edición-para-el-público/núm-2"))
+        assertEquals(Portadas.Publicacion("g", "201201"), de("enero", "g", "/es/wol/library/r4/lp-s/biblioteca/despertad/despertad-2012/enero"))
+        // De estas no hay, y no se piden: carpetas, revistas de antes de 2011, anuarios viejos.
+        assertNull(de("La Atalaya 2012", "w", revistas + "2012"))
+        assertNull(de("1 de enero", "w", revistas + "2005/1-de-enero"))
+        assertNull(de("Anuario 1980 (yb80)", "yb", "/x"))
+        assertNull(de("Anuarios", "yb", "/es/wol/library/r4/lp-s/biblioteca/libros/anuarios"))
+    }
+
+    @Test
+    fun `primero la portada de la pagina y despues las de jw_org`() {
+        val e = WolEntry(title = "Organizados (od)", icon = "bk", image = "https://wol/thumbnail")
+        val todas = Portadas.direcciones(e, "S").map { it.substringAfterLast('/') }
+        assertEquals(listOf("thumbnail", "od_univ_xs.jpg", "od_S_xs.jpg"), todas)
+    }
+
+    @Test
+    fun `una cita se escribe con el nombre del libro entero`() {
+        val indice = mapOf("luc" to (42 to 24), "1 cor" to (46 to 16), "1sa" to (9 to 31), "jud" to (65 to 1), "sal" to (19 to 150))
+        val nombres = mapOf(42 to "Lucas", 46 to "1 Corintios", 9 to "1 Samuel", 65 to "Judas", 19 to "Salmo")
+        fun entera(cita: String) = CitasEnTexto.entera(cita, indice, nombres)
+        assertEquals("Lucas 15:22-24", entera("Luc. 15:22-24"))
+        assertEquals("1 Corintios 6:18, 19", entera("1 Cor. 6:18, 19"))
+        assertEquals("1 Samuel 2:3", entera("1Sa 2:3"))
+        assertEquals("Judas 20", entera("Jud. 20"))
+        assertEquals("Salmo 83:18", entera("Sal. 83:18"))
+        assertNull(entera("versículo 21"))
+        assertNull(entera("40, 41"))
     }
 }

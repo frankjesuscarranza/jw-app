@@ -1,5 +1,7 @@
 package es.frank.jwtablet.citas
 
+import org.jetbrains.compose.resources.DrawableResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,10 +38,26 @@ import es.frank.jwtablet.data.Portadas
 internal fun Portada(etiqueta: String, nombre: String = "", modifier: Modifier = Modifier) {
     val publicacion = remember(etiqueta, nombre) { Portadas.publicacion(etiqueta, nombre) }
     val direcciones = remember(publicacion) { Portadas.direcciones(publicacion, Api.CODIGO) }
+    PortadaDe(
+        direcciones,
+        when (publicacion?.simbolo) {
+            "w", "wp" -> Res.drawable.ic_pub_atalaya
+            "g" -> Res.drawable.ic_pub_despertad
+            "km" -> Res.drawable.ic_pub_ministerio
+            "mwb" -> Res.drawable.ic_pub_guia
+            else -> Res.drawable.ic_pub_libros
+        },
+        modifier.size(width = 38.dp, height = 50.dp),
+        ladoDelIcono = 24.dp,
+    )
+}
+
+/** La primera de [direcciones] que llegue; si no llega ninguna, el [icono]. */
+@Composable
+internal fun PortadaDe(direcciones: List<String>, icono: DrawableResource, modifier: Modifier, ladoDelIcono: Dp) {
     var direccion by remember(direcciones) { mutableStateOf(Portadas.elegir(direcciones)) }
     Box(
         modifier
-            .size(width = 38.dp, height = 50.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
@@ -58,18 +76,10 @@ internal fun Portada(etiqueta: String, nombre: String = "", modifier: Modifier =
             )
         } else {
             Icon(
-                painterResource(
-                    when (publicacion?.simbolo) {
-                        "w", "wp" -> Res.drawable.ic_pub_atalaya
-                        "g" -> Res.drawable.ic_pub_despertad
-                        "km" -> Res.drawable.ic_pub_ministerio
-                        "mwb" -> Res.drawable.ic_pub_guia
-                        else -> Res.drawable.ic_pub_libros
-                    },
-                ),
+                painterResource(icono),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(ladoDelIcono),
             )
         }
     }

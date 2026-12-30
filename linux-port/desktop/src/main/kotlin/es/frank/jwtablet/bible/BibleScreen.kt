@@ -1,5 +1,8 @@
 package es.frank.jwtablet.bible
 
+import es.frank.jwtablet.ui.ALTO_DE_BARRA
+import es.frank.jwtablet.ui.EnPapel
+import es.frank.jwtablet.ui.BarraAzul
 import es.frank.jwtablet.navegacion.Historial
 import es.frank.jwtablet.citas.ConBurbuja
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -94,7 +97,6 @@ import es.frank.jwtablet.ui.rememberPulso
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import kotlin.math.roundToInt
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -411,6 +413,7 @@ fun BibleScreen(vm: BibleViewModel) {
                             }
                             ConLetraElegida {
                                 PanelAnotaciones(
+                                    onCerrar = { panelAbierto = false },
                                     chapter = mostrado,
                                     seleccionado = selected,
                                     introTick = introPedida,
@@ -432,7 +435,7 @@ fun BibleScreen(vm: BibleViewModel) {
                     // La introducción no se marca: al cerrarla no queda nada elegido por ella.
                     if (selected.endsWith("000")) vm.select(selected)
                 }
-                ModalBottomSheet(onDismissRequest = cerrar) {
+                ModalBottomSheet(onDismissRequest = cerrar, dragHandle = { AsaAzul() }) {
                     // La hoja es otra ventana: con la burbuja de la raíz, saldría por detrás.
                     ConBurbuja { ConLetraElegida {
                         NotesPanel(
@@ -484,16 +487,6 @@ private fun Reader(
     val inicial = remember { posicionInicial }
     val listState = rememberLazyListState(inicial.first, inicial.second)
     val chapter = ui.data
-    val conPortada = ui.error == null && (ui.loading || chapter != null) && ui.currentBook != null
-    // La barra es transparente mientras se ve la portada (la imagen sube por detrás) y se vuelve
-    // opaca, con su línea, cuando el texto empieza a pasar por debajo.
-    val umbral = with(LocalDensity.current) { (ALTO_PORTADA_LECTURA - SOLAPE_LECTURA - BARRA_LECTURA).toPx() }
-    val tapada by remember(listState, umbral) {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > umbral }
-    }
-    val opacidadAnimada = animateFloatAsState(if (!conPortada || tapada) 1f else 0f, tween(150), label = "barra")
-    val opacidad = { opacidadAnimada.value }
-
     // Dirección del último cambio de capítulo: lo que se lee se despide con un fundido breve
     // y el texto nuevo entra empujado desde ese lado. Solo alfa y desplazamiento, al dibujar.
     val empuje = remember { mutableFloatStateOf(0f) }
@@ -546,14 +539,9 @@ private fun Reader(
                     )
             }
         }
-        Column(Modifier.fillMaxWidth()) {
+        BarraAzul {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    // Se pinta al dibujar: el fundido de la barra no recompone sus botones.
-                .drawBehind { drawRect(scheme.background.copy(alpha = opacidad())) }
-                    .height(BARRA_LECTURA)
-                    .padding(start = 16.dp, end = 8.dp, top = 6.dp),
+                Modifier.fillMaxWidth().height(BARRA_LECTURA).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // El nombre del libro ya está en grande en la portada: aquí, el salto a otro.
@@ -579,10 +567,6 @@ private fun Reader(
                 }
                 AjustesDeLectura()
             }
-            HorizontalDivider(
-                Modifier.graphicsLayer { alpha = opacidad() },
-                color = scheme.outlineVariant,
-            )
         }
 
         val entorno = LocalEntorno.current
@@ -725,7 +709,7 @@ private fun compactar(numeros: List<Int>): String {
 }
 
 /** Alto de la barra de lectura (libro, capítulo, letra, anterior/siguiente). */
-private val BARRA_LECTURA = 66.dp
+private val BARRA_LECTURA = ALTO_DE_BARRA
 private val ALTO_PORTADA_LECTURA = BARRA_LECTURA + 176.dp
 /** Cuánto del final de la portada de lectura queda bajo el texto, fundiéndose. */
 private val SOLAPE_LECTURA = 36.dp
@@ -1318,50 +1302,52 @@ private fun ChipCapitulo(capitulo: Int, total: Int, onIr: (Int) -> Unit) {
             description = T.verCapitulos,
             onClick = { if (total > 1) abierto = true },
         )
-        DropdownMenu(
-            expanded = abierto,
-            onDismissRequest = { abierto = false },
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            val scheme = MaterialTheme.colorScheme
-            val lista = rememberLazyListState((capitulo - 2).coerceAtLeast(0))
-            // El menú necesita un alto dado: el de sus filas de 44 dp y las líneas entre ellas.
-            val alto = (44.dp * total + 0.75.dp * (total - 1)).coerceAtMost(312.dp)
-            LazyColumn(state = lista, modifier = Modifier.width(76.dp).height(alto)) {
-                items(total) { indice ->
-                    val n = indice + 1
-                    val actual = n == capitulo
-                    if (indice > 0) {
-                        HorizontalDivider(
-                            thickness = 0.75.dp,
-                            color = scheme.outlineVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                abierto = false
-                                if (n != capitulo) onIr(n)
-                            }
-                            .padding(vertical = 4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+        EnPapel {
+            DropdownMenu(
+                expanded = abierto,
+                onDismissRequest = { abierto = false },
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                val scheme = MaterialTheme.colorScheme
+                val lista = rememberLazyListState((capitulo - 2).coerceAtLeast(0))
+                // El menú necesita un alto dado: el de sus filas de 44 dp y las líneas entre ellas.
+                val alto = (44.dp * total + 0.75.dp * (total - 1)).coerceAtMost(312.dp)
+                LazyColumn(state = lista, modifier = Modifier.width(76.dp).height(alto)) {
+                    items(total) { indice ->
+                        val n = indice + 1
+                        val actual = n == capitulo
+                        if (indice > 0) {
+                            HorizontalDivider(
+                                thickness = 0.75.dp,
+                                color = scheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
                         Box(
                             Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(if (actual) scheme.primary else Color.Transparent),
+                                .fillMaxWidth()
+                                .clickable {
+                                    abierto = false
+                                    if (n != capitulo) onIr(n)
+                                }
+                                .padding(vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = n.toString(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = Literata,
-                                fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (actual) scheme.onPrimary else scheme.onSurface,
-                            )
+                            Box(
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(if (actual) scheme.primary else Color.Transparent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = n.toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = Literata,
+                                    fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (actual) scheme.onPrimary else scheme.onSurface,
+                                )
+                            }
                         }
                     }
                 }
@@ -1383,44 +1369,46 @@ private fun ChipLibro(actual: Int, libros: List<NumberedBook>, onIr: (Int) -> Un
             description = T.verLibros,
             onClick = { if (libros.isNotEmpty()) abierto = true },
         )
-        DropdownMenu(
-            expanded = abierto,
-            onDismissRequest = { abierto = false },
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            val scheme = MaterialTheme.colorScheme
-            val indice = libros.indexOfFirst { it.number == actual }
-            val lista = rememberLazyListState((indice - 1).coerceAtLeast(0))
-            LazyColumn(state = lista, modifier = Modifier.width(248.dp).height(400.dp)) {
-                items(libros.size) { i ->
-                    val libro = libros[i]
-                    val es = libro.number == actual
-                    Column {
-                        Text(
-                            text = libro.book.standardName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = Literata,
-                            fontWeight = if (es) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (es) scheme.onPrimary else scheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (es) scheme.primary else Color.Transparent)
-                                .clickable {
-                                    abierto = false
-                                    if (!es) onIr(libro.number)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                        )
-                        if (i < libros.lastIndex) {
-                            HorizontalDivider(
-                                thickness = 0.75.dp,
-                                color = scheme.outlineVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.padding(horizontal = 20.dp),
+        EnPapel {
+            DropdownMenu(
+                expanded = abierto,
+                onDismissRequest = { abierto = false },
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                val scheme = MaterialTheme.colorScheme
+                val indice = libros.indexOfFirst { it.number == actual }
+                val lista = rememberLazyListState((indice - 1).coerceAtLeast(0))
+                LazyColumn(state = lista, modifier = Modifier.width(248.dp).height(400.dp)) {
+                    items(libros.size) { i ->
+                        val libro = libros[i]
+                        val es = libro.number == actual
+                        Column {
+                            Text(
+                                text = libro.book.standardName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = Literata,
+                                fontWeight = if (es) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (es) scheme.onPrimary else scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (es) scheme.primary else Color.Transparent)
+                                    .clickable {
+                                        abierto = false
+                                        if (!es) onIr(libro.number)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
                             )
+                            if (i < libros.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.75.dp,
+                                    color = scheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1484,10 +1472,9 @@ private fun Picker(
     val picked = ui.books.firstOrNull { it.number == pickedBook }
 
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
-        val cabecera: @Composable () -> Unit = { Row(
+        val cabecera: @Composable () -> Unit = { BarraAzul { Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (picked == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
                 .height(CABECERA)
                 .padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1523,7 +1510,7 @@ private fun Picker(
                     Icon(painterResource(Res.drawable.ic_cerrar), contentDescription = T.cerrar)
                 }
             }
-        } }
+        } } }
 
         when {
             ui.books.isEmpty() && ui.booksError != null ->
@@ -1764,7 +1751,8 @@ private fun PortadaLibro(
                 val c = colapso()
                 drawRect(papel)
                 // Arriba: bajo la cabecera, que sigue en su sitio aunque la portada suba.
-                translate(top = enc) {
+                // La barra azul la corta limpia: solo sin barra se funde también por arriba.
+                if (arriba == 0.dp) translate(top = enc) {
                     drawRect(fundidoArriba, size = Size(size.width, altoArriba))
                 }
                 // Abajo: el final se funde con el papel; encogida, el fundido es más corto.
@@ -2107,7 +2095,7 @@ private fun CapitulosDelLibro(
 }
 
 /** Alto de la cabecera del selector («Todos los libros», cerrar), que va sobre la portada. */
-private val CABECERA = 56.dp
+private val CABECERA = ALTO_DE_BARRA
 private val ALTO_PORTADA = CABECERA + 226.dp
 private val ALTO_BARRA = 72.dp
 /** Cuánto del final de la portada queda bajo el contenido, fundiéndose. */
@@ -2178,18 +2166,20 @@ private fun AjustesDeLectura() {
     var abierto by remember { mutableStateOf(false) }
     Box {
         BotonRedondo(Res.drawable.ic_ajustes, T.ajustesLectura) { abierto = true }
-        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-            RotuloDeAjuste(T.tamanoLetra)
-            SelectorDeLetra(Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-            RotuloDeAjuste(T.tema)
-            Tema.entries.forEach { tema ->
-                DropdownMenuItem(
-                    text = { Text(T.tema(tema)) },
-                    trailingIcon = if (tema == Apariencia.tema) {
-                        { Icon(painterResource(Res.drawable.ic_hecho), contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    } else null,
-                    onClick = { Apariencia.elegirTema(tema) },
-                )
+        EnPapel {
+            DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+                RotuloDeAjuste(T.tamanoLetra)
+                SelectorDeLetra(Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                RotuloDeAjuste(T.tema)
+                Tema.entries.forEach { tema ->
+                    DropdownMenuItem(
+                        text = { Text(T.tema(tema)) },
+                        trailingIcon = if (tema == Apariencia.tema) {
+                            { Icon(painterResource(Res.drawable.ic_hecho), contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        } else null,
+                        onClick = { Apariencia.elegirTema(tema) },
+                    )
+                }
             }
         }
     }
@@ -2688,8 +2678,8 @@ private fun NotesPanel(
     )
 
     Column(modifier.background(scheme.surfaceContainerLow)) {
-        Row(
-            Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
+        BarraAzul { Row(
+            Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -2702,13 +2692,13 @@ private fun NotesPanel(
             IconButton(onClick = onClose) {
                 Icon(painterResource(Res.drawable.ic_cerrar), contentDescription = T.cerrarNotas)
             }
-        }
+        } }
 
         val estado = rememberLazyListState()
         val centrador = recordarCentrador(estado)
         CompositionLocalProvider(LocalCentrador provides centrador) { LazyColumn(
             state = estado,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.ventanaDe(centrador),
         ) {
@@ -2768,6 +2758,7 @@ private fun NotesPanel(
  */
 @Composable
 private fun PanelAnotaciones(
+    onCerrar: () -> Unit,
     chapter: Chapter,
     seleccionado: String?,
     introTick: Int,
@@ -2779,7 +2770,7 @@ private fun PanelAnotaciones(
     val grupos = chapter.indice.anotados
     val introVs = chapter.indice.intro
     var introAbierta by remember(chapter) { mutableStateOf(false) }
-    // Los grupos de versículos van detrás de la introducción (si la hay) y del título.
+    // Los grupos de versículos van detrás de la introducción (si la hay) y del aviso de que no hay notas.
     val delante = (if (introVs != null) 1 else 0) + 1
     // Al abrirse con un versículo elegido nace ya colocado en sus notas: recorrer la lista
     // hasta ellas obligaba a componer las de todos los versículos del camino.
@@ -2813,10 +2804,28 @@ private fun PanelAnotaciones(
     )
     val titulo = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
     val centrador = recordarCentrador(estado)
+    Column(modifier.background(scheme.surfaceContainerLow)) {
+    BarraAzul {
+        Row(
+            Modifier.fillMaxWidth().height(BARRA_LECTURA).padding(start = 22.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = T.anotaciones,
+                style = titulo,
+                fontFamily = Literata,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onCerrar) {
+                Icon(painterResource(Res.drawable.ic_cerrar), contentDescription = T.cerrarNotas)
+            }
+        }
+    }
     CompositionLocalProvider(LocalCentrador provides centrador) { LazyColumn(
         state = estado,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 32.dp),
-        modifier = modifier.background(scheme.surfaceContainerLow).ventanaDe(centrador),
+        modifier = Modifier.fillMaxSize().ventanaDe(centrador),
     ) {
         if (introVs != null) {
             item(key = "intro") {
@@ -2857,14 +2866,7 @@ private fun PanelAnotaciones(
                 }
             }
         }
-        item(key = "titulo") {
-            Text(
-                text = T.anotaciones,
-                style = titulo,
-                fontFamily = Literata,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 6.dp),
-            )
+        item(key = "sin notas") {
             if (grupos.isEmpty()) {
                 Text(
                     T.sinNotas,
@@ -2887,6 +2889,21 @@ private fun PanelAnotaciones(
             )
         }
     } }
+    }
+}
+
+/** El asa de la hoja de notas, del mismo azul que su título. */
+@Composable
+private fun AsaAzul() {
+    BarraAzul {
+        Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(width = 32.dp, height = 4.dp)
+                    .background(MaterialTheme.colorScheme.outline, CircleShape),
+            )
+        }
+    }
 }
 
 /** Las anotaciones de un versículo en el panel fijo: cabecera y secciones, con realce al llegar. */
@@ -3195,65 +3212,67 @@ private fun SelectorBiblia(onCambiar: (String?) -> Unit) {
                 modifier = Modifier.padding(start = 4.dp).size(18.dp),
             )
         }
-        DropdownMenu(
-            expanded = abierto,
-            onDismissRequest = { abierto = false },
-            // Al menos tan ancho como el botón; si un nombre necesita más, crece.
-            modifier = Modifier.widthIn(min = with(LocalDensity.current) { anchoBoton.toDp() }),
-        ) {
-            Api.IDIOMAS_BIBLIA.forEach { (simbolo, nombre) ->
-                val actual = simbolo == elegida
-                val bajando = progreso?.let { it.simbolo == simbolo && it.error == null && !it.terminada } == true
-                val completa = remember(refresco, progreso?.terminada) {
-                    DescargadorBiblia.marcaCompleta(entorno.rutas, simbolo).isFile
-                }
-                DropdownMenuItem(
-                    text = { Text(nombre, maxLines = 1, fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal) },
-                    leadingIcon = {
-                        if (actual) {
-                            Icon(
-                                painterResource(Res.drawable.ic_hecho),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        } else {
-                            Spacer(Modifier.size(18.dp))
-                        }
-                    },
-                    trailingIcon = {
-                        if (bajando) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            IconButton(
-                                onClick = {
-                                    DescargadorBiblia.despedir()
-                                    if (completa) {
-                                        alcance.launch {
-                                            Almacen.borrarBiblia(entorno.rutas, simbolo)
-                                            refresco++
-                                        }
-                                    } else {
-                                        DescargadorBiblia.descargar(entorno, simbolo)
-                                    }
-                                },
-                                modifier = Modifier.size(28.dp),
-                            ) {
+        EnPapel {
+            DropdownMenu(
+                expanded = abierto,
+                onDismissRequest = { abierto = false },
+                // Al menos tan ancho como el botón; si un nombre necesita más, crece.
+                modifier = Modifier.widthIn(min = with(LocalDensity.current) { anchoBoton.toDp() }),
+            ) {
+                Api.IDIOMAS_BIBLIA.forEach { (simbolo, nombre) ->
+                    val actual = simbolo == elegida
+                    val bajando = progreso?.let { it.simbolo == simbolo && it.error == null && !it.terminada } == true
+                    val completa = remember(refresco, progreso?.terminada) {
+                        DescargadorBiblia.marcaCompleta(entorno.rutas, simbolo).isFile
+                    }
+                    DropdownMenuItem(
+                        text = { Text(nombre, maxLines = 1, fontWeight = if (actual) FontWeight.SemiBold else FontWeight.Normal) },
+                        leadingIcon = {
+                            if (actual) {
                                 Icon(
-                                    painterResource(if (completa) Res.drawable.ic_papelera else Res.drawable.ic_descargar),
-                                    contentDescription = if (completa) T.eliminar else T.descargar,
-                                    modifier = Modifier.size(16.dp),
+                                    painterResource(Res.drawable.ic_hecho),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
                                 )
+                            } else {
+                                Spacer(Modifier.size(18.dp))
                             }
-                        }
-                    },
-                    onClick = {
-                        abierto = false
-                        if (!actual) {
-                            elegida = simbolo
-                            onCambiar(if (simbolo == api.simbolo) null else simbolo)
-                        }
-                    },
-                )
+                        },
+                        trailingIcon = {
+                            if (bajando) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                IconButton(
+                                    onClick = {
+                                        DescargadorBiblia.despedir()
+                                        if (completa) {
+                                            alcance.launch {
+                                                Almacen.borrarBiblia(entorno.rutas, simbolo)
+                                                refresco++
+                                            }
+                                        } else {
+                                            DescargadorBiblia.descargar(entorno, simbolo)
+                                        }
+                                    },
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        painterResource(if (completa) Res.drawable.ic_papelera else Res.drawable.ic_descargar),
+                                        contentDescription = if (completa) T.eliminar else T.descargar,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        },
+                        onClick = {
+                            abierto = false
+                            if (!actual) {
+                                elegida = simbolo
+                                onCambiar(if (simbolo == api.simbolo) null else simbolo)
+                            }
+                        },
+                    )
+                }
             }
         }
     }

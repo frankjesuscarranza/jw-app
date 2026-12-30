@@ -1,5 +1,8 @@
 package es.frank.jwtablet.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +28,12 @@ import org.jetbrains.compose.resources.painterResource
  */
 @Composable
 fun PorDesarrollar(nombre: String, icono: DrawableResource) {
+    Column(Modifier.fillMaxSize()) {
+    BarraAzul {
+        Box(Modifier.heightIn(min = ALTO_DE_BARRA).padding(horizontal = 28.dp), contentAlignment = Alignment.CenterStart) {
+            Text(nombre, style = MaterialTheme.typography.titleLarge, fontFamily = Literata, fontWeight = FontWeight.SemiBold)
+        }
+    }
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -38,18 +47,12 @@ fun PorDesarrollar(nombre: String, icono: DrawableResource) {
         )
         Spacer(Modifier.height(18.dp))
         Text(
-            text = nombre,
-            style = MaterialTheme.typography.headlineSmall,
-            fontFamily = Literata,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
             text = T.desarrollaTuVersion,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 420.dp),
         )
+    }
     }
 }

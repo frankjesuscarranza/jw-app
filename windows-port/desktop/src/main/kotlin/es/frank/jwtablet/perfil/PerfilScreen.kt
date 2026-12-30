@@ -1,5 +1,7 @@
 package es.frank.jwtablet.perfil
 
+import es.frank.jwtablet.ui.ALTO_DE_BARRA
+import es.frank.jwtablet.ui.BarraAzul
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -18,7 +20,6 @@ import androidx.compose.material3.Icon
 import es.frank.jwtablet.ui.T
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import es.frank.jwtablet.ui.clickable
 import es.frank.jwtablet.ui.manita
 import es.frank.jwtablet.ui.Apariencia
 import es.frank.jwtablet.ui.SelectorDeLetra
@@ -95,6 +96,34 @@ fun PerfilScreen(
         )
     }
 
+    Column(Modifier.fillMaxSize()) {
+    BarraAzul {
+        Box(contentAlignment = Alignment.Center) {
+            Row(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = ALTO_DE_BARRA)
+                    .padding(horizontal = 32.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = T.ajustes,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = Literata,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.weight(1f))
+                // La versión instalada, discreta, arriba a la derecha.
+                val version = entorno.sistema.versionInstalada
+                Text(
+                    text = "v$version",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -105,24 +134,7 @@ fun PerfilScreen(
                 .fillMaxWidth()
                 .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 32.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = T.ajustes,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontFamily = Literata,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.weight(1f))
-                // La versión instalada, discreta, arriba a la derecha.
-                val version = entorno.sistema.versionInstalada
-                Text(
-                    text = "v$version",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tenue,
-                )
-            }
-
-            Etiqueta(T.lectura, Modifier.padding(top = 28.dp))
+            Etiqueta(T.lectura)
             Tarjeta {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(T.tamanoLetra, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -483,6 +495,7 @@ fun PerfilScreen(
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
     }
 }
 

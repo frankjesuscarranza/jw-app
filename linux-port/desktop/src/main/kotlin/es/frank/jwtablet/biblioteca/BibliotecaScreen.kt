@@ -1,5 +1,10 @@
 package es.frank.jwtablet.biblioteca
 
+import es.frank.jwtablet.data.Api
+import es.frank.jwtablet.data.Portadas
+import es.frank.jwtablet.citas.PortadaDe
+import es.frank.jwtablet.ui.ALTO_DE_BARRA
+import es.frank.jwtablet.ui.BarraAzul
 import es.frank.jwtablet.data.FiltroDeBiblioteca
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.drawBehind
@@ -51,14 +56,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import jw_app_linux.desktop.generated.resources.Res
 import jw_app_linux.desktop.generated.resources.ic_atras
 import jw_app_linux.desktop.generated.resources.ic_descargar
@@ -146,7 +149,10 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val holgada = maxWidth >= 700.dp
         Column(Modifier.fillMaxSize()) {
-            if (!esRaiz) {
+            BarraAzul { Column {
+            if (esRaiz) {
+                CabeceraDeBiblioteca(T.biblioteca, onVolver = null)
+            } else {
                 CabeceraDeBiblioteca(indice?.title?.ifEmpty { null } ?: pagina.titulo, vm::volver) {
                     if (filtrable && holgada) {
                         FiltroDeIndice(vm, pagina, entradas, Modifier.width(260.dp))
@@ -154,7 +160,7 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
                     }
                 }
                 if (filtrable && !holgada) {
-                    Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp)) {
+                    Row(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)) {
                         FiltroDeIndice(vm, pagina, entradas, Modifier.weight(1f))
                     }
                 }
@@ -164,6 +170,7 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
             } else if (filtrable && filtro != null && filtro.grupos.isNotEmpty()) {
                 Grupos(filtro.grupos, pagina.grupo) { vm.verGrupo(pagina, it) }
             }
+            } }
             // Solo en los libros que se leen seguidos: en un diccionario o un cancionero no pinta nada.
             val seguir = pagina.ultimoLeido?.takeIf {
                 !deNumeros && filtro?.ordenPropio != Orden.ALFABETICO &&
@@ -179,7 +186,7 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
             LazyVerticalGrid(
                 state = pagina.rejilla,
                 columns = GridCells.Adaptive(if (deNumeros) 68.dp else 330.dp),
-                contentPadding = PaddingValues(start = 24.dp, end = if (letras.isEmpty()) 24.dp else 6.dp, top = if (esRaiz) 24.dp else 10.dp, bottom = 80.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = if (letras.isEmpty()) 24.dp else 6.dp, top = if (esRaiz) 20.dp else 14.dp, bottom = 80.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f).fillMaxHeight().flechasDelTeclado(),
@@ -247,23 +254,29 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
 @Composable
 internal fun CabeceraDeBiblioteca(
     titulo: String,
-    onVolver: () -> Unit,
+    /** null en la primera pantalla, que no tiene a dónde volver. */
+    onVolver: (() -> Unit)?,
     /** En un capítulo: la cabecera solo dice dónde se está, porque el título va en el texto. */
     discreta: Boolean = false,
     acciones: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 16.dp),
+    BarraAzul { Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = ALTO_DE_BARRA)
+            .padding(start = if (onVolver == null) 24.dp else 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onVolver) {
-            Icon(
-                painterResource(Res.drawable.ic_atras),
-                contentDescription = T.volverA(T.biblioteca),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (onVolver != null) {
+            IconButton(onClick = onVolver) {
+                Icon(
+                    painterResource(Res.drawable.ic_atras),
+                    contentDescription = T.volverA(T.biblioteca),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(6.dp))
         }
-        Spacer(Modifier.width(6.dp))
         Text(
             titulo,
             style = if (discreta) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge,
@@ -275,7 +288,7 @@ internal fun CabeceraDeBiblioteca(
             modifier = Modifier.weight(1f),
         )
         acciones()
-    }
+    } }
 }
 
 /** Las otras vistas del índice («SECCIÓN 2», «POR TÍTULO», las letras de un glosario). */
@@ -287,7 +300,7 @@ private fun Vistas(indice: WolIndex, ruta: String, onVista: (String) -> Unit) {
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (vista in indice.tabs) Pastilla(vista.title, vista === elegida) { onVista(vista.path) }
@@ -301,7 +314,7 @@ private fun Grupos(grupos: List<Grupo>, elegido: Grupo?, onGrupo: (Grupo?) -> Un
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Pastilla(T.todo, elegido == null) { onGrupo(null) }
@@ -422,35 +435,16 @@ private fun FilaDeEntrada(
     onClick: () -> Unit,
 ) {
     Recuadro(onClick, destacada) {
-        if (entrada.image.isNotEmpty()) {
-            AsyncImage(
-                model = entrada.image,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            )
-            Spacer(Modifier.width(14.dp))
-        } else if (conIcono) {
+        if (conIcono) {
             IconoDeEntrada(icono(entrada))
-        } else if (entrada.icon.isNotEmpty() && entrada.kind == "indice") {
+        } else if (entrada.image.isNotEmpty() || (entrada.icon.isNotEmpty() && entrada.kind == "indice")) {
             // Sin portada, el icono ocupa el mismo hueco: los títulos quedan alineados.
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(icono(entrada)),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(32.dp),
-                )
-            }
+            PortadaDe(
+                remember(entrada) { Portadas.direcciones(entrada, Api.CODIGO) },
+                icono(entrada),
+                Modifier.size(56.dp),
+                ladoDelIcono = 32.dp,
+            )
             Spacer(Modifier.width(14.dp))
         }
         // «LECCIÓN 01» va pequeña y su título, en grande; el año, si lo hay, debajo.
