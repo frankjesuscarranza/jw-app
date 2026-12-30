@@ -1,5 +1,8 @@
 package es.frank.jwtablet.reuniones
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.app.Application
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
@@ -154,7 +157,13 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
     val panel: StateFlow<PanelUi> = _panel.asStateFlow()
 
     /** Su desplazamiento, aquí para volver de la Biblia al mismo sitio. */
-    val listaDelPanel = LazyListState()
+    var listaDelPanel by mutableStateOf(LazyListState())
+        private set
+
+    /** Al quitarse de la pantalla: ver [Pagina.soltar][es.frank.jwtablet.biblioteca.Pagina.soltar]. */
+    fun soltarPanel() {
+        listaDelPanel = LazyListState(listaDelPanel.firstVisibleItemIndex, listaDelPanel.firstVisibleItemScrollOffset)
+    }
 
     /** El último [PanelUi.pulso] ya enseñado: al volver a la pestaña no se repite. */
     var pulsoVisto = 0

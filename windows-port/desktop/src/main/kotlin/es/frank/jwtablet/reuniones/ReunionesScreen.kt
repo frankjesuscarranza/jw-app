@@ -1,5 +1,8 @@
 package es.frank.jwtablet.reuniones
 
+import jw_app_windows.desktop.generated.resources.ic_cerrar
+import androidx.compose.runtime.derivedStateOf
+import es.frank.jwtablet.ui.porTramos
 import es.frank.jwtablet.data.FechaDeEntrada
 import androidx.compose.ui.text.style.TextOverflow
 import es.frank.jwtablet.ui.ALTO_DE_BARRA
@@ -221,7 +224,7 @@ fun ReunionesScreen(
                 }
 
                 ui.pantalla == ReunionesViewModel.ATALAYA -> ConLetraElegida {
-                    Column { PantallaAtalaya(semana, onCita = vm::abrirCita) }
+                    Column { PantallaAtalaya(semana, deGolpe = { vm.scroll.value > 0 }, onCita = vm::abrirCita) }
                 }
 
                 else -> Portada(
@@ -247,9 +250,11 @@ fun ReunionesScreen(
 @Composable
 private fun BarraDeReuniones(ui: ReunionesUi, vm: ReunionesViewModel) {
     val enPrograma = ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO
+    val panel = vm.panel.collectAsStateWithLifecycle()
+    val panelAbierto by remember { derivedStateOf { panel.value.abierto } }
     BarraAzul {
         BoxWithConstraints(contentAlignment = Alignment.Center) {
-            val holgada = maxWidth >= 1000.dp
+            val holgada = maxWidth >= ANCHO_CON_BARRA_AL_LADO
             val estrecha = maxWidth < 600.dp
             Row(
                 Modifier
@@ -302,7 +307,12 @@ private fun BarraDeReuniones(ui: ReunionesUi, vm: ReunionesViewModel) {
                 }
                 if (enPrograma && holgada) {
                     TextButton(onClick = vm::alternarPanel) {
-                        Icon(painterResource(Res.drawable.ic_lista), contentDescription = null, modifier = Modifier.size(18.dp))
+                        // Con la barra abierta, este es su título y aquí mismo se cierra.
+                        Icon(
+                            painterResource(if (panelAbierto) Res.drawable.ic_cerrar else Res.drawable.ic_lista),
+                            contentDescription = if (panelAbierto) T.cerrar else null,
+                            modifier = Modifier.size(18.dp),
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(T.textosYReferencias)
                     }
@@ -618,17 +628,22 @@ private fun PantallaVidaYMinisterio(
     var bloque = -1
     // Agrupar recorre todas las partes y aloca listas: una vez por semana, no por recomposición.
     val grupos = remember(semana) { TextosDeReunion.agrupar(semana.vm) }
+    val listas = porTramos(semana, semana.vm.size, primeras = 3, cada = 1) { vm.scroll.value > 0 }
+    var antes = 0
     grupos.forEachIndexed { i, (seccion, partes) ->
+        val visibles = (listas - antes).coerceIn(0, partes.size)
+        antes += partes.size + if (seccion == null) 0 else 1
         if (seccion == null) {
             val onReferencia = remember(vm) { { ref: MeetingRef -> vm.verReferencia(SeccionCitada.LECTURA, ref) } }
             CitasDeSeccion(vm, SeccionCitada.LECTURA) {
-                partes.forEach { parte ->
-                    ParteSuelta(parte, MaterialTheme.colorScheme.onSurface, onCita, onReferencia, acciones)
+                repeat(visibles) {
+                    ParteSuelta(partes[it], MaterialTheme.colorScheme.onSurface, onCita, onReferencia, acciones)
                 }
             }
             return@forEachIndexed
         }
         bloque += 1
+        if (visibles == 0 && partes.isNotEmpty()) return@forEachIndexed
         val color = tonoDeBloque(bloque)
         val onReferencia = remember(vm, i) { { ref: MeetingRef -> vm.verReferencia(i, ref) } }
         SeccionPlegable(
@@ -638,7 +653,7 @@ private fun PantallaVidaYMinisterio(
             icono = iconoDeBloque(bloque),
         ) {
             CitasDeSeccion(vm, i) {
-                partes.forEach { parte -> ParteSuelta(parte, color, onCita, onReferencia, acciones) }
+                repeat(visibles) { ParteSuelta(partes[it], color, onCita, onReferencia, acciones) }
             }
         }
     }
@@ -1482,7 +1497,7 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
 // ───────────────────────── El estudio de La Atalaya ─────────────────────────
 
 @Composable
-private fun PantallaAtalaya(semana: MeetingsWeek, onCita: (MeetingRef) -> Unit) {
+private fun PantallaAtalaya(semana: MeetingsWeek, deGolpe: () -> Boolean, onCita: (MeetingRef) -> Unit) {
     val estudio: WatchtowerStudy? = semana.wt
     if (estudio == null) {
         Text(
@@ -1522,21 +1537,26 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onCita: (MeetingRef) -> Unit) 
     }
     val (alPie, articulo) = remember(estudio) { estudio.body.partition { it.type == "nota" } }
     val grupos = remember(articulo) { TextosDeReunion.agrupar(articulo) }
+    val listas = porTramos(estudio, articulo.size, primeras = 10, cada = 2, deGolpe)
+    var antes = 0
     grupos.forEach { (seccion, partes) ->
+        val visibles = (listas - antes).coerceIn(0, partes.size)
+        antes += partes.size + if (seccion == null) 0 else 1
         if (seccion == null) {
-            partes.forEach { parte -> ParteDeArticulo(parte) }
+            repeat(visibles) { ParteDeArticulo(partes[it]) }
             return@forEach
         }
+        if (visibles == 0 && partes.isNotEmpty()) return@forEach
         SeccionPlegable(
             titulo = seccion.text,
             color = GRANATE,
             contador = partes.count { it.type == "pregunta" }
                 .let { if (it > 0) T.preguntasN(it) else T.entradasN(partes.size) },
         ) {
-            partes.forEach { parte -> ParteDeArticulo(parte) }
+            repeat(visibles) { ParteDeArticulo(partes[it]) }
         }
     }
-    if (alPie.isNotEmpty()) {
+    if (alPie.isNotEmpty() && listas == articulo.size) {
         HorizontalDivider(Modifier.padding(top = 28.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         alPie.forEach { nota ->
             TextoConCitas(

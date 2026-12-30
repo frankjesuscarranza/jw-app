@@ -1,5 +1,9 @@
 package es.frank.jwtablet.bible
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.semantics.Role
+import es.frank.jwtablet.ui.porTramos
 import androidx.compose.ui.graphics.takeOrElse
 import es.frank.jwtablet.ui.ALTO_DE_BARRA
 import es.frank.jwtablet.ui.EnPapel
@@ -1513,7 +1517,11 @@ private fun Picker(
                     Crossfade(ui.books, animationSpec = tween(350), label = "cambio-biblia") { libros ->
                     if (configuracion.screenWidthDp > configuracion.screenHeightDp) {
                         LibrosDeUnVistazo(libros, onPick, onPickedBook)
-                    } else LazyVerticalGrid(
+                    } else {
+                    val rejilla = rememberLazyGridState()
+                    val listos = porTramos(libros, libros.size, primeras = 28, cada = 8) { rejilla.firstVisibleItemIndex > 0 }
+                    LazyVerticalGrid(
+                        state = rejilla,
                         columns = GridCells.Adaptive(128.dp),
                         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = CABECERA, bottom = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1524,7 +1532,6 @@ private fun Picker(
                                 // El espacio duro evita que «1 Samuel» se parta entre el 1 y el nombre.
                                 label = b.book.standardName.replaceFirst(NUMERO_INICIAL, "$1\u00A0")
                                     .ifBlank { b.number.toString() },
-                                current = false,
                                 onClick = {
                                     if (b.book.chapters <= 1) onPick(b.number, 1, null) else onPickedBook(b.number)
                                 },
@@ -1537,14 +1544,15 @@ private fun Picker(
                                 LeyendaGrupos(GRUPOS_HEBREAS, Modifier.padding(bottom = 6.dp))
                             }
                         }
-                        items(libros.filter { it.number <= 39 }, key = { it.number }) { tile(it) }
+                        items(libros.take(listos).filter { it.number <= 39 }, key = { it.number }) { tile(it) }
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 SectionLabel(T.griegas)
                                 LeyendaGrupos(GRUPOS_GRIEGAS, Modifier.padding(bottom = 6.dp))
                             }
                         }
-                        items(libros.filter { it.number >= 40 }, key = { it.number }) { tile(it) }
+                        items(libros.take(listos).filter { it.number >= 40 }, key = { it.number }) { tile(it) }
+                    }
                     }
                     }
                 }
@@ -2163,11 +2171,13 @@ private fun RejillaCapitulos(total: Int, onElegir: (Int) -> Unit) {
         val hueco = 6.dp
         val columnas = ((maxWidth + hueco) / (60.dp + hueco)).toInt().coerceAtLeast(1)
         Column(verticalArrangement = Arrangement.spacedBy(hueco)) {
-            (1..total).chunked(columnas).forEach { fila ->
+            val filas = remember(total, columnas) { (1..total).chunked(columnas) }
+            repeat(porTramos(filas, filas.size, primeras = 5, cada = 2)) {
+                val fila = filas[it]
                 Row(horizontalArrangement = Arrangement.spacedBy(hueco)) {
                     fila.forEach { n ->
                         Box(Modifier.weight(1f)) {
-                            Tile(label = n.toString(), current = false, onClick = { onElegir(n) })
+                            Tile(label = n.toString(), onClick = { onElegir(n) })
                         }
                     }
                     repeat(columnas - fila.size) { Spacer(Modifier.weight(1f)) }
@@ -2436,26 +2446,8 @@ private fun datoConCitas(texto: String, color: Color, onCita: (Int, Int) -> Unit
 
 /** Celda de un libro, con su nombre completo, para la rejilla de un solo vistazo. */
 @Composable
-private fun CeldaLibro(nombre: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = color,
-        contentColor = scheme.onSurface,
-        modifier = modifier,
-    ) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-            Text(
-                text = nombre,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 16.sp),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
+private fun CeldaLibro(nombre: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    Casilla(nombre, color, 14.sp, onClick, modifier)
 
 /** Qué significa cada tono: los grupos clásicos de libros, con su color al lado. */
 @Composable
@@ -2499,7 +2491,7 @@ private fun LibrosDeUnVistazo(
             .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
     ) {
         @Composable
-        fun seccion(titulo: String, grupos: List<GrupoDeLibros>, delGrupo: List<NumberedBook>, pesoFilas: Float) {
+        fun seccion(titulo: String, grupos: List<GrupoDeLibros>, delGrupo: List<NumberedBook>, pesoFilas: Float, listas: Int) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(titulo)
                 Spacer(Modifier.weight(1f))
@@ -2510,7 +2502,11 @@ private fun LibrosDeUnVistazo(
                 Modifier.fillMaxWidth().weight(pesoFilas),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                delGrupo.chunked(COLUMNAS_VISTAZO).forEach { fila ->
+                delGrupo.chunked(COLUMNAS_VISTAZO).forEachIndexed { i, fila ->
+                    if (i >= listas) {
+                        Spacer(Modifier.weight(1f))
+                        return@forEachIndexed
+                    }
                     Row(
                         Modifier.fillMaxWidth().weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2532,9 +2528,11 @@ private fun LibrosDeUnVistazo(
                 }
             }
         }
-        seccion(T.hebreas, GRUPOS_HEBREAS, libros.filter { it.number <= 39 }, 5f)
+        // Ocho filas: cinco de un lado y tres del otro.
+        val listas = porTramos(libros, 8, primeras = 3, cada = 1)
+        seccion(T.hebreas, GRUPOS_HEBREAS, libros.filter { it.number <= 39 }, 5f, listas)
         Spacer(Modifier.height(10.dp))
-        seccion(T.griegas, GRUPOS_GRIEGAS, libros.filter { it.number >= 40 }, 3f)
+        seccion(T.griegas, GRUPOS_GRIEGAS, libros.filter { it.number >= 40 }, 3f, listas - 5)
     }
 }
 
@@ -2550,26 +2548,30 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun Tile(label: String, current: Boolean, onClick: () -> Unit, color: Color = Color.Unspecified) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = if (current) scheme.primary else color.takeOrElse { scheme.surfaceContainerHighest },
-        contentColor = if (current) scheme.onPrimary else scheme.onSurface,
+private fun Tile(label: String, onClick: () -> Unit, color: Color = Color.Unspecified) = Casilla(
+    label, color.takeOrElse { MaterialTheme.colorScheme.surfaceContainerHighest }, 15.sp, onClick,
+    Modifier.fillMaxWidth().height(52.dp),
+)
+
+private val FORMA_DE_CASILLA = RoundedCornerShape(10.dp)
+
+/**
+ * La casilla de un libro o de un capítulo. Se ven hasta 150 a la vez: una caja y un texto, sin
+ * las capas de un `Surface`, que por separado no pesan y juntas eran un tirón al abrir.
+ */
+@Composable
+private fun Casilla(texto: String, color: Color, letra: TextUnit, onClick: () -> Unit, modifier: Modifier) {
+    val base = MaterialTheme.typography.labelLarge
+    val tinta = MaterialTheme.colorScheme.onSurface
+    val estilo = remember(base, tinta, letra) {
+        base.copy(color = tinta, fontSize = letra, lineHeight = (letra.value + 2).sp, textAlign = TextAlign.Center)
+    }
+    Box(
+        modifier.clip(FORMA_DE_CASILLA).background(color).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.height(52.dp).fillMaxWidth().padding(horizontal = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 17.sp),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        BasicText(texto, style = estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

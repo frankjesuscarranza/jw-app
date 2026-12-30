@@ -396,7 +396,9 @@ su propia pantalla:
   `data/TextosDeReunion.kt`): tocar un texto o una publicación en Vida y
   Ministerio no se va de la pantalla, abre a la derecha una barra colocada en
   esa cita. Con menos de 920 dp de ancho (móvil, tablet en vertical) sale por abajo, como
-  en Inicio: al lado, el programa se quedaba con media pantalla. Está dividida en las mismas
+  en Inicio: al lado, el programa se quedaba con media pantalla. Cuando va al lado no
+  lleva título propio: lo es el botón «Textos y referencias» de la barra de arriba, que
+  la abre y, con una ✕, la cierra; por abajo sí lo lleva, porque arriba solo cabe el icono. Está dividida en las mismas
   secciones que el programa, que se pliegan y despliegan; en cada una, los textos
   bíblicos con sus versículos y las publicaciones con su portada, cuyo extracto se
   abre al tocarlas. Las secciones salen de los datos una sola vez por semana y los
@@ -568,6 +570,25 @@ versión nueva en el navegador.
   cabe queda centrado y lo que no, con su título arriba (`sitioAlDesplegar`). Quien
   añada algo desplegable tiene que darle los dos. Si el contenido aún está por
   llegar (un extracto que se pide al abrirlo), se vuelve a colocar cuando llega.
+
+## Rendimiento
+
+Medido en una Xiaomi Pad 5 (120 Hz). Desplazarse no pierde fotogramas; lo que se nota es
+**abrir** una pantalla larga, porque se compone entera en un solo fotograma. Tres medidas:
+
+- **`porTramos`** (`ui/PorTramos.kt`): compone primero lo que cabe a la vista y el resto en
+  los fotogramas siguientes. Lo usan La Atalaya, Vida y Ministerio, los libros de la Biblia y
+  los capítulos. Si se vuelve a una página ya desplazada, sale entera de golpe (`deGolpe`),
+  o el scroll no tendría adónde ir. `deGolpe` se consulta una vez, sin observarlo.
+- **Casillas ligeras** (`Casilla`, en `BibleScreen`): los libros y los 150 salmos son una
+  caja con texto, no un `Surface` de Material cada uno.
+- **R8 y perfil de arranque** (`proguard-rules.pro`, `baseline-prof.txt`): ver
+  [decisiones](decisiones.md#el-apk-se-publica-optimizado-pero-sin-cambiar-nombres-dic-2026).
+
+**Fugas**: un ViewModel sobrevive al girar la pantalla, así que no puede quedarse con el
+estado de una lista (`LazyListState`, `LazyGridState`): por dentro apunta a la pantalla
+anterior y la retiene entera. Quien lo guarde lo suelta al salir y conserva solo la posición
+(`Pagina.soltar`, `ReunionesViewModel.soltarPanel`).
 
 ## Tests
 

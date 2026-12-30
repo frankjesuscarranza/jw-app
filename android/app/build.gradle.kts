@@ -28,7 +28,10 @@ android {
         release {
             // App personal: se firma con la clave de depuración para poder
             // instalarla directamente en la tablet sin configurar nada más.
-            isMinifyEnabled = false
+            // R8 quita lo que no se usa y agiliza el resto; sin él, abrir una pantalla cuesta el doble.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }

@@ -1,5 +1,6 @@
 package es.frank.jwtablet.reuniones
 
+import androidx.compose.runtime.DisposableEffect
 import es.frank.jwtablet.citas.TituloDeCita
 import es.frank.jwtablet.ui.BarraAzul
 import es.frank.jwtablet.ui.ventanaDe
@@ -92,6 +93,12 @@ private val ANCHO_DE_LECTURA = 840.dp
 /** Lo que ocupa el título de una sección, fijo arriba de la lista. */
 private val ALTO_DE_CABECERA = 62.dp
 
+/**
+ * Desde aquí la barra va al lado y su título es el botón de la barra de arriba, que la abre y
+ * la cierra: con el suyo propio, «Textos y referencias» saldría dos veces, uno sobre otro.
+ */
+internal val ANCHO_CON_BARRA_AL_LADO = 920.dp
+
 /** El margen del programa a cada lado. */
 private val MARGEN = 28.dp
 
@@ -118,7 +125,8 @@ internal fun ConBarraDerecha(
         // se queda más ancha que alta y la barra saltaría de sitio a media frase.
         // Con menos de 920 dp (una tablet en vertical) al programa le quedaría media pantalla,
         // también con la barra cerrada: ahí sale por abajo, como en Inicio.
-        val alLado = maxWidth >= 920.dp || (maxWidth >= 640.dp && maxHeight < 480.dp)
+        val conTitulo = maxWidth < ANCHO_CON_BARRA_AL_LADO
+        val alLado = !conTitulo || (maxWidth >= 640.dp && maxHeight < 480.dp)
         val anchoBarra = (maxWidth * 0.34f).coerceIn(340.dp, 420.dp)
         val altoBarra = (maxHeight * 0.5f).coerceAtMost(420.dp)
         // En una pantalla apaisada muy pequeña no caben los dos: la barra va por encima.
@@ -160,7 +168,7 @@ internal fun ConBarraDerecha(
                         .then(fondo),
                 ) {
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    BarraDeTextos(vm, onAbrirVersiculo)
+                    BarraDeTextos(vm, conTitulo, onAbrirVersiculo)
                 }
             } else {
                 Column(
@@ -172,7 +180,7 @@ internal fun ConBarraDerecha(
                         .then(fondo),
                 ) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    BarraDeTextos(vm, onAbrirVersiculo)
+                    BarraDeTextos(vm, conTitulo, onAbrirVersiculo)
                 }
             }
         }
@@ -211,6 +219,7 @@ private fun filasDe(secciones: List<SeccionCitada>, plegadas: Set<Int>): List<Fi
 @Composable
 private fun BarraDeTextos(
     vm: ReunionesViewModel,
+    conTitulo: Boolean,
     onAbrirVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
 ) {
     val panel by vm.panel.collectAsStateWithLifecycle()
@@ -231,7 +240,7 @@ private fun BarraDeTextos(
     }
 
     Column(Modifier.fillMaxSize()) {
-        BarraAzul { Row(
+        if (conTitulo) BarraAzul { Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 24.dp, end = 12.dp),
         ) {
@@ -252,6 +261,7 @@ private fun BarraDeTextos(
         } }
         val alcance = rememberCoroutineScope()
         // El título de la sección, fijo arriba, tapa el principio de la lista.
+        DisposableEffect(vm) { onDispose(vm::soltarPanel) }
         val centrador = recordarCentrador(vm.listaDelPanel, tapado = tope)
         CompositionLocalProvider(LocalCentrador provides centrador) { ConLetraElegida { LazyColumn(
             state = vm.listaDelPanel,

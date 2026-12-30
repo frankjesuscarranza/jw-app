@@ -1,5 +1,6 @@
 package es.frank.jwtablet.biblioteca
 
+import androidx.compose.runtime.DisposableEffect
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.Portadas
 import es.frank.jwtablet.citas.PortadaDe
@@ -116,6 +117,7 @@ fun BibliotecaScreen(
         transitionSpec = { (fadeIn(tween(170)) togetherWith ExitTransition.None).using(null) },
         label = "biblioteca",
     ) { actual ->
+        DisposableEffect(actual) { onDispose(actual::soltar) }
         if (actual.esCapitulo) {
             LecturaDeCapitulo(vm, actual, onAbrirVersiculo)
         } else {

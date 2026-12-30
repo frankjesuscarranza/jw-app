@@ -81,8 +81,20 @@ class Pagina(
     /** La ruta con que se abrió: no cambia al pasar de una vista a otra. */
     internal val origen = ruta
 
-    val lista = LazyListState()
-    val rejilla = LazyGridState()
+    var lista by mutableStateOf(LazyListState())
+        private set
+    var rejilla by mutableStateOf(LazyGridState())
+        private set
+
+    /**
+     * Al quitarse de la pantalla. La posición de una lista se queda agarrada a la última pantalla
+     * que la enseñó, y con ella a la ventana entera, aunque ya no exista: girar la tablet dejaba
+     * la anterior en memoria. Aquí se guarda solo por dónde iba.
+     */
+    fun soltar() {
+        lista = LazyListState(lista.firstVisibleItemIndex, lista.firstVisibleItemScrollOffset)
+        rejilla = LazyGridState(rejilla.firstVisibleItemIndex, rejilla.firstVisibleItemScrollOffset)
+    }
 
     /** Los textos ya convertidos de HTML, por bloque: volver a pasar por uno no lo repite. */
     internal val textos = HashMap<String, AnnotatedString>()
