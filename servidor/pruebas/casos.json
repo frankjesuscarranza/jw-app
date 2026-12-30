@@ -40,5 +40,5 @@
     { "nombre": "cita", "servicio": "wolLibraryService.getCite", "ruta": "/wol/bc/r4/lp-s/9/0/1", "app": "wol-cite" },
     { "nombre": "extracto", "servicio": "wolExtractService.getExtract", "ruta": "/wol/pc/r4/lp-s/9/0/0", "app": "wol-extract" }
   ],
-  "reuniones": { "anio": 2026, "semana": 52, "huella": "510715cc26b9a06badd4dda2fecd5355338f4c956a4bf63bd2da0e0fc4903910" }
+  "reuniones": { "anio": 2026, "semana": 52, "huella": "2640b559dbfbf6d8afb8b9eb6d17299f9586eb26feda06e481485d9814ad854c" }
 }

@@ -237,10 +237,13 @@ data class BookInfo(
     val infoUrl: String? = null,
 )
 
-/** Una entrada del programa de Vida y Ministerio: bloque, punto o canción. */
+/** Una entrada del programa de Vida y Ministerio o del artículo de La Atalaya. */
 @Serializable
 data class MeetingPart(
-    /** «seccion» (TESOROS DE LA BIBLIA…), «punto» o «cancion». */
+    /**
+     * «seccion» (TESOROS DE LA BIBLIA…), «punto» o «cancion»; y en el artículo, «pregunta»,
+     * «parrafo», «imagen», «recuadro» (con sus párrafos en [body]) o «nota» al pie.
+     */
     val type: String,
     val text: String,
     /** La duración tal como viene («10 mins.»), vacía si no hay. */

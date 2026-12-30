@@ -82,7 +82,7 @@ internal suspend fun cargarCita(api: Api, ref: MeetingRef): CitaAbierta {
     var fallo: String? = null
     for (ruta in ref.path.split(',')) {
         val r = api.getCached(
-            "/api/v1/wol-extract?langwritten=${Api.CODIGO}&path=${java.net.URLEncoder.encode(ruta, "UTF-8")}&v=2",
+            "/api/v1/wol-extract?langwritten=${Api.CODIGO}&path=${java.net.URLEncoder.encode(ruta, "UTF-8")}&v=3",
             30 * Api.DIA,
         )
         // El parseo, fuera del hilo principal: el diálogo está animándose mientras carga.
@@ -266,7 +266,7 @@ class ReunionesViewModel(app: Application) : AndroidViewModel(app) {
             val anio = lunes.get(campos.weekBasedYear())
             val numero = lunes.get(campos.weekOfWeekBasedYear())
             val r = api.getCached(
-                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=11",
+                "/api/v1/meetings?langwritten=${Api.CODIGO}&year=$anio&week=$numero&v=12",
                 30 * Api.DIA,
             )
             // El JSON de la semana trae el artículo entero de La Atalaya: decodificarlo

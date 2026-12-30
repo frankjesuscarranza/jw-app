@@ -35,6 +35,33 @@ class ReunionesWolTest {
         assertEquals(emptyList<Int>(), programa.first { it.text.startsWith("3.") }.questions)
     }
 
+    // ── Lo que no es texto corrido del artículo ──
+
+    @Test
+    fun `el recuadro va aparte y lo que sigue vuelve al articulo`() {
+        val partes = ReunionesWol.articulo(
+            """
+            <h2>PRIMER APARTADO</h2>
+            <p class="sb">Antes del recuadro.</p>
+            <div id="tt1" class="boxSupplement x"><aside>
+              <h2>Un recuadro</h2><p>Uno.</p><p>Dos.</p>
+            </aside></div>
+            <p class="sb">Después del recuadro.</p>
+            """,
+        )
+        assertEquals(listOf("seccion", "parrafo", "recuadro", "parrafo"), partes.map { it.type })
+        assertEquals("Un recuadro", partes[2].text)
+        assertEquals(listOf("Uno.", "Dos."), partes[2].body)
+    }
+
+    @Test
+    fun `las notas al pie no se toman por parrafos`() {
+        val partes = ReunionesWol.articulo(
+            """<p class="sb">El texto.</p><div class="groupFootnote"><p>La aclaración.</p></div>""",
+        )
+        assertEquals(listOf("parrafo", "nota"), partes.map { it.type })
+    }
+
     // ── La página semanal ──
 
     @Test

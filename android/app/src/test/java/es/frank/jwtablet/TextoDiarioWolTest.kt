@@ -72,6 +72,14 @@ class TextoDiarioWolTest {
     // ── El extracto de la fuente (wol/pc) ──
 
     @Test
+    fun `el extracto conserva las citas cortas de solo cifras`() {
+        val extracto = TextoDiarioWol.extracto(
+            """<p id="p1" data-pid="1" class="sb">Lea los versículos <a href="/wol/bc/r4/lp-s/1/0/0" class="b">6</a> y <a href="/wol/bc/r4/lp-s/1/1/0" class="b">9</a>.</p>""",
+        )
+        assertTrue(extracto, extracto.contains("6 y 9"))
+    }
+
+    @Test
     fun `el extracto salta la pregunta y los campos del formulario`() {
         val extracto = TextoDiarioWol.extracto(fixture("wol-pc.html"))
         assertTrue(extracto.isNotEmpty())

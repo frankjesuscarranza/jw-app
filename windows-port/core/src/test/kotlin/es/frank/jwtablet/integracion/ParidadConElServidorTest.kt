@@ -67,7 +67,7 @@ class ParidadConElServidorTest {
     fun `las reuniones de una semana salen igual que en el servidor`() {
         val datos = CasosDePrueba.datos.getValue("reuniones").jsonObject
         fun campo(clave: String) = datos.getValue(clave).jsonPrimitive.content
-        val semana = pedir("/api/v1/meetings?langwritten=S&year=${campo("anio")}&week=${campo("semana")}&v=11")
+        val semana = pedir("/api/v1/meetings?langwritten=S&year=${campo("anio")}&week=${campo("semana")}&v=12")
         val huella = MessageDigest.getInstance("SHA-256")
             .digest(CasosDePrueba.lineas(semana).joinToString("\n").toByteArray())
             .joinToString("") { "%02x".format(it) }

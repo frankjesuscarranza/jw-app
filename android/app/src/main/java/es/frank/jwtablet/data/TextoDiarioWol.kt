@@ -25,6 +25,9 @@ object TextoDiarioWol {
     private val NUMERO_DE_VERSICULO = Regex("<(a|span) [^>]*class=\"[^\"]*\\bvl\\b[^\"]*\"[^>]*>[\\s\\S]*?</\\1>")
     private val CAMPO_DE_FORMULARIO = Regex("<(div|label|textarea)[^>]*class=\"[^\"]*(gen-field|screenReaderText)[^\"]*\"[\\s\\S]*?</\\1>")
     private val ETIQUETAS = Regex("<[^>]+>")
+    /** «9» en «los versículos 6 y 9»: corto, pero es una cita y no una llamada de nota. */
+    private val CITA_CORTA = Regex("href=\"/wol/(?:bc|pc)/")
+    private val SOLO_CIFRAS = Regex("\\d+")
     private val ESPACIOS = Regex("[\\s\u00A0]+")
     private val ESPACIOS_ANTE_CIERRE = Regex("\\s+</p>")
     private val NUMERO_DE_PAGINA = Regex("<span[^>]*class=\"pageNum\"[^>]*></span>")
@@ -84,7 +87,11 @@ object TextoDiarioWol {
             val texto = stripTags(
                 p.groupValues[1]
                     .replace(NUMERO_DE_PARRAFO, "")
-                    .replace(ENLACE) { if (it.groupValues[2].length <= 2) "" else it.groupValues[2] }
+                    .replace(ENLACE) {
+                        val (atributos, interior) = it.destructured
+                        val esCita = SOLO_CIFRAS.matches(interior) && CITA_CORTA.containsMatchIn(atributos)
+                        if (interior.length <= 2 && !esCita) "" else interior
+                    }
             ).replace("*", "").trim()
             if (texto.isNotEmpty() && texto !in parrafos) parrafos.add(texto)
         }

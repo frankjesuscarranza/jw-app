@@ -84,6 +84,9 @@ const CAMPO_DE_RESPUESTA = /^\s*<div class="gen-field"/
 // El enlace a un vídeo: «…/finder?lank=pub-jwb-115_7_VIDEO&amp;wtlocale=S».
 const VIDEO = /href="https:\/\/www\.jw\.org\/finder\?[^"]*?lank=([\w-]+_VIDEO)/g
 const BLOQUE_O_PARRAFO = /<(h2|p|figure)([^>]*)>([\s\S]*?)<\/\1>/g
+// Un recuadro del artículo: va en su `aside`, y lo que sigue ya es otra vez el artículo.
+const RECUADRO = /<div [^>]*class="[^"]*boxSupplement[^"]*"[^>]*>\s*<aside[\s\S]*?<\/aside>/g
+const GRUPO_DE_NOTAS = /<div [^>]*class="[^"]*groupFootnote/
 const CLASE = /class="([^"]*)"/
 const ESPACIOS = /[\s ]+/g
 
@@ -250,12 +253,19 @@ const atalaya = (contenidoW: string, titulo: string): WatchtowerStudy => {
   }
 }
 
-/** El artículo de estudio entero: subtítulos, preguntas, párrafos e ilustraciones. */
+/** El artículo de estudio entero: subtítulos, preguntas, párrafos, ilustraciones, recuadros y notas. */
 const articulo = (contenidoW: string, host: string): MeetingPart[] => {
   const cuerpo = contenidoW.replace(CABECERA, '').replace(NUMERO_DE_PARRAFO, '')
   const partes: MeetingPart[] = []
+  const recuadros = [...cuerpo.matchAll(RECUADRO)].map((m) => ({
+    desde: m.index,
+    hasta: m.index + m[0].length,
+    parte: null as MeetingPart | null
+  }))
+  const notas = GRUPO_DE_NOTAS.exec(cuerpo)?.index ?? cuerpo.length
   for (const m of cuerpo.matchAll(BLOQUE_O_PARRAFO)) {
     const [, etiqueta, atributos, interior] = m
+    const recuadro = recuadros.find((r) => m.index >= r.desde && m.index < r.hasta)
     if (etiqueta === 'figure') {
       const [imagen, pie] = imagenDe(m[0], host)
       if (imagen) {
@@ -268,8 +278,32 @@ const articulo = (contenidoW: string, host: string): MeetingPart[] => {
     if (clase.includes('themeScrp') || clase.includes('pubRefs') || clase.includes('contextTtl')) continue
     const texto = limpiar(interior.replace(NOTA_AL_PIE, ''))
     if (!texto) continue
+    if (recuadro) {
+      // El primer bloque del recuadro es su título; los demás se le van sumando.
+      if (recuadro.parte) recuadro.parte.body.push(texto)
+      else {
+        const esTitulo = etiqueta === 'h2'
+        recuadro.parte = {
+          ...PARTE_VACIA,
+          type: 'recuadro',
+          text: esTitulo ? texto : '',
+          body: esTitulo ? [] : [texto]
+        }
+        partes.push(recuadro.parte)
+      }
+      continue
+    }
+    // Las del repaso final no llevan la clase, pero sí el campo para responder.
+    const esPregunta =
+      clase.split(' ').includes('qu') || CAMPO_DE_RESPUESTA.test(cuerpo.slice(m.index + m[0].length))
     const type =
-      etiqueta === 'h2' ? 'seccion' : clase.split(' ').includes('qu') ? 'pregunta' : 'parrafo'
+      etiqueta === 'h2'
+        ? 'seccion'
+        : m.index > notas
+          ? 'nota'
+          : esPregunta
+            ? 'pregunta'
+            : 'parrafo'
     partes.push({ ...PARTE_VACIA, type, text: texto })
   }
   return partes
@@ -284,7 +318,7 @@ const wolOptions = {
 }
 
 /**
- * Baja y parsea la semana entera; cacheada un día. La «v11» de la clave debe ir
+ * Baja y parsea la semana entera; cacheada un día. La «v12» de la clave debe ir
  * a la par con la `v` que manda la app en la ruta /meetings.
  */
 const fetchWeek = defineCachedFunction(
@@ -354,7 +388,7 @@ const fetchWeek = defineCachedFunction(
   },
   {
     getKey: (langwritten: JwLangCode, year: number, week: number) =>
-      `v11-${langwritten}-${year}-${week}`,
+      `v12-${langwritten}-${year}-${week}`,
     maxAge: 60 * 60 * 24,
     name: 'meetingsWolService.fetchWeek'
   }

@@ -14,6 +14,9 @@ const PARRAFO = /<p [^>]*>([\s\S]*?)<\/p>/g
 const CLASE_DE_PARRAFO = /<p [^>]*class="([^"]*)"/
 const NUMERO_DE_PARRAFO = /<span[^>]*class="parNum"[^>]*>[\s\S]*?<\/sup><\/strong><\/span>\s*/g
 const ENLACE = /<a ([^>]*)>([\s\S]*?)<\/a>/g
+// «9» en «los versículos 6 y 9»: corto, pero es una cita y no una llamada de nota.
+const CITA_CORTA = /href="\/wol\/(?:bc|pc)\//
+const SOLO_CIFRAS = /^\d+$/
 const ETIQUETAS = /<[^>]+>/g
 const ESPACIOS = /[\s ]+/g
 
@@ -40,7 +43,10 @@ export const parrafosDeExtracto = (pcContent: string): string[] => {
     const texto = stripTags(
       p[1]
         .replace(NUMERO_DE_PARRAFO, '')
-        .replace(ENLACE, (_, _attrs: string, inner: string) => (inner.length <= 2 ? '' : inner))
+        .replace(ENLACE, (_, attrs: string, inner: string) => {
+          const esCita = SOLO_CIFRAS.test(inner) && CITA_CORTA.test(attrs)
+          return inner.length <= 2 && !esCita ? '' : inner
+        })
     )
       .replace(/\*/g, '')
       .trim()
@@ -87,7 +93,7 @@ const fetchExtract = defineCachedFunction(
     }
   },
   {
-    getKey: (langwritten: JwLangCode, path: string) => `v2-${langwritten}-${path}`,
+    getKey: (langwritten: JwLangCode, path: string) => `v3-${langwritten}-${path}`,
     maxAge: 60 * 60 * 24 * 30,
     name: 'wolExtractService.fetchExtract'
   }

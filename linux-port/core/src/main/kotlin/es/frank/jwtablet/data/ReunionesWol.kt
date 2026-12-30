@@ -42,6 +42,9 @@ object ReunionesWol {
     /** El enlace a un vídeo: «…/finder?lank=pub-jwb-115_7_VIDEO&amp;wtlocale=S». */
     private val VIDEO = Regex("href=\"https://www\\.jw\\.org/finder\\?[^\"]*?lank=([\\w-]+_VIDEO)")
     private val BLOQUE_O_PARRAFO = Regex("<(h2|p|figure)([^>]*)>([\\s\\S]*?)</\\1>")
+    /** Un recuadro del artículo: va en su `aside`, y lo que sigue ya es otra vez el artículo. */
+    private val RECUADRO = Regex("<div [^>]*class=\"[^\"]*boxSupplement[^\"]*\"[^>]*>\\s*<aside[\\s\\S]*?</aside>")
+    private val GRUPO_DE_NOTAS = Regex("<div [^>]*class=\"[^\"]*groupFootnote")
     private val ESPACIOS = Regex("[\\s\\u00a0]+")
 
     private fun limpiar(html: String): String =
@@ -174,15 +177,20 @@ object ReunionesWol {
 
     /**
      * El artículo de estudio entero, en orden: subtítulos («seccion»), preguntas
-     * («pregunta»), párrafos («parrafo») e ilustraciones («imagen», con la
-     * dirección en `image` y el pie en el texto). Fuera el encabezado (tema y
+     * («pregunta»), párrafos («parrafo»), ilustraciones («imagen», con la
+     * dirección en `image` y el pie en el texto), recuadros («recuadro», con sus
+     * párrafos en `body`) y notas al pie («nota»). Fuera el encabezado (tema y
      * canción van aparte) y las referencias de publicación.
      */
     fun articulo(contenidoW: String, host: String = ""): List<MeetingPart> {
         val cuerpo = NUMERO_DE_PARRAFO.replace(CABECERA.replace(contenidoW, ""), "")
         val partes = mutableListOf<MeetingPart>()
+        val recuadros = RECUADRO.findAll(cuerpo).map { it.range }.toList()
+        val notas = GRUPO_DE_NOTAS.find(cuerpo)?.range?.first ?: cuerpo.length
+        var recuadroAbierto: IntRange? = null
         for (m in BLOQUE_O_PARRAFO.findAll(cuerpo)) {
             val (etiqueta, atributos, interior) = m.destructured
+            val recuadro = recuadros.firstOrNull { m.range.first in it }
             if (etiqueta == "figure") {
                 val (imagen, pie) = imagenDe(m.value, host)
                 if (imagen.isNotEmpty()) {
@@ -195,9 +203,24 @@ object ReunionesWol {
             if ("themeScrp" in clase || "pubRefs" in clase || "contextTtl" in clase) continue
             val texto = limpiar(NOTA_AL_PIE.replace(interior, ""))
             if (texto.isEmpty()) continue
+            if (recuadro != null) {
+                // El primer bloque del recuadro es su título; los demás se le van sumando.
+                if (recuadro != recuadroAbierto) {
+                    recuadroAbierto = recuadro
+                    partes += if (etiqueta == "h2") MeetingPart("recuadro", texto)
+                    else MeetingPart("recuadro", "", body = listOf(texto))
+                } else {
+                    val i = partes.indexOfLast { it.type == "recuadro" }
+                    partes[i] = partes[i].copy(body = partes[i].body + texto)
+                }
+                continue
+            }
+            // Las del repaso final no llevan la clase, pero sí el campo para responder.
+            val esPregunta = "qu" in clase.split(" ") || CAMPO_DE_RESPUESTA.matchesAt(cuerpo, m.range.last + 1)
             partes += when {
                 etiqueta == "h2" -> MeetingPart("seccion", texto)
-                "qu" in clase.split(" ") -> MeetingPart("pregunta", texto)
+                m.range.first > notas -> MeetingPart("nota", texto)
+                esPregunta -> MeetingPart("pregunta", texto)
                 else -> MeetingPart("parrafo", texto)
             }
         }
