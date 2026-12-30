@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -28,11 +29,19 @@ dependencies {
 
 val versionApp = "0.6.34"
 
+// Del módulo de idiomas, solo los de la app y no los cientos que trae.
+tasks.withType<AbstractJLinkTask>().configureEach {
+    freeArgs.add("--include-locales=es,ca,en")
+}
+
 compose.desktop {
     application {
         mainClass = "es.frank.jwtablet.desktop.MainKt"
         jvmArgs += listOf(
             "-Dfile.encoding=UTF-8",
+            // Cada diez segundos devuelve al sistema la memoria nativa (imágenes, letras) que ya
+            // no usa: sin esto Linux se la guarda y la app parece ocupar un tercio más.
+            "-XX:TrimNativeHeapInterval=10000",
         )
         buildTypes.release.proguard {
             isEnabled.set(false)
@@ -49,6 +58,7 @@ compose.desktop {
                 "java.net.http",
                 "java.security.jgss",
                 "jdk.crypto.ec",
+                "jdk.localedata", // los días y los meses en español y en catalán
                 "jdk.unsupported",
             )
             linux {

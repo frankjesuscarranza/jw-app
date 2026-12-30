@@ -27,3 +27,14 @@ cd windows-port
 # Generar instalador .exe y .msi para Windows (en un host Windows)
 .\gradlew.bat :desktop:packageReleaseExe :desktop:packageReleaseMsi
 ```
+
+## Probar lo que se publica
+
+`:desktop:run` usa el Java completo del equipo; la app publicada lleva uno recortado. Lo que
+dependa de módulos de Java (idiomas, red) hay que mirarlo en el paquete:
+
+```bash
+./gradlew :desktop:createReleaseDistributable
+```
+
+Queda en `desktop/build/compose/binaries/main-release/app/`.

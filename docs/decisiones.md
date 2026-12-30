@@ -201,3 +201,29 @@ jw.org. Se podían haber añadido a la respuesta del servidor, pero entonces qui
 uno sin actualizar seguiría sin verlas, y el servidor tendría que comprobar cada imagen
 antes de darla. La dirección se deduce del símbolo, así que la app la prueba al pintar la
 fila y, si no llega, pone el icono.
+
+## El APK se publica optimizado, pero sin cambiar nombres (dic 2026)
+
+R8 quita lo que no se usa y deja el APK en 2,8 MB en vez de 11,3; con el perfil
+(`baseline-prof.txt`) Android compila nuestro código al instalar en lugar de ir
+aprendiéndolo. Los nombres no se ofuscan (`-dontobfuscate`): el código es público, los
+errores se siguen leyendo y hay nombres de enumerados guardados en los ajustes de la gente,
+que con otro nombre se perderían.
+
+## La app de Linux espera un momento antes de apagarse (dic 2026)
+
+Unas 5 de cada 100 veces, al cerrar la ventana el proceso se quedaba vivo, sin ventana y con
+unos 440 MB. Java se apagaba mientras atendía un aviso tardío de X11 y libGLX esperaba para
+siempre su candado. Ni `exitProcess` ni `halt` lo evitan, porque los dos pasan por ahí; lo
+que funciona es recoger los avisos pendientes antes de salir (`vaciarAvisosDeVentana`, en
+`Main.kt`): 0 de 100. Cuesta una décima, ya sin ventana. En Windows no hay X11 y no hace falta.
+
+## El Java que va dentro de la app de PC lleva sus idiomas (dic 2026)
+
+El paquete solo incluye los módulos de Java que se le piden. Sin `jdk.localedata`, los días y
+los meses salen en inglés («Tue 29 de Dec»), y solo en la app publicada: con
+`:desktop:run` se usa el Java completo y no se ve. Se añade con solo español, catalán e
+inglés, que es 1 MB. También en Linux, `-XX:TrimNativeHeapInterval` devuelve al sistema la
+memoria nativa que ya no se usa: tras un rato de uso, unos 410 MB en vez de 570.
+
+Un archivo de clases precargadas (CDS) se probó y se descartó: ahorra 40 ms de 1.200.

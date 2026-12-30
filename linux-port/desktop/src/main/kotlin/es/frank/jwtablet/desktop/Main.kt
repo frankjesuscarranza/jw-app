@@ -1,5 +1,8 @@
 package es.frank.jwtablet.desktop
 
+import kotlin.system.exitProcess
+import java.awt.Toolkit
+import androidx.compose.ui.window.ApplicationScope
 import es.frank.jwtablet.ui.azulDeBarra
 import es.frank.jwtablet.ui.LocalOscuro
 import androidx.compose.animation.AnimatedContent
@@ -119,7 +122,27 @@ import jw_app_linux.desktop.generated.resources.ic_reuniones
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.painterResource
 
-fun main() = application {
+fun main() {
+    application(exitProcessOnExit = false) { Aplicacion() }
+    vaciarAvisosDeVentana()
+    exitProcess(0)
+}
+
+/**
+ * Al cerrar la ventana, el sistema (X11) aún puede avisar de algo suyo. Si Java se apaga
+ * mientras atiende ese aviso, la biblioteca gráfica espera para siempre un candado que ya nadie
+ * suelta, y la app se queda sin ventana pero ocupando memoria. Por eso se atienden antes de
+ * salir: `sync` recoge los pendientes, y la pausa da tiempo a los que provoquen esos.
+ */
+private fun vaciarAvisosDeVentana() {
+    repeat(3) {
+        Toolkit.getDefaultToolkit().sync()
+        Thread.sleep(40)
+    }
+}
+
+@Composable
+private fun ApplicationScope.Aplicacion() {
     val entorno = remember { crearEntornoLinux().also {
             Apariencia.preparar(it.preferencias)
             DiasDeReunion.preparar(it.preferencias)
