@@ -96,6 +96,7 @@ import es.frank.jwtablet.ui.AtajoDeBuscar
 import es.frank.jwtablet.ui.NavegacionAtras
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.reuniones.DiasDeReunion
 import es.frank.jwtablet.ui.Apariencia
 import es.frank.jwtablet.ui.enOscuro
 import es.frank.jwtablet.ui.fondoDe
@@ -119,7 +120,11 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.painterResource
 
 fun main() = application {
-    val entorno = remember { crearEntornoLinux().also { Apariencia.preparar(it.preferencias) } }
+    val entorno = remember { crearEntornoLinux().also {
+            Apariencia.preparar(it.preferencias)
+            DiasDeReunion.preparar(it.preferencias)
+        }
+    }
     remember(entorno) {
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)

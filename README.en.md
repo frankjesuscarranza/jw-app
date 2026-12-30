@@ -42,6 +42,7 @@ What the tablet app already does (boxes get ticked as things land):
 - [x] In three languages: Spanish, English and Catalan (interface and content)
 - [ ] Study — open section: “Build your own version”
 - [x] Meetings: the week with its Life and Ministry program and the Watchtower Study, with their illustrations and your own preparation comments on each question
+- [x] The day of each meeting, chosen in Settings: the tab says “Tuesday, December 29” instead of the week
 - [x] Meeting videos, with a preview and a built-in player
 - [x] Citation bubble: press and hold a scripture or publication (on desktop, hover over it) to see what it says, then copy or share it
 - [x] Updates: the app notices new versions and installs them from the releases

@@ -3,8 +3,10 @@ package es.frank.jwtablet.ui
 import es.frank.jwtablet.data.Orden
 import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.data.EraDeLibro
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
 /**
@@ -30,6 +32,14 @@ object T {
     val inicio get() = t("Inicio", "Home", "Inici")
     val biblia get() = t("Biblia", "Bible", "Bíblia")
     val reuniones get() = t("Reuniones", "Meetings", "Reunions")
+    val vidaYMinisterio get() = t("Vida y Ministerio", "Life and Ministry", "Vida i predicació")
+    val estudioAtalaya get() = t("Estudio de La Atalaya", "Watchtower Study", "Estudi de La Torre de Guaita")
+    val diasExplica get() = t(
+        "Elige qué día tienes cada una y la pestaña Reuniones dirá la fecha en vez de la semana.",
+        "Choose the day of each one and the Meetings tab will show its date instead of the week.",
+        "Tria quin dia tens cadascuna i la pestanya Reunions dirà la data en comptes de la setmana.",
+    )
+    val sinElegir get() = t("Sin elegir", "Not set", "Sense triar")
     val estaSemana get() = t("Esta semana", "This week", "Aquesta setmana")
     val semanaAnterior get() = t("Semana anterior", "Previous week", "Setmana anterior")
     val semanaSiguiente get() = t("Semana siguiente", "Next week", "Setmana següent")
@@ -181,6 +191,32 @@ object T {
             else -> fecha.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-ES")))
         }
         return texto.replaceFirstChar { it.uppercase() }
+    }
+
+    /** El nombre de un día de la semana: «Martes». */
+    fun dia(dia: DayOfWeek): String = dia.getDisplayName(
+        TextStyle.FULL,
+        if (en) Locale.ENGLISH else if (ca) LOCALE_CA else Locale.forLanguageTag("es-ES"),
+    ).replaceFirstChar { it.uppercase() }
+
+    /**
+     * Los días de reunión de una semana: «Martes 5 y domingo 10 de enero», o con los dos meses
+     * si cae entre uno y otro. Con uno solo elegido, ese; sin ninguno, null. En [corta], para
+     * una pantalla estrecha, los dos van abreviados: «Mar 5 y dom 10 ene».
+     */
+    fun diasDeReunion(fechas: List<LocalDate>, corta: Boolean = false): String? {
+        val (primera, segunda) = fechas.distinct().sorted().let { (it.firstOrNull() ?: return null) to it.getOrNull(1) }
+        if (segunda == null) return fechaLarga(primera)
+        if (en) {
+            val formato = DateTimeFormatter.ofPattern(if (corta) "EEE, MMM d" else "EEEE, MMMM d", Locale.ENGLISH)
+            return "${primera.format(formato)} and ${segunda.format(formato)}"
+        }
+        val local = if (ca) LOCALE_CA else Locale.forLanguageTag("es-ES")
+        val dia = if (corta) "EEE d" else "EEEE d"
+        val mes = if (corta) " MMM" else if (ca) " MMMM" else " 'de' MMMM"
+        val conMes = DateTimeFormatter.ofPattern(dia + mes, local)
+        val inicio = if (primera.month == segunda.month) DateTimeFormatter.ofPattern(dia, local) else conMes
+        return "${primera.format(inicio)} ${if (ca) "i" else "y"} ${segunda.format(conMes)}".replaceFirstChar { it.uppercase() }
     }
 
     // Biblia

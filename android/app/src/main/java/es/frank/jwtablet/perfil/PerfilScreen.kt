@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.reuniones.DiasDeReunion
+import es.frank.jwtablet.reuniones.Reunion
 import es.frank.jwtablet.ui.Apariencia
 import es.frank.jwtablet.ui.SelectorDeLetra
 import es.frank.jwtablet.ui.Tema
@@ -65,6 +67,7 @@ import es.frank.jwtablet.data.Api
 import es.frank.jwtablet.inicio.InicioViewModel
 import es.frank.jwtablet.navegacion.Historial
 import es.frank.jwtablet.ui.Literata
+import java.time.DayOfWeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -157,6 +160,19 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                 Tema.entries.forEach { tema ->
                     FilaElegible(nombre = T.tema(tema), elegido = Apariencia.tema == tema) { Apariencia.elegirTema(tema) }
                 }
+            }
+
+            Etiqueta(T.reuniones, Modifier.padding(top = 28.dp))
+            Tarjeta {
+                Text(
+                    text = T.diasExplica,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+                FilaDeDia(T.vidaYMinisterio, Reunion.VIDA_Y_MINISTERIO)
+                Separador()
+                FilaDeDia(T.estudioAtalaya, Reunion.ATALAYA)
             }
 
             Etiqueta(T.idiomaDeLaApp, Modifier.padding(top = 28.dp))
@@ -585,4 +601,44 @@ private fun Etiqueta(texto: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
+}
+
+/** Una reunión y, a la derecha, el día de la semana en que se tiene. */
+@Composable
+private fun FilaDeDia(nombre: String, reunion: Reunion) {
+    var abierto by remember { mutableStateOf(false) }
+    val elegido = DiasDeReunion.de(reunion)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(nombre, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Box {
+            TextButton(onClick = { abierto = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text(elegido?.let(T::dia) ?: T.sinElegir)
+                Icon(
+                    painterResource(R.drawable.ic_desplegar),
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 4.dp).size(18.dp),
+                )
+            }
+            DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+                (listOf<DayOfWeek?>(null) + DayOfWeek.entries).forEach { dia ->
+                    DropdownMenuItem(
+                        text = { Text(dia?.let(T::dia) ?: T.sinElegir) },
+                        trailingIcon = if (dia == elegido) {
+                            {
+                                Icon(
+                                    painterResource(R.drawable.ic_hecho),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else null,
+                        onClick = {
+                            abierto = false
+                            DiasDeReunion.elegir(reunion, dia)
+                        },
+                    )
+                }
+            }
+        }
+    }
 }

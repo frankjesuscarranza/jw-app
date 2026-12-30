@@ -140,6 +140,7 @@ import es.frank.jwtablet.ui.LocalOscuro
 import es.frank.jwtablet.ui.anunciaPlegado
 import androidx.compose.ui.unit.Dp
 import es.frank.jwtablet.ui.rememberPulso
+import java.time.LocalDate
 
 /** Los tonos de los tres bloques de Vida y Ministerio, como en jw.org pero apagados. */
 private val TESOROS @Composable get() = segunElTema(Color(0xFF2F7378), Color(0xFF7CC0C4))
@@ -225,6 +226,7 @@ fun ReunionesScreen(
 
                 else -> Portada(
                     semana = semana,
+                    lunes = ui.lunes,
                     onVidaYMinisterio = { vm.abrir(ReunionesViewModel.VIDA_Y_MINISTERIO) },
                     onAtalaya = { vm.abrir(ReunionesViewModel.ATALAYA) },
                 )
@@ -264,9 +266,16 @@ private fun BarraDeReuniones(ui: ReunionesUi, vm: ReunionesViewModel) {
                     Spacer(Modifier.width(6.dp))
                 }
                 Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
-                    // En grande, lo que se está viendo; en pequeño, de cuándo es. En la portada lo
-                    // que se está viendo es la semana.
-                    val semana = ui.semana?.week?.let(FechaDeEntrada::sinAnio)
+                    // En grande, lo que se está viendo; en pequeño, de cuándo es: el día de la
+                    // reunión si se ha elegido en Ajustes, y si no la semana. En la portada lo que
+                    // se está viendo es eso mismo.
+                    val vistas = when {
+                        enPrograma -> listOf(Reunion.VIDA_Y_MINISTERIO)
+                        ui.pantalla != null -> listOf(Reunion.ATALAYA)
+                        else -> Reunion.entries
+                    }
+                    val semana = T.diasDeReunion(vistas.mapNotNull { DiasDeReunion.fecha(it, ui.lunes) }, corta = estrecha)
+                        ?: ui.semana?.week?.let(FechaDeEntrada::sinAnio)
                     val reunion = (if (enPrograma) ui.semana?.vmTitle else if (ui.pantalla != null) ui.semana?.wtTitle else null)
                         ?.ifEmpty { null }
                     if (semana != null) {
@@ -348,13 +357,19 @@ private fun TarjetasDePortada(tarjeta: @Composable (deLaAtalaya: Boolean, altoIm
 private const val PROPORCION = 9f / 16f
 
 @Composable
-private fun Portada(semana: MeetingsWeek, onVidaYMinisterio: () -> Unit, onAtalaya: () -> Unit) {
+private fun Portada(
+    semana: MeetingsWeek,
+    lunes: LocalDate,
+    onVidaYMinisterio: () -> Unit,
+    onAtalaya: () -> Unit,
+) {
     TarjetasDePortada { deLaAtalaya, altoImagen, modifier ->
         if (deLaAtalaya) {
             val estudio = semana.wt
             val imagen = remember(estudio) { estudio?.body?.firstOrNull { it.type == "imagen" }?.image.orEmpty() }
             TarjetaPortada(imagen, altoImagen, GRANATE, onAtalaya, modifier) {
                 TituloApartado(semana.wtTitle, GRANATE)
+                DiaDePortada(Reunion.ATALAYA, lunes)
                 if (estudio == null) {
                     Text(
                         T.semanaNoDisponible,
@@ -372,6 +387,7 @@ private fun Portada(semana: MeetingsWeek, onVidaYMinisterio: () -> Unit, onAtala
             val imagen = remember(semana) { semana.vm.firstOrNull { it.image.isNotEmpty() }?.image.orEmpty() }
             TarjetaPortada(imagen, altoImagen, TESOROS, onVidaYMinisterio, modifier) {
                 TituloApartado(semana.vmTitle, TESOROS)
+                DiaDePortada(Reunion.VIDA_Y_MINISTERIO, lunes)
                 if (semana.reading.isNotEmpty()) TituloDePortada(semana.reading)
                 discurso?.let { LineaDePortada(it.text.replace(NUMERO_DE_PUNTO, "")) }
                 semana.vm.firstOrNull { it.type == "cancion" }?.let { FilaConIcono(Res.drawable.ic_cancionero, it.text) }
@@ -381,6 +397,18 @@ private fun Portada(semana: MeetingsWeek, onVidaYMinisterio: () -> Unit, onAtala
 }
 
 private val NUMERO_DE_PUNTO = Regex("^\\d+\\. ")
+
+/** «Martes 29 de diciembre», si se ha elegido en Ajustes el día de esa reunión. */
+@Composable
+private fun DiaDePortada(reunion: Reunion, lunes: LocalDate) {
+    val fecha = DiasDeReunion.fecha(reunion, lunes) ?: return
+    Text(
+        T.fechaLarga(fecha),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 6.dp),
+    )
+}
 
 @Composable
 private fun TituloDePortada(texto: String) {

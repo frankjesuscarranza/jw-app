@@ -10,6 +10,7 @@ import es.frank.jwtablet.biblioteca.BibliotecaViewModel
 import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.reuniones.DiasDeReunion
 import es.frank.jwtablet.ui.Apariencia
 import es.frank.jwtablet.ui.enOscuro
 import es.frank.jwtablet.ui.fondoDe
@@ -121,6 +122,7 @@ class MainActivity : ComponentActivity() {
                 .build()
         )
         Apariencia.preparar(Api.get(this).prefs)
+        DiasDeReunion.preparar(Api.get(this).prefs)
         setContent {
             val oscuro = enOscuro()
             // Antes del primer fotograma y en cada cambio de tema.

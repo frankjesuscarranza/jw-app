@@ -55,6 +55,25 @@ class IdiomaTest {
     }
 
     @Test
+    fun `los dias de reunion de una semana, en los tres idiomas`() {
+        val martes = LocalDate.of(2026, 12, 29)
+        val domingo = LocalDate.of(2027, 1, 3)
+        T.forzarIdioma = "es"
+        assertEquals("Martes 29 de diciembre y domingo 3 de enero", T.diasDeReunion(listOf(martes, domingo)))
+        assertEquals("Martes 5 y domingo 10 de enero", T.diasDeReunion(listOf(domingo.plusWeeks(1), martes.plusWeeks(1))))
+        assertEquals("Martes 29 de diciembre", T.diasDeReunion(listOf(martes)))
+        assertEquals("Martes 29 de diciembre", T.diasDeReunion(listOf(martes, martes)))
+        assertEquals(null, T.diasDeReunion(emptyList()))
+        assertEquals("Mar 29 dic y dom 3 ene", T.diasDeReunion(listOf(martes, domingo), corta = true))
+        assertEquals("Martes 29 de diciembre", T.diasDeReunion(listOf(martes), corta = true))
+        T.forzarIdioma = "en"
+        assertEquals("Tuesday, December 29 and Sunday, January 3", T.diasDeReunion(listOf(martes, domingo)))
+        assertEquals("Tue, Dec 29 and Sun, Jan 3", T.diasDeReunion(listOf(martes, domingo), corta = true))
+        T.forzarIdioma = "cat"
+        assertEquals("Dimarts 5 i diumenge 10 de gener", T.diasDeReunion(listOf(martes.plusWeeks(1), domingo.plusWeeks(1))))
+    }
+
+    @Test
     fun `volver al diario en catalan`() {
         T.forzarIdioma = "cat"
         assertEquals("Torna al text diari d'avui", T.volverAlDiario(LocalDate.of(2026, 12, 27), esHoy = true))

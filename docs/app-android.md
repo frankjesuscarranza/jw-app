@@ -314,7 +314,16 @@ antepasados») y lo deja por donde se iba leyendo.
 Arriba, en la barra azul fija, la semana de lunes a domingo («21-27 de diciembre», sin el
 año, que wol añade cuando la semana cae entre dos: `FechaDeEntrada.sinAnio`), con flechas
 para cambiar de semana y «Esta semana» para volver. Dentro de una reunión, la barra lleva
-su nombre en grande y la semana encima, en pequeño. Debajo, la portada: dos
+su nombre en grande y la semana encima, en pequeño.
+
+Si en Ajustes → Reuniones se ha elegido el **día de cada reunión**, en lugar de la semana sale
+la fecha: «Martes 29 de diciembre y domingo 3 de enero» en la barra, la suya en cada tarjeta y,
+dentro de una reunión, solo la de esa. Por debajo de 600 dp la barra las abrevia («Mar 29 dic y
+dom 3 ene»). Los días viven en `DiasDeReunion` (estado de Compose sobre las preferencias
+`dia_vida_ministerio` y `dia_atalaya`), así que el cambio se ve al momento; los textos los hace
+`T.diasDeReunion`. Con uno solo elegido, la barra dice solo ese; sin ninguno, la semana.
+
+Debajo de la barra, la portada: dos
 tarjetas con imagen, **Vida y Ministerio** (lectura bíblica y canción) y **Estudio de
 La Atalaya** (título del artículo y su texto base). En horizontal van lado a lado y
 en vertical una sobre otra, y la imagen crece con la pantalla para no dejar hueco
@@ -442,7 +451,7 @@ los forks (ver `docs/decisiones.md`).
 ## Ajustes (`perfil/PerfilScreen.kt`)
 
 Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída del
-PackageManager). Tarjetas: Lectura · Idioma de la aplicación · Idioma de la Biblia ·
+PackageManager). Tarjetas: Lectura · Reuniones (el día de cada una) · Idioma de la aplicación · Idioma de la Biblia ·
 Descargas · Servidor · Actualizaciones.
 
 La tarjeta **Actualizaciones** (`data/Actualizador.kt`) compara la versión
