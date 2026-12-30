@@ -1459,11 +1459,14 @@ private fun ParteDeArticulo(parte: MeetingPart) {
 /** Un recuadro del artículo: aparte del texto corrido, con su título y sus párrafos. */
 @Composable
 private fun Recuadro(parte: MeetingPart) {
+    val esquema = MaterialTheme.colorScheme
+    // Va sobre el velo de su sección: en cada tema, el tono que se distingue de él.
+    val fondo = if (LocalOscuro.current) esquema.surfaceContainerHigh else esquema.surfaceContainerLow
     Column(
         Modifier
             .fillMaxWidth()
             .padding(top = 20.dp, bottom = 4.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
+            .background(fondo, RoundedCornerShape(14.dp))
             .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp),
     ) {
         if (parte.text.isNotEmpty()) {
