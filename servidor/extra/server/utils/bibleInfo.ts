@@ -18,10 +18,18 @@ export interface BibleBookInfo {
 
 /**
  * Páginas de la Biblia (edición normal) que tienen la tabla de los libros y su agrupación.
- * Sus direcciones cambian con el idioma; por ahora solo están las de español. Para otros
- * idiomas se devuelven solo los datos de la página «Información sobre…» de cada libro.
+ * Sus direcciones cambian con el idioma: están las de los tres de la app. Para los demás se
+ * devuelven solo los datos de la página «Información sobre…» de cada libro.
  */
 const OVERVIEW_PAGES: Partial<Record<string, { groups: string; table: string }>> = {
+  cat: {
+    groups: 'https://www.jw.org/cat/biblioteca/b%C3%ADblia/nwt/introducci%C3%B3/66-llibres-de-la-biblia/',
+    table: 'https://www.jw.org/cat/biblioteca/b%C3%ADblia/nwt/taula-dels-llibres-de-la-biblia/'
+  },
+  en: {
+    groups: 'https://www.jw.org/en/library/bible/nwt/introduction/66-books-of-the-bible/',
+    table: 'https://www.jw.org/en/library/bible/nwt/books-of-the-bible-list/'
+  },
   es: {
     groups: 'https://www.jw.org/es/biblioteca/biblia/nwt/introduccion/libros-de-la-biblia/',
     table: 'https://www.jw.org/es/biblioteca/biblia/nwt/lista-de-los-libros-de-la-biblia/'
@@ -50,7 +58,7 @@ const fetchOverview = defineCachedFunction(
     return { groups: parseBibleBookGroups(groups), table: parseBibleBooksTable(table) }
   },
   {
-    getKey: (symbol: JwLangSymbol) => `v1-${symbol}`,
+    getKey: (symbol: JwLangSymbol) => `v2-${symbol}`,
     maxAge: 60 * 60 * 24 * 30,
     name: 'bibleInfoService.fetchOverview'
   }
@@ -58,7 +66,7 @@ const fetchOverview = defineCachedFunction(
 
 /** Los «Datos interesantes» de la página de un libro. */
 const fetchFacts = defineCachedFunction(async (url: string) => parseBibleBookFacts(await fetchPage(url)), {
-  getKey: (url: string) => `v1-${url}`,
+  getKey: (url: string) => `v2-${url}`,
   maxAge: 60 * 60 * 24 * 30,
   name: 'bibleInfoService.fetchFacts'
 })

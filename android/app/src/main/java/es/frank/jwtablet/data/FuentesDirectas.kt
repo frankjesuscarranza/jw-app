@@ -351,11 +351,19 @@ object FuentesDirectas {
         return r.body
     }
 
-    /** Páginas con la tabla y los grupos de libros; por ahora solo están las de español. */
+    /** Páginas con la tabla y los grupos de libros: su dirección es distinta en cada idioma. */
     private val PAGINAS_RESUMEN = mapOf(
         "es" to Pair(
             "https://www.jw.org/es/biblioteca/biblia/nwt/lista-de-los-libros-de-la-biblia/",
             "https://www.jw.org/es/biblioteca/biblia/nwt/introduccion/libros-de-la-biblia/",
+        ),
+        "en" to Pair(
+            "https://www.jw.org/en/library/bible/nwt/books-of-the-bible-list/",
+            "https://www.jw.org/en/library/bible/nwt/introduction/66-books-of-the-bible/",
+        ),
+        "cat" to Pair(
+            "https://www.jw.org/cat/biblioteca/b%C3%ADblia/nwt/taula-dels-llibres-de-la-biblia/",
+            "https://www.jw.org/cat/biblioteca/b%C3%ADblia/nwt/introducci%C3%B3/66-llibres-de-la-biblia/",
         ),
     )
 

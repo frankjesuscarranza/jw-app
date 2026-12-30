@@ -42,26 +42,24 @@ object InfoLibros {
     private val DIACRITICOS = Regex("\\p{Mn}")
     private val AEC = Regex("\\ba\\.\\s?e\\.\\s?c\\.")
     private val EC_SUELTA = Regex("(^|[^.\\s])\\s?\\be\\.\\s?c\\.")
-    private val ACABA_EN_CIFRA = Regex("\\d$")
-    private val EC_ESCRITA = Regex("\\be\\. c\\.")
+    private val CIFRA_Y_DUDA = Regex("(\\d)( \\(\\?\\))?$")
+    private val ERA = Regex("a\\. e\\. c\\.|e\\. c\\.|B\\.C\\.E\\.|C\\.E\\.|a\\. n\\. e\\.|n\\. e\\.")
     private val TABLA = Regex("<table[\\s\\S]*?</table>")
     private val CABECERA_TABLA = Regex("<thead[\\s\\S]*?</thead>")
-    private val COLUMNA_COMPLETADO = Regex("COMPLET\\S*\\s*\\([^)]*\\)", RegexOption.IGNORE_CASE)
-    private val COLUMNA_ABARCADO = Regex("ABARCADO\\s*\\([^)]*\\)", RegexOption.IGNORE_CASE)
-    private val AEC_EN_CABECERA = Regex("a\\.\\s?e\\.\\s?c\\.")
-    private val EC_EN_CABECERA = Regex("e\\.\\s?c\\.")
+    private val CELDA_DE_CABECERA = Regex("<t[hd]\\b[\\s\\S]*?</t[hd]>")
     private val FILA = Regex("<tr[\\s\\S]*?</tr>")
     private val CELDA = Regex("<td[\\s\\S]*?</td>")
-    private val NUMEROS_CON_Y = Regex("((?:\\d, )*\\d) y (\\d) ([^\\s,]+)")
-    private val Y_INICIAL = Regex("^\\s*y\\s+")
-    private val Y_ENTRE_NOMBRES = Regex("\\s+y\\s+")
+    private val NUMEROS_CON_Y = Regex("((?:\\d, )*\\d),? (?:y|i|and) (\\d) ([^\\s,]+)")
+    private val Y_INICIAL = Regex("^\\s*(?:y|i|and)\\s+")
+    private val Y_ENTRE_NOMBRES = Regex("\\s+(?:y|i|and)\\s+")
     private val PARENTESIS = Regex("\\([^)]*\\)")
     private val DOS_PUNTOS_FINALES = Regex(":\\s*$")
     private val TITULO_O_PARRAFO = Regex("<(h3|p)\\b([^>]*)>([\\s\\S]*?)</\\1>")
     private val CLASE_SE = Regex("class=\"[^\"]*\\bse\\b")
     private val EMPIEZA_EN_NEGRITA = Regex("^\\s*<strong>")
     private val ACABA_EN_NEGRITA = Regex("</strong>\\s*$")
-    private val TITULO_DATOS = Regex("<h2[^>]*>[^<]*(?:Datos interesantes|Interesting Facts)[^<]*</h2>", RegexOption.IGNORE_CASE)
+    // En catalán no hay: jw.org no tiene la Biblia de estudio en ese idioma.
+    private val TITULO_DATOS = Regex("<h2[^>]*>[^<]*(?:Datos interesantes|Noteworthy Facts)[^<]*</h2>", RegexOption.IGNORE_CASE)
     private val LISTA = Regex("<ul[^>]*>([\\s\\S]*?)</ul>")
     private val PUNTO_DE_LISTA = Regex("<li[\\s\\S]*?</li>")
 
@@ -86,35 +84,31 @@ object InfoLibros {
         .replace(EC_SUELTA) { "${it.groupValues[1]} e. c." }
         .trim()
 
-    /** Añade la era a una fecha de la tabla si la columna la da por supuesta y acaba en año. */
+    /**
+     * Añade la era a una fecha de la tabla si la columna la da por supuesta y acaba en año,
+     * con o sin duda: «c. 820 (?)» → «c. 820 a. e. c. (?)».
+     */
     private fun withEra(cell: String?, era: String?): String? {
         if (cell == null) return null
         val text = spaceEra(cell)
-        if (era != null && ACABA_EN_CIFRA.containsMatchIn(text) && !EC_ESCRITA.containsMatchIn(text)) {
-            return "$text $era"
-        }
-        return text
+        if (era == null || ERA.containsMatchIn(text)) return text
+        return text.replace(CIFRA_Y_DUDA) { "${it.groupValues[1]} $era${it.groupValues[2]}" }
     }
 
     /**
      * Lee las tablas de la «Tabla de los libros de la Biblia». Cada tabla dice en su
      * cabecera en qué era están sus fechas («CUÁNDO SE COMPLETÓ (a.e.c.)»); se añade a
-     * cada fecha que acaba en un año para que se entienda sola.
+     * cada fecha que acaba en un año para que se entienda sola. Las columnas van en el mismo
+     * orden en todos los idiomas: libro, escritor, lugar, cuándo se completó y qué abarca.
      */
     fun parseTabla(html: String): List<FilaDeLaTabla> {
         val filas = ArrayList<FilaDeLaTabla>()
         for (tabla in TABLA.findAll(html)) {
-            val cabecera = htmlToText(CABECERA_TABLA.find(tabla.value)?.value ?: "")
-            fun eraDe(columna: Regex): String? {
-                val m = columna.find(cabecera) ?: return null
-                return when {
-                    AEC_EN_CABECERA.containsMatchIn(m.value) -> "a. e. c."
-                    EC_EN_CABECERA.containsMatchIn(m.value) -> "e. c."
-                    else -> null
-                }
-            }
-            val eraCompletado = eraDe(COLUMNA_COMPLETADO)
-            val eraAbarcado = eraDe(COLUMNA_ABARCADO)
+            val cabecera = CELDA_DE_CABECERA.findAll(CABECERA_TABLA.find(tabla.value)?.value ?: "")
+                .map { spaceEra(htmlToText(it.value)) }.toList()
+            fun eraDe(columna: Int) = cabecera.getOrNull(columna)?.let { ERA.find(it)?.value }
+            val eraCompletado = eraDe(3)
+            val eraAbarcado = eraDe(4)
 
             val cuerpo = tabla.value.replace(CABECERA_TABLA, "")
             for (fila in FILA.findAll(cuerpo)) {
@@ -137,7 +131,7 @@ object InfoLibros {
 
     /**
      * Separa una lista de libros escrita en prosa: «1 y 2 Samuel, 1 y 2 Reyes, y 1 y 2
-     * Crónicas» o «1, 2 y 3 Juan, y Judas».
+     * Crónicas», «1, 2 y 3 Juan, y Judas» o «1, 2, and 3 John, Jude».
      */
     fun splitNombres(lista: String): List<String> {
         val expandida = lista.replace(NUMEROS_CON_Y) { m ->

@@ -89,6 +89,26 @@ test('el servidor da lo esperado: reuniones', async () => {
   } else assert.equal(real, huella)
 })
 
+// La ficha de los libros de la Biblia: cada idioma escribe a su manera las fechas y las listas.
+test('el servidor da lo esperado: fichas de los libros en los tres idiomas', async () => {
+  const lector = await import(aqui(`${utiles}bibleInfoParser.ts`))
+  const real = Object.fromEntries(
+    ['es', 'en', 'cat'].map((idioma) => {
+      const html = leer(`muestras/libros-${idioma}.html`)
+      return [
+        idioma,
+        {
+          datos: lector.parseBibleBookFacts(html),
+          grupos: lector.parseBibleBookGroups(html),
+          tabla: lector.parseBibleBooksTable(html)
+        }
+      ]
+    })
+  )
+  if (actualizar) writeFileSync(aqui('esperado/libros.json'), `${JSON.stringify(real, null, 2)}\n`)
+  assert.deepEqual(lineas(real), lineas(JSON.parse(leer('esperado/libros.json'))))
+})
+
 test('lo que no existe da error, no una página vacía', async () => {
   await assert.rejects(servicios.wolLibraryService.getIndex('S', '/es/wol/publication/r4/lp-s/nada'))
   await assert.rejects(servicios.wolLibraryService.getDocument('S', '/wol/d/r4/lp-s/0'))

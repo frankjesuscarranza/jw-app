@@ -68,7 +68,7 @@ class IdiomaTest {
     fun `las eras de la ficha en catalan`() {
         T.forzarIdioma = "cat"
         assertEquals("Cap a l'any 41 de la nostra era", T.era("c. 41 e. c."))
-        assertEquals("1513 a 1473 abans de la nostra era", T.era("1513-1473 a. e. c."))
+        assertEquals("De l'any 1513 al 1473 abans de la nostra era", T.era("1513-1473 a. e. c.", abarca = true))
     }
 
     // ── El catalán está dado de alta con sus códigos ──

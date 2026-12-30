@@ -17,7 +17,9 @@ object CasosDePrueba {
 
     val datos: JsonObject = json("casos.json").jsonObject
 
-    fun json(archivo: String): JsonElement = Json.parseToJsonElement(File(carpeta, archivo).readText())
+    fun texto(archivo: String): String = File(carpeta, archivo).readText()
+
+    fun json(archivo: String): JsonElement = Json.parseToJsonElement(texto(archivo))
 
     /** Prepara todo lo que contesta wol.jw.org en las muestras. */
     fun prepararRed() {

@@ -258,13 +258,16 @@ class BibleViewModel(entorno: EntornoPlataforma) : ViewModel() {
         if (book in _info.value || !pidiendoInfo.add(book)) return
         _infoFallida.update { it - book }
         viewModelScope.launch {
-            val r = api.getCached("/api/v1/bible-info/${api.bibliaSimbolo}/$book", 30 * Api.DIA)
-            val data = if (r.ok) {
-                withContext(Dispatchers.Default) {
+            val ruta = "/api/v1/bible-info/${api.bibliaSimbolo}/$book"
+            val data = withContext(Dispatchers.Default) {
+                fun leer(r: HttpResult) = if (!r.ok) null else {
                     runCatching { api.json.decodeFromString<Envelope<BookInfo>>(r.body).data }.getOrNull()
                 }
-            } else {
-                null
+                val guardada = leer(api.getCached(ruta, 30 * Api.DIA))
+                // Lo guardado por versiones que solo tenían la ficha en español: se pide de nuevo.
+                if (guardada == null || guardada.writer != null) return@withContext guardada
+                val nueva = api.get(ruta)
+                leer(nueva)?.takeIf { it.writer != null }?.also { api.sembrar(ruta, nueva.body) } ?: guardada
             }
             if (data != null) _info.update { it + (book to data) } else _infoFallida.update { it + book }
             pidiendoInfo.remove(book)

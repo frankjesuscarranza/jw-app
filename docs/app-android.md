@@ -55,6 +55,18 @@ actualiza este documento en el mismo cambio.
   Históricos, Poéticos, Proféticos, Evangelios, Hechos, Cartas, Revelación) y
   cada sección lleva su leyenda. Ni el libro actual ni el último capítulo
   visitado se resaltan: confundía. La ficha lleva su rótulo dentro del recuadro.
+- **La ficha de cada libro, en los tres idiomas** (`InfoLibros`, y su gemelo del
+  servidor `bibleInfoParser.ts`): escritor, lugar, fechas y tiempo que abarca salen de
+  la «Tabla de los libros de la Biblia» de jw.org, y el grupo con su frase, de «¿De qué
+  tratan los libros de la Biblia?»; la dirección de esas dos páginas es distinta en cada
+  idioma (`PAGINAS_RESUMEN`). Los «Datos interesantes» son de la Biblia de estudio: los
+  tienen 19 libros, y **en catalán ninguno**, porque jw.org no la tiene en ese idioma.
+- Las fechas se dicen en palabras (`EraDeLibro`): «c. 41 e. c.» → «Hacia el año 41 de
+  nuestra era». Primero se mira de qué idioma son las siglas: «a. 443» es *antes* en
+  español y *después* en inglés. Con la Biblia en otro idioma, una fecha sola va en el
+  de la aplicación; si lleva texto, en el suyo.
+- Una ficha guardada sin escritor es de una versión que solo la tenía en español:
+  `loadInfo` la pide de nuevo.
 - Lector (`ChapterText` + `VerseHtml.kt`): el HTML del capítulo se trocea en
   bloques una vez y se guarda en `BLOQUES_GUARDADOS` (LRU por identidad del
   capítulo): volver a la pestaña no re-parsea. El troceo del capítulo que llega

@@ -56,30 +56,34 @@ function spaceEra(text: string): string {
   return text.replace(/\ba\.\s?e\.\s?c\./g, 'a. e. c.').replace(/(^|[^.\s])\s?\be\.\s?c\./g, '$1 e. c.').trim()
 }
 
-/** Añade la era a una fecha de la tabla si la columna la da por supuesta y la celda acaba en año. */
+/** Las eras tal como las escribe cada idioma: español, inglés y catalán. */
+const ERA = /a\. e\. c\.|e\. c\.|B\.C\.E\.|C\.E\.|a\. n\. e\.|n\. e\./
+
+/**
+ * Añade la era a una fecha de la tabla si la columna la da por supuesta y la celda acaba en año,
+ * con o sin duda: «c. 820 (?)» → «c. 820 a. e. c. (?)».
+ */
 function withEra(cell: null | string, era: null | string): null | string {
   if (!cell) return null
   const text = spaceEra(cell)
-  if (era && /\d$/.test(text) && !/\be\. c\./.test(text)) return `${text} ${era}`
-  return text
+  if (!era || ERA.test(text)) return text
+  return text.replace(/(\d)( \(\?\))?$/, (_, digit: string, doubt?: string) => `${digit} ${era}${doubt ?? ''}`)
 }
 
 /**
  * Lee las tablas de la «Tabla de los libros de la Biblia». Cada tabla dice en su cabecera en
  * qué era están sus fechas («CUÁNDO SE COMPLETÓ (a.e.c.)»); se añade a cada fecha que acaba en
- * un año para que se entienda sola.
+ * un año para que se entienda sola. Las columnas van en el mismo orden en todos los idiomas:
+ * libro, escritor, lugar, cuándo se completó y qué abarca.
  */
 export function parseBibleBooksTable(html: string): BibleTableRow[] {
   const rows: BibleTableRow[] = []
   for (const table of html.match(/<table[\s\S]*?<\/table>/g) ?? []) {
-    const head = htmlToText(/<thead[\s\S]*?<\/thead>/.exec(table)?.[0] ?? '')
-    const eraOf = (column: RegExp) => {
-      const match = column.exec(head)
-      if (!match) return null
-      return /a\.\s?e\.\s?c\./.test(match[0]) ? 'a. e. c.' : /e\.\s?c\./.test(match[0]) ? 'e. c.' : null
-    }
-    const completedEra = eraOf(/COMPLET\S*\s*\([^)]*\)/i)
-    const coveredEra = eraOf(/ABARCADO\s*\([^)]*\)/i)
+    const head = /<thead[\s\S]*?<\/thead>/.exec(table)?.[0] ?? ''
+    const headings = (head.match(/<t[hd]\b[\s\S]*?<\/t[hd]>/g) ?? []).map((cell) => spaceEra(htmlToText(cell)))
+    const eraOf = (column: number) => ERA.exec(headings[column] ?? '')?.[0] ?? null
+    const completedEra = eraOf(3)
+    const coveredEra = eraOf(4)
 
     const body = table.replace(/<thead[\s\S]*?<\/thead>/, '')
     for (const row of body.match(/<tr[\s\S]*?<\/tr>/g) ?? []) {
@@ -98,16 +102,16 @@ export function parseBibleBooksTable(html: string): BibleTableRow[] {
 }
 
 /**
- * Separa una lista de libros escrita en prosa: «1 y 2 Samuel, 1 y 2 Reyes, y 1 y 2 Crónicas»
- * o «1, 2 y 3 Juan, y Judas».
+ * Separa una lista de libros escrita en prosa: «1 y 2 Samuel, 1 y 2 Reyes, y 1 y 2 Crónicas»,
+ * «1, 2 y 3 Juan, y Judas» o «1, 2, and 3 John, Jude».
  */
 export function splitBookNames(list: string): string[] {
-  const expanded = list.replace(/((?:\d, )*\d) y (\d) ([^\s,]+)/g, (_, firsts: string, last: string, name: string) =>
+  const expanded = list.replace(/((?:\d, )*\d),? (?:y|i|and) (\d) ([^\s,]+)/g, (_, firsts: string, last: string, name: string) =>
     [...firsts.split(', '), last].map((n) => `${n} ${name}`).join(', ')
   )
   return expanded
     .split(',')
-    .flatMap((part) => part.replace(/^\s*y\s+/, '').split(/\s+y\s+/))
+    .flatMap((part) => part.replace(/^\s*(?:y|i|and)\s+/, '').split(/\s+(?:y|i|and)\s+/))
     .map((name) => name.trim())
     .filter(Boolean)
 }
@@ -161,10 +165,11 @@ export function parseBibleBookGroups(html: string): BibleBookGroup[] {
 
 /**
  * Lee los «Datos interesantes» de la página «Información sobre…» de un libro: los puntos de la
- * lista que sigue a ese título. Muchos libros no los tienen (su página solo trae un vídeo).
+ * lista que sigue a ese título. Muchos libros no los tienen (su página solo trae un vídeo), y en
+ * catalán ninguno: jw.org no tiene la Biblia de estudio en ese idioma.
  */
 export function parseBibleBookFacts(html: string): string[] {
-  const start = html.search(/<h2[^>]*>[^<]*(?:Datos interesantes|Interesting Facts)[^<]*<\/h2>/i)
+  const start = html.search(/<h2[^>]*>[^<]*(?:Datos interesantes|Noteworthy Facts)[^<]*<\/h2>/i)
   if (start < 0) return []
   const list = /<ul[^>]*>([\s\S]*?)<\/ul>/.exec(html.slice(start))?.[1] ?? ''
   return (list.match(/<li[\s\S]*?<\/li>/g) ?? []).map(htmlToText).filter(Boolean)

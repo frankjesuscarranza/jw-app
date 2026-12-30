@@ -2244,7 +2244,7 @@ private fun LazyListScope.informacionDelLibro(
             info.writer?.let { T.escritor to it },
             info.place?.let { T.dondeEscribio to it },
             info.completed?.let { T.seCompleto to T.era(it) },
-            info.timeCovered?.let { T.tiempoAbarca to T.era(it) },
+            info.timeCovered?.let { T.tiempoAbarca to T.era(it, abarca = true) },
         )
         if (ficha.isNotEmpty()) {
             item { TarjetaFicha(ficha, Modifier.padding(top = 10.dp, bottom = 34.dp)) }
@@ -2433,8 +2433,8 @@ private fun SeccionPegada(texto: String) {
     )
 }
 
-private val HUECO_ANTE_ERA = Regex("""(?<=\d) (?=[ae]\. )""")
-private val SIGLA_DE_ERA = Regex("""\b([acde])\. (?=\d|[aec]\.)""")
+private val HUECO_ANTE_ERA = Regex("""(?<=\d) (?=[aen]\. |B\.C|C\.E)""")
+private val SIGLA_DE_ERA = Regex("""\b([a-en]|aprox)\. (?=\d|[aecn]\.)""")
 
 /** Evita que «a. e. c.» o «c. 41» se partan entre dos líneas. */
 private fun sinCortes(texto: String): String =

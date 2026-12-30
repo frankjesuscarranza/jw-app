@@ -2,6 +2,7 @@ package es.frank.jwtablet.ui
 
 import es.frank.jwtablet.data.Orden
 import es.frank.jwtablet.data.Api
+import es.frank.jwtablet.data.EraDeLibro
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -245,36 +246,8 @@ object T {
     fun escritoPor(quien: String) = t("Escrito por $quien", "Written by $quien", "Escrit per $quien")
     val ficha get() = t("Ficha", "Overview", "Fitxa")
 
-    /** «c. 41 e. c.» → «Hacia el año 41 de nuestra era»: las fechas de la ficha, sin siglas. */
-    fun era(valor: String): String {
-        val texto = when {
-            en ->
-                // Los datos de la ficha vienen en español («c. 41 e. c.»): siglas inglesas.
-                valor
-                    .replace("a. e. c.", "B.C.E.")
-                    .replace("e. c.", "C.E.")
-                    .replace(Regex("^c\\. "), "about ")
-                    .replace("-", " to ")
-            ca ->
-                // También en español de origen: siglas y muletillas al catalán.
-                valor
-                    .replace("a. e. c.", "abans de la nostra era")
-                    .replace("e. c.", "de la nostra era")
-                    .replace(Regex("^c\\. "), "cap a l'any ")
-                    .replace("-", " a ")
-                    .replace("hasta", "fins a")
-            else ->
-                valor
-                    .replace("a. e. c.", "antes de nuestra era")
-                    .replace("e. c.", "de nuestra era")
-                    .replace(Regex("^c\\. "), "hacia el ")
-                    .replace("-", " al ")
-                    .replace(Regex("(\\d+)(?= (?:antes )?de nuestra era)"), "año $1")
-                    .replace(Regex("(?<!año )(\\d+)(?= al año )"), "año $1")
-                    .replace("hasta año", "hasta el año")
-        }
-        return texto.replaceFirstChar { it.uppercaseChar() }
-    }
+    /** Las fechas de la ficha, sin siglas: «c. 41 e. c.» → «Hacia el año 41 de nuestra era». */
+    fun era(valor: String, abarca: Boolean = false) = EraDeLibro.enPalabras(valor, simbolo, abarca)
     val ajustesLectura get() = t("Ajustes de lectura", "Reading settings", "Ajustos de lectura")
     val tamanoLetra get() = t("Tamaño de la letra", "Text size", "Mida de la lletra")
     val letraMasPequena get() = t("Letra más pequeña", "Smaller text", "Lletra més petita")

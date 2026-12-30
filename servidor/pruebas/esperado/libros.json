@@ -1,0 +1,218 @@
+{
+  "es": {
+    "datos": [
+      "Un dato (1:2).",
+      "Otro."
+    ],
+    "grupos": [
+      {
+        "group": "Los libros históricos",
+        "names": [
+          "1 Samuel",
+          "2 Samuel",
+          "1 Reyes",
+          "2 Reyes"
+        ],
+        "summary": "De qué tratan."
+      },
+      {
+        "group": "Las cartas",
+        "names": [
+          "Hebreos",
+          "1 Juan",
+          "2 Juan",
+          "3 Juan",
+          "Judas"
+        ],
+        "summary": "De qué tratan."
+      },
+      {
+        "group": "Hechos de los apóstoles",
+        "names": [
+          "Hechos de los apóstoles"
+        ],
+        "summary": "De qué tratan."
+      }
+    ],
+    "tabla": [
+      {
+        "completed": "c. 1090 a. e. c.",
+        "name": "Rut",
+        "place": "Israel",
+        "timeCovered": "11 años",
+        "writer": "Samuel"
+      },
+      {
+        "completed": "c. 820 a. e. c. (?)",
+        "name": "Joel",
+        "place": "Israel",
+        "timeCovered": null,
+        "writer": "Joel"
+      },
+      {
+        "completed": "d. 745 a. e. c.",
+        "name": "Oseas",
+        "place": "Israel",
+        "timeCovered": "a. 804-d. 745 a. e. c.",
+        "writer": "Oseas"
+      },
+      {
+        "completed": "c. 41 e. c.",
+        "name": "Mateo",
+        "place": "Israel",
+        "timeCovered": "2 a. e. c.-33 e. c.",
+        "writer": "Mateo"
+      },
+      {
+        "completed": "c. 60-65 e. c.",
+        "name": "Marcos",
+        "place": "Israel",
+        "timeCovered": "29-33 e. c.",
+        "writer": "Marcos"
+      }
+    ]
+  },
+  "en": {
+    "datos": [
+      "Un dato (1:2).",
+      "Otro."
+    ],
+    "grupos": [
+      {
+        "group": "Historical books",
+        "names": [
+          "1 Samuel",
+          "2 Samuel",
+          "1 Kings",
+          "2 Kings"
+        ],
+        "summary": "De qué tratan."
+      },
+      {
+        "group": "Letters",
+        "names": [
+          "Hebrews",
+          "1 John",
+          "2 John",
+          "3 John",
+          "Jude"
+        ],
+        "summary": "De qué tratan."
+      },
+      {
+        "group": "Acts of apostles",
+        "names": [
+          "Acts of apostles"
+        ],
+        "summary": "De qué tratan."
+      }
+    ],
+    "tabla": [
+      {
+        "completed": "c. 1090 B.C.E.",
+        "name": "Ruth",
+        "place": "Israel",
+        "timeCovered": "11 years",
+        "writer": "Samuel"
+      },
+      {
+        "completed": "c. 820 B.C.E. (?)",
+        "name": "Joel",
+        "place": "Israel",
+        "timeCovered": null,
+        "writer": "Joel"
+      },
+      {
+        "completed": "a. 745 B.C.E.",
+        "name": "Hosea",
+        "place": "Israel",
+        "timeCovered": "b. 804–a. 745 B.C.E.",
+        "writer": "Hosea"
+      },
+      {
+        "completed": "c. 41 C.E.",
+        "name": "Matthew",
+        "place": "Israel",
+        "timeCovered": "2 B.C.E.–33 C.E.",
+        "writer": "Matthew"
+      },
+      {
+        "completed": "c. 60-65 C.E.",
+        "name": "Mark",
+        "place": "Israel",
+        "timeCovered": "29-33 C.E.",
+        "writer": "Mark"
+      }
+    ]
+  },
+  "cat": {
+    "datos": [],
+    "grupos": [
+      {
+        "group": "Llibres històrics",
+        "names": [
+          "1 Samuel",
+          "2 Samuel",
+          "1 Reis",
+          "2 Reis"
+        ],
+        "summary": "De qué tratan."
+      },
+      {
+        "group": "Cartes",
+        "names": [
+          "Hebreus",
+          "1 Joan",
+          "2 Joan",
+          "3 Joan",
+          "Judes"
+        ],
+        "summary": "De qué tratan."
+      },
+      {
+        "group": "Fets dels apòstols",
+        "names": [
+          "Fets dels apòstols"
+        ],
+        "summary": "De qué tratan."
+      }
+    ],
+    "tabla": [
+      {
+        "completed": "aprox. 1090 a. n. e.",
+        "name": "Rut",
+        "place": "Israel",
+        "timeCovered": "11 anys",
+        "writer": "Samuel"
+      },
+      {
+        "completed": "aprox. 820 a. n. e. (?)",
+        "name": "Joel",
+        "place": "Israel",
+        "timeCovered": null,
+        "writer": "Joel"
+      },
+      {
+        "completed": "d. 745 a. n. e.",
+        "name": "Osees",
+        "place": "Israel",
+        "timeCovered": "a. 804-d. 745 a. n. e.",
+        "writer": "Osees"
+      },
+      {
+        "completed": "aprox. 41 n. e.",
+        "name": "Mateu",
+        "place": "Israel",
+        "timeCovered": "2 a. n. e.-33 n. e.",
+        "writer": "Mateu"
+      },
+      {
+        "completed": "aprox. 60-65 n. e.",
+        "name": "Marc",
+        "place": "Israel",
+        "timeCovered": "29-33 n. e.",
+        "writer": "Marc"
+      }
+    ]
+  }
+}
