@@ -61,14 +61,18 @@ class BurbujaTest {
         prueba()
     }
 
+    // De sobra: el segundo que da `waitUntil` es de reloj, y una máquina lenta (las de GitHub)
+    // tarda más la primera vez, mientras carga letras e iconos.
+    private fun ComposeUiTest.esperar(condicion: () -> Boolean) = waitUntil(timeoutMillis = 15_000, condition = condicion)
+
     private fun ComposeUiTest.seVe() = onAllNodesWithText("Lo que dice la cita").fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun `sale al dejar el puntero encima y se va al apartarlo`() = enPantalla {
         onNodeWithText("Eze 9:4").performMouseInput { moveTo(center) }
-        waitUntil { seVe() }
+        esperar { seVe() }
         onNodeWithText("Otra cosa").performMouseInput { moveTo(center) }
-        waitUntil { !seVe() }
+        esperar { !seVe() }
         assertEquals(0, abiertos)
     }
 
@@ -79,7 +83,7 @@ class BurbujaTest {
             down(center)
             up()
         }
-        waitUntil { !seVe() }
+        esperar { !seVe() }
         assertEquals(0, abiertos)
     }
 
@@ -90,14 +94,14 @@ class BurbujaTest {
             down(center)
             up()
         }
-        waitUntil { !seVe() }
+        esperar { !seVe() }
         assertEquals(0, abiertos)
     }
 
     /** Mantiene pulsada la cita y suelta: la burbuja sigue ahí pasado un rato. */
     private fun ComposeUiTest.mantenerPulsada() {
         onNodeWithText("Eze 9:4").performTouchInput { down(center) }
-        waitUntil { seVe() }
+        esperar { seVe() }
         onNodeWithText("Eze 9:4").performTouchInput { up() }
         mainClock.advanceTimeBy(2000)
         waitForIdle()
