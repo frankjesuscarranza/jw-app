@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
@@ -22,6 +23,7 @@ import es.frank.jwtablet.plataforma.IntegracionLinux
 import es.frank.jwtablet.plataforma.PreferenciasArchivoLinux
 import es.frank.jwtablet.plataforma.RutasLinux
 import es.frank.jwtablet.ui.LocalEntorno
+import es.frank.jwtablet.ui.T
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -48,9 +50,10 @@ class BurbujaTest {
         setContent {
             CompositionLocalProvider(LocalEntorno provides entorno) {
                 ConBurbuja {
-                    Column(Modifier.padding(top = 300.dp)) {
+                    Column(Modifier.padding(top = 400.dp)) {
                         TextoConBurbuja(enlazado, TextStyle.Default, citaDe = { _, _ -> escrito })
-                        Text("Otra cosa")
+                        // Lejos del enlace, que se puede tocar un poco por fuera.
+                        Text("Otra cosa", Modifier.padding(top = 100.dp))
                     }
                 }
             }
@@ -70,12 +73,35 @@ class BurbujaTest {
     }
 
     @Test
-    fun `sale al mantener pulsado y soltar no abre la cita`() = enPantalla {
+    fun `sale al mantener pulsado y se queda hasta cerrarla con la cruz`() = enPantalla {
+        mantenerPulsada()
+        onNodeWithContentDescription(T.cerrar).performTouchInput {
+            down(center)
+            up()
+        }
+        waitUntil { !seVe() }
+        assertEquals(0, abiertos)
+    }
+
+    @Test
+    fun `la que se ha quedado fija se cierra tambien tocando fuera`() = enPantalla {
+        mantenerPulsada()
+        onNodeWithText("Otra cosa").performTouchInput {
+            down(center)
+            up()
+        }
+        waitUntil { !seVe() }
+        assertEquals(0, abiertos)
+    }
+
+    /** Mantiene pulsada la cita y suelta: la burbuja sigue ahí pasado un rato. */
+    private fun ComposeUiTest.mantenerPulsada() {
         onNodeWithText("Eze 9:4").performTouchInput { down(center) }
         waitUntil { seVe() }
         onNodeWithText("Eze 9:4").performTouchInput { up() }
-        waitUntil { !seVe() }
-        assertEquals(0, abiertos)
+        mainClock.advanceTimeBy(2000)
+        waitForIdle()
+        assertEquals(true, seVe())
     }
 
     @Test

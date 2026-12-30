@@ -1,5 +1,10 @@
 package es.frank.jwtablet.reuniones
 
+import es.frank.jwtablet.ui.ventanaDe
+import es.frank.jwtablet.ui.seccion
+import es.frank.jwtablet.ui.recordarSeccion
+import es.frank.jwtablet.ui.recordarCentrador
+import es.frank.jwtablet.ui.LocalCentrador
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -45,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import org.jetbrains.compose.resources.painterResource
@@ -243,10 +247,12 @@ private fun BarraDeTextos(
             }
         }
         val alcance = rememberCoroutineScope()
-        ConLetraElegida { LazyColumn(
+        // El título de la sección, fijo arriba, tapa el principio de la lista.
+        val centrador = recordarCentrador(vm.listaDelPanel, tapado = tope)
+        CompositionLocalProvider(LocalCentrador provides centrador) { ConLetraElegida { LazyColumn(
             state = vm.listaDelPanel,
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().ventanaDe(centrador),
         ) {
             filas.forEachIndexed { i, fila ->
                 // El título de la sección se queda arriba mientras se recorre lo suyo.
@@ -273,7 +279,7 @@ private fun BarraDeTextos(
                     }
                 }
             }
-        } }
+        } } }
     }
 }
 
@@ -467,6 +473,8 @@ private fun ReferenciaDesplegable(
     vm: ReunionesViewModel,
     onAbrirVersiculo: (libro: Int, capitulo: Int, versiculo: Int) -> Unit,
 ) {
+    val seccion = recordarSeccion()
+    Column(Modifier.seccion(seccion)) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -487,7 +495,10 @@ private fun ReferenciaDesplegable(
             modifier = Modifier.padding(horizontal = 6.dp).size(18.dp).giroAlPlegar(abierta),
         )
     }
-    Plegable(abierta, Modifier.fillMaxWidth()) { Extracto(ref, vm, onAbrirVersiculo) }
+    Plegable(abierta, Modifier.fillMaxWidth(), seccion, porLlegar = vm.extractoListo(ref) == null) {
+        Extracto(ref, vm, onAbrirVersiculo)
+    }
+    }
 }
 
 /** El extracto de una publicación. Se pide al desplegarlo, no antes. */
@@ -553,15 +564,19 @@ private fun ParrafoDeExtracto(
     CompositionLocalProvider(LocalContextoDeCitas provides propio) {
         TextoConCitas(parrafo, style = ESTILO_DE_PASAJE, modifier = Modifier.padding(bottom = 8.dp))
     }
-    Plegable(abierto != null, Modifier.fillMaxWidth()) {
-        ultimo?.let { texto ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
-                    .padding(start = 12.dp, end = 6.dp, bottom = 10.dp),
-            ) { TextoDelPasaje(texto, vm, onAbrirVersiculo) }
+    // Solo el texto que se abre, y no el párrafo entero, que puede ser más alto que la barra.
+    val seccion = recordarSeccion()
+    Column(Modifier.fillMaxWidth().seccion(seccion)) {
+        Plegable(abierto != null, Modifier.fillMaxWidth(), seccion) {
+            ultimo?.let { texto ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+                        .padding(start = 12.dp, end = 6.dp, bottom = 10.dp),
+                ) { TextoDelPasaje(texto, vm, onAbrirVersiculo) }
+            }
         }
     }
 }

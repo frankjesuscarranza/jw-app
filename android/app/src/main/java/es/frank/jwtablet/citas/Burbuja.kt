@@ -1,5 +1,21 @@
 package es.frank.jwtablet.citas
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import es.frank.jwtablet.R
+import androidx.compose.ui.res.painterResource
+import androidx.activity.compose.BackHandler
+import es.frank.jwtablet.ui.recordarSalidaDeTexto
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -82,8 +98,10 @@ import kotlinx.coroutines.launch
 
 /**
  * La burbuja de las citas: al mantener pulsado un texto bíblico o una publicación citada,
- * en cualquier pantalla, sale encima lo que dice; al soltar, se recoge. Con ratón basta
- * con dejar el puntero sobre la cita. Un toque normal sigue haciendo lo de siempre.
+ * en cualquier pantalla, sale encima lo que dice y se queda fija al soltar, también si se
+ * desplaza la lectura; se cierra con su X, con atrás o tocando fuera. Con ratón basta con
+ * dejar el puntero sobre la cita, y entonces se va al apartarlo de la cita y de la burbuja.
+ * Un toque normal sigue haciendo lo de siempre.
  */
 class Burbuja internal constructor(
     private val lector: LectorDeCitas,
@@ -94,6 +112,10 @@ class Burbuja internal constructor(
 
     internal var abierta by mutableStateOf<Abierta?>(null)
     internal var visible by mutableStateOf(false)
+
+    /** Se ha abierto a propósito, manteniendo pulsado: se queda hasta que se cierre. */
+    internal var fija by mutableStateOf(false)
+        private set
 
     /** Hay un dedo puesto en una cita: mientras, mantener pulsado no selecciona texto. */
     internal var dedoEnCita = false
@@ -108,7 +130,8 @@ class Burbuja internal constructor(
 
     internal fun abrir(cita: LoCitado, ancla: Rect, conDedo: Boolean) {
         espera?.cancel()
-        if (visible && abierta?.cita == cita) return
+        // Con el ratón puede estar ya abierta: mantener pulsado solo la deja fija.
+        if (visible && abierta?.cita == cita && abierta?.ancla?.top == ancla.top) return
         if (conDedo) vibrar()
         abierta = Abierta(cita, ancla, conDedo)
         visible = true
@@ -116,18 +139,46 @@ class Burbuja internal constructor(
 
     /** Con el ratón: solo si se queda un momento, para que cruzar un texto no abra nada. */
     internal fun abrirAlRato(cita: LoCitado, ancla: Rect) {
-        cerrar()
+        if (fija) return
+        espera?.cancel()
         espera = alcance.launch {
             delay(ESPERA_DEL_RATON_MS / 2)
+            // La de antes aguanta un poco: el puntero puede ir hacia ella cruzando otra cita.
+            if (abierta?.cita != cita) visible = false
             preparar(cita)
             delay(ESPERA_DEL_RATON_MS / 2)
             abrir(cita, ancla, conDedo = false)
         }
     }
 
+    internal fun fijar() {
+        fija = true
+    }
+
     internal fun cerrar() {
         espera?.cancel()
+        fija = false
         visible = false
+    }
+
+    /** Cierra la del ratón; la que se dejó fija se queda. */
+    internal fun cerrarSiSuelta() {
+        if (!fija) cerrar()
+    }
+
+    /** El puntero se aparta: da tiempo a que llegue a la burbuja, donde están sus botones. */
+    internal fun cerrarAlRato() {
+        if (fija) return
+        espera?.cancel()
+        espera = alcance.launch {
+            delay(ESPERA_DEL_RATON_MS / 2)
+            cerrar()
+        }
+    }
+
+    /** El puntero ha entrado en la burbuja: no se va mientras siga dentro. */
+    internal fun quedarse() {
+        espera?.cancel()
     }
 
     private companion object {
@@ -154,10 +205,29 @@ fun ConBurbuja(contenido: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalBurbuja provides burbuja, LocalViewConfiguration provides configuracion) {
-        contenido()
+        Box(Modifier.pointerInput(burbuja) { alTocarFuera(burbuja) }, propagateMinConstraints = true) { contenido() }
         BurbujaAbierta(burbuja)
     }
 }
+
+/** Con la burbuja fija, un toque fuera la cierra (y hace lo suyo); desplazar la lectura, no. */
+private suspend fun PointerInputScope.alTocarFuera(burbuja: Burbuja) = awaitEachGesture {
+    val toque = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    if (!burbuja.fija) return@awaitEachGesture
+    val deAntes = burbuja.abierta
+    while (true) {
+        val cambio = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == toque.id }
+            ?: return@awaitEachGesture
+        if ((cambio.position - toque.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+        if (cambio.pressed) continue
+        // Mantener pulsada otra cita abre la suya: ese gesto no es tocar fuera.
+        val corto = cambio.uptimeMillis - toque.uptimeMillis < TOQUE_CORTO_MS
+        if (corto && burbuja.abierta === deAntes) burbuja.cerrar()
+        return@awaitEachGesture
+    }
+}
+
+private const val TOQUE_CORTO_MS = 400L
 
 // ───────────────────────── Dónde se pulsa ─────────────────────────
 
@@ -253,7 +323,7 @@ private fun Modifier.alMantener(burbuja: Burbuja, buscar: State<(Offset) -> Hall
 /**
  * Mantener pulsado, con el dedo o con el botón del ratón. Se mira en la pasada inicial, antes
  * que el enlace y que el scroll: una vez abierta la burbuja, se queda con el gesto y soltar
- * no abre el enlace.
+ * no abre el enlace, solo la deja fija.
  */
 private suspend fun PointerInputScope.alMantenerPulsado(
     burbuja: Burbuja,
@@ -267,6 +337,7 @@ private suspend fun PointerInputScope.alMantenerPulsado(
     burbuja.dedoEnCita = conDedo
     // Se adelanta la petición: cuando salga la burbuja, lo normal es que ya esté escrita.
     burbuja.preparar(hallazgo.cita)
+    var fijada = false
     try {
         val seFue = withTimeoutOrNull(plazo) {
             var sigue = true
@@ -281,15 +352,19 @@ private suspend fun PointerInputScope.alMantenerPulsado(
             }
         }
         if (seFue != null) return@awaitEachGesture
-        ancla(hallazgo, toque.position)?.let { burbuja.abrir(hallazgo.cita, it, conDedo) }
+        ancla(hallazgo, toque.position)?.let {
+            burbuja.abrir(hallazgo.cita, it, conDedo)
+            burbuja.fijar()
+            fijada = true
+        }
         do {
             val evento = awaitPointerEvent(PointerEventPass.Initial)
             evento.changes.forEach { it.consume() }
         } while (evento.changes.any { it.pressed })
     } finally {
         burbuja.dedoEnCita = false
-        // Con un clic corto también: ya se ha ido a la cita.
-        burbuja.cerrar()
+        // Con un clic corto se va a la cita: la que hubiera sacado el puntero sobra.
+        if (!fijada) burbuja.cerrarSiSuelta()
     }
 }
 
@@ -311,17 +386,22 @@ private suspend fun PointerInputScope.alPasarElRaton(
                     if (hallazgo?.cita == actual) continue
                     actual = hallazgo?.cita
                     val donde = hallazgo?.let { ancla(it, cambio.position) }
-                    if (donde == null) burbuja.cerrar() else burbuja.abrirAlRato(hallazgo.cita, donde)
+                    if (donde == null) burbuja.cerrarAlRato() else burbuja.abrirAlRato(hallazgo.cita, donde)
                 }
 
-                PointerEventType.Exit, PointerEventType.Scroll -> if (actual != null) {
+                PointerEventType.Exit -> if (actual != null) {
                     actual = null
-                    burbuja.cerrar()
+                    burbuja.cerrarAlRato()
+                }
+
+                PointerEventType.Scroll -> if (actual != null) {
+                    actual = null
+                    burbuja.cerrarSiSuelta()
                 }
             }
         }
     } finally {
-        if (actual != null) burbuja.cerrar()
+        if (actual != null) burbuja.cerrarSiSuelta()
     }
 }
 
@@ -350,13 +430,15 @@ private fun BurbujaAbierta(burbuja: Burbuja) {
     val margen = with(densidad) { 10.dp.roundToPx() }
     val libreArriba = abierta.ancla.top - hueco - margen
     val libreAbajo = altoDeVentana - abierta.ancla.bottom - huecoAbajo - margen
-    val encima = libreArriba >= with(densidad) { 260.dp.toPx() } || libreArriba >= libreAbajo
-    val altoMaximo = with(densidad) { (if (encima) libreArriba else libreAbajo).toDp() }.coerceIn(120.dp, 380.dp)
+    val encima = libreArriba >= with(densidad) { 340.dp.toPx() } || libreArriba >= libreAbajo
+    val altoMaximo = with(densidad) { (if (encima) libreArriba else libreAbajo).toDp() }.coerceIn(180.dp, 440.dp)
     val posicion = remember(abierta, encima) { JuntoALaCita(abierta.ancla, encima, if (encima) hueco else huecoAbajo, margen) }
+
+    BackHandler(enabled = burbuja.fija) { burbuja.cerrar() }
 
     Popup(
         popupPositionProvider = posicion,
-        // Sin foco: el dedo sigue siendo de la pantalla de debajo, y soltarlo la cierra.
+        // Sin foco: la pantalla de debajo se sigue pudiendo tocar y desplazar.
         properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false),
     ) {
         Surface(
@@ -365,6 +447,7 @@ private fun BurbujaAbierta(burbuja: Burbuja) {
             contentColor = MaterialTheme.colorScheme.onSurface,
             shadowElevation = 8.dp,
             modifier = Modifier
+                .pointerInput(burbuja) { conElPunteroDentro(burbuja) }
                 .graphicsLayer {
                     // Nace del renglón de la cita.
                     transformOrigin = TransformOrigin(0.5f, if (encima) 1f else 0f)
@@ -396,9 +479,21 @@ private class JuntoALaCita(
         val y = if (encima) {
             (ancla.top.roundToInt() - hueco - popupContentSize.height).coerceAtLeast(margen)
         } else {
-            ancla.bottom.roundToInt() + hueco
+            (ancla.bottom.roundToInt() + hueco)
+                .coerceAtMost(windowSize.height - popupContentSize.height - margen).coerceAtLeast(margen)
         }
         return IntOffset(x, y)
+    }
+}
+
+private suspend fun PointerInputScope.conElPunteroDentro(burbuja: Burbuja) = awaitPointerEventScope {
+    while (true) {
+        val evento = awaitPointerEvent(PointerEventPass.Initial)
+        if (evento.changes.firstOrNull()?.type != PointerType.Mouse) continue
+        when (evento.type) {
+            PointerEventType.Enter, PointerEventType.Move -> burbuja.quedarse()
+            PointerEventType.Exit -> burbuja.cerrarAlRato()
+        }
     }
 }
 
@@ -413,53 +508,119 @@ private fun ContenidoDeBurbuja(burbuja: Burbuja, cita: LoCitado) {
         }
     }
     val esquema = MaterialTheme.colorScheme
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-        val listo = contenido
+    val listo = contenido
+    Column(Modifier.padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = if (listo?.esDeLaBiblia == true) 4.dp else 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+            if (listo != null && listo.publicacion.isNotEmpty()) {
+                Portada(listo.publicacion, listo.subtitulo, Modifier.padding(end = 12.dp, top = 8.dp, bottom = 4.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    listo?.titulo.orEmpty(),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = esquema.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (listo != null && listo.subtitulo.isNotEmpty() && listo.subtitulo != listo.titulo) {
+                    Text(
+                        listo.subtitulo,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = esquema.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(onClick = burbuja::cerrar) {
+                Icon(
+                    painterResource(R.drawable.ic_cerrar),
+                    contentDescription = T.cerrar,
+                    tint = esquema.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
         when {
             listo != null -> {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-                    if (listo.publicacion.isNotEmpty()) {
-                        Portada(listo.publicacion, listo.subtitulo, Modifier.padding(end = 12.dp))
-                    }
-                    Column {
-                        Text(
-                            listo.titulo,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = esquema.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (listo.subtitulo.isNotEmpty() && listo.subtitulo != listo.titulo) {
-                            Text(
-                                listo.subtitulo,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = esquema.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
                 val texto = remember(listo, esquema) {
                     listo.pasaje?.let { escribirPasaje(it, esquema.onSurfaceVariant) }
                         ?: AnnotatedString.fromHtml(listo.html).let {
                             conNumerosDiscretos(it.subSequence(0, it.text.trimEnd().length), esquema.onSurfaceVariant)
                         }
                 }
-                // Lo que no cabe se corta con puntos suspensivos: para leerlo entero está el toque.
-                Text(texto, style = ESTILO, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                val scroll = rememberScrollState()
+                val papel = esquema.surfaceContainerLowest
+                Text(
+                    texto,
+                    style = ESTILO,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .drawWithContent {
+                            drawContent()
+                            // Se funde por abajo mientras quede texto: así se ve que hay más.
+                            if (scroll.canScrollForward) {
+                                val alto = 28.dp.toPx()
+                                drawRect(
+                                    Brush.verticalGradient(listOf(Color.Transparent, papel), size.height - alto, size.height),
+                                    topLeft = Offset(0f, size.height - alto),
+                                )
+                            }
+                        }
+                        .verticalScroll(scroll)
+                        .padding(end = 10.dp),
+                )
+                if (listo.esDeLaBiblia) CopiarYCompartir(remember(listo, texto) { paraCopiar(listo.titulo, texto) })
             }
 
             fallo -> Text(
                 T.textoNoCargado,
                 style = MaterialTheme.typography.bodyMedium,
                 color = esquema.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
             )
 
-            else -> ParrafoEsqueleto(3, rememberPulso(), Modifier.widthIn(max = 320.dp).padding(vertical = 4.dp))
+            else -> ParrafoEsqueleto(3, rememberPulso(), Modifier.widthIn(max = 320.dp).padding(end = 10.dp, bottom = 6.dp))
         }
     }
 }
+
+/** Los botones de un texto bíblico, debajo de él. */
+@Composable
+private fun CopiarYCompartir(texto: String) {
+    val salida = recordarSalidaDeTexto()
+    var copiado by remember(texto) { mutableStateOf(false) }
+    LaunchedEffect(copiado) {
+        if (copiado) {
+            delay(1800)
+            copiado = false
+        }
+    }
+    Row(Modifier.padding(top = 2.dp).offset(x = (-12).dp)) {
+        TextButton(onClick = { salida.copiar(texto); copiado = true }) {
+            Icon(painterResource(R.drawable.ic_copiar), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (copiado) T.copiado else T.copiar)
+        }
+        salida.compartir?.let { compartir ->
+            TextButton(onClick = { compartir(texto) }) {
+                Icon(painterResource(R.drawable.ic_compartir), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(T.compartir)
+            }
+        }
+    }
+}
+
+/** Un pasaje como se copia o se comparte: el texto, sin los números de versículo, y de dónde es. */
+internal fun paraCopiar(titulo: String, texto: AnnotatedString): String {
+    val limpio = StringBuilder(texto.text)
+    texto.spanStyles.filter { it.item.baselineShift != null }.sortedByDescending { it.start }
+        .forEach { limpio.deleteRange(it.start, minOf(it.end, limpio.length)) }
+    return limpio.replace(ESPACIOS, " ").trim() + "\n($titulo)"
+}
+
+private val ESPACIOS = Regex("[\\s\u00A0]+")
 
 /** El número de un versículo dentro del texto: pequeño y tenue, para que no corte la lectura. */
 private fun numeroDeVersiculo(tenue: Color) = SpanStyle(

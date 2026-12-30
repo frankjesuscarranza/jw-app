@@ -126,12 +126,12 @@ internal fun RowScope.FiltroDeIndice(
                         else -> false
                     }
                 }
-                .semantics { contentDescription = T.filtrar },
+                .semantics { contentDescription = T.buscar },
             decorator = { campo ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (pagina.filtro.isEmpty()) {
                         Text(
-                            T.filtrarConTecla,
+                            T.buscarConTecla,
                             style = MaterialTheme.typography.bodyLarge,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
@@ -153,7 +153,7 @@ internal fun RowScope.FiltroDeIndice(
             ) {
                 Icon(
                     painterResource(Res.drawable.ic_cerrar),
-                    contentDescription = T.borrarFiltro,
+                    contentDescription = T.borrarBusqueda,
                     tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )

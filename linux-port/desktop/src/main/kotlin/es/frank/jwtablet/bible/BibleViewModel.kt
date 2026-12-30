@@ -234,7 +234,7 @@ class BibleViewModel(entorno: EntornoPlataforma) : ViewModel() {
         _ui.update { s ->
             when {
                 vs == null -> s.copy(selected = null, marcados = emptyList(), arrived = false)
-                vs.endsWith("000") -> s.copy(selected = if (s.selected == vs) null else vs, arrived = false)
+                vs.endsWith("000") -> s.copy(selected = if (s.selected == vs) s.marcados.lastOrNull() else vs, arrived = false)
                 vs in s.marcados -> {
                     val resto = s.marcados - vs
                     s.copy(
@@ -283,10 +283,6 @@ class BibleViewModel(entorno: EntornoPlataforma) : ViewModel() {
 
     fun booksShown() {
         _askBooks.value = false
-    }
-
-    fun showNotes() {
-        _ui.update { it.copy(arrived = false) }
     }
 
     fun alternarFavoritos() {

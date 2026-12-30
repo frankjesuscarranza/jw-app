@@ -1,5 +1,14 @@
 package es.frank.jwtablet.reuniones
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import es.frank.jwtablet.ui.ventanaDe
+import es.frank.jwtablet.ui.seccion
+import es.frank.jwtablet.ui.recordarSeccion
+import es.frank.jwtablet.ui.recordarCentrador
+import es.frank.jwtablet.ui.LocalCentrador
 import es.frank.jwtablet.ui.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -104,24 +113,13 @@ import jw_app_windows.desktop.generated.resources.ic_ovejas
 import jw_app_windows.desktop.generated.resources.ic_papelera
 import jw_app_windows.desktop.generated.resources.ic_siguiente
 import jw_app_windows.desktop.generated.resources.ic_trigo
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import es.frank.jwtablet.citas.Portada
 import es.frank.jwtablet.data.LibroDeEstudio
 import es.frank.jwtablet.data.VideoItem
 import es.frank.jwtablet.data.WolEntry
 import es.frank.jwtablet.video.TarjetaDeVideo
-import kotlinx.coroutines.launch
 import es.frank.jwtablet.data.CitasEnTexto
 import es.frank.jwtablet.data.MeetingPart
 import es.frank.jwtablet.data.MeetingRef
@@ -172,7 +170,7 @@ fun ReunionesScreen(
         ContextoDeCitas(ui.indiceCitas, { libro, capitulo, versiculo -> abrirVersiculo(libro, capitulo, versiculo) })
     }
 
-    val centrador = remember(vm) { Centrador(vm.scroll) }
+    val centrador = recordarCentrador(vm.scroll)
     val abrirLibro by rememberUpdatedState(onAbrirLibro)
 
     CompositionLocalProvider(
@@ -188,12 +186,13 @@ fun ReunionesScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .onPlaced { centrador.ventana = it }
+            .ventanaDe(centrador)
             .verticalScroll(vm.scroll)
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = anchoDeLectura)) {
+        // La portada no es para leer de corrido: aprovecha el ancho para sus dos tarjetas.
+        Column(Modifier.widthIn(max = if (ui.pantalla == null) ANCHO_DE_PORTADA else anchoDeLectura)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -230,7 +229,7 @@ fun ReunionesScreen(
                     TextButton(onClick = vm::reintentar, Modifier.padding(top = 8.dp)) { Text(T.reintentar) }
                 }
 
-                semana == null -> SemanaEsqueleto()
+                semana == null -> SemanaEsqueleto(enPortada = ui.pantalla == null)
 
                 ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO -> ConLetraElegida {
                     Column { PantallaVidaYMinisterio(semana, vm, onAbrirLibro = { libros, i -> abrirLibro(libros, i) }) }
@@ -259,65 +258,130 @@ fun ReunionesScreen(
 
 // ───────────────────────── La portada ─────────────────────────
 
+/** Lo más ancha que se pone la portada, con sus dos tarjetas lado a lado. */
+private val ANCHO_DE_PORTADA = 1120.dp
+
+/**
+ * Las dos tarjetas: lado a lado en horizontal, una sobre otra en vertical. Las imágenes toman
+ * el alto que deja libre lo demás, para que la semana entera se vea sin desplazar.
+ */
+@Composable
+private fun TarjetasDePortada(tarjeta: @Composable (deLaAtalaya: Boolean, altoImagen: Dp, modifier: Modifier) -> Unit) {
+    val ventana = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.let { it.width.toDp() to it.height.toDp() } }
+    val (ancho, alto) = ventana
+    if (ancho > alto && ancho >= 640.dp) {
+        val altoImagen = minOf((minOf(ancho - 56.dp, ANCHO_DE_PORTADA) - 16.dp) / 2 * PROPORCION, alto - 420.dp).coerceAtLeast(110.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp).height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            tarjeta(false, altoImagen, Modifier.weight(1f).fillMaxHeight())
+            tarjeta(true, altoImagen, Modifier.weight(1f).fillMaxHeight())
+        }
+    } else {
+        val altoImagen = minOf((ancho - 56.dp) * PROPORCION, (alto - 590.dp) / 2).coerceAtLeast(140.dp)
+        tarjeta(false, altoImagen, Modifier.fillMaxWidth().padding(top = 14.dp))
+        tarjeta(true, altoImagen, Modifier.fillMaxWidth().padding(top = 14.dp))
+    }
+}
+
+private const val PROPORCION = 9f / 16f
+
 @Composable
 private fun Portada(semana: MeetingsWeek, onVidaYMinisterio: () -> Unit, onAtalaya: () -> Unit) {
-    TarjetaPortada(onClick = onVidaYMinisterio) {
-        TituloApartado(semana.vmTitle, TESOROS)
-        if (semana.reading.isNotEmpty()) {
-            FilaConIcono(Res.drawable.ic_libro, semana.reading, negrita = true)
-        }
-        semana.vm.firstOrNull { it.type == "cancion" }?.let {
-            FilaConIcono(Res.drawable.ic_cancionero, it.text)
-        }
-    }
-    TarjetaPortada(onClick = onAtalaya) {
-        TituloApartado(semana.wtTitle, GRANATE)
-        val estudio = semana.wt
-        if (estudio == null) {
-            Text(
-                T.semanaNoDisponible,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    TarjetasDePortada { deLaAtalaya, altoImagen, modifier ->
+        if (deLaAtalaya) {
+            val estudio = semana.wt
+            val imagen = remember(estudio) { estudio?.body?.firstOrNull { it.type == "imagen" }?.image.orEmpty() }
+            TarjetaPortada(imagen, altoImagen, GRANATE, onAtalaya, modifier) {
+                TituloApartado(semana.wtTitle, GRANATE)
+                if (estudio == null) {
+                    Text(
+                        T.semanaNoDisponible,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    TituloDePortada(estudio.title)
+                    if (estudio.theme.isNotEmpty()) LineaDePortada(estudio.theme, FontStyle.Italic)
+                }
+            }
         } else {
-            Text(
-                estudio.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = Literata,
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (estudio.theme.isNotEmpty()) {
-                Text(
-                    estudio.theme,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+            // La imagen es del primer discurso de Tesoros: su título la acompaña.
+            val discurso = remember(semana) { semana.vm.firstOrNull { it.type == "punto" } }
+            val imagen = remember(semana) { semana.vm.firstOrNull { it.image.isNotEmpty() }?.image.orEmpty() }
+            TarjetaPortada(imagen, altoImagen, TESOROS, onVidaYMinisterio, modifier) {
+                TituloApartado(semana.vmTitle, TESOROS)
+                if (semana.reading.isNotEmpty()) TituloDePortada(semana.reading)
+                discurso?.let { LineaDePortada(it.text.replace(NUMERO_DE_PUNTO, "")) }
+                semana.vm.firstOrNull { it.type == "cancion" }?.let { FilaConIcono(Res.drawable.ic_cancionero, it.text) }
             }
         }
     }
 }
 
+private val NUMERO_DE_PUNTO = Regex("^\\d+\\. ")
+
 @Composable
-private fun TarjetaPortada(onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun TituloDePortada(texto: String) {
+    Text(
+        texto,
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+        fontFamily = Literata,
+        fontWeight = FontWeight.SemiBold,
+    )
+}
+
+@Composable
+private fun LineaDePortada(texto: String, estilo: FontStyle = FontStyle.Normal) {
+    Text(
+        texto,
+        style = MaterialTheme.typography.bodyMedium,
+        fontStyle = estilo,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
+@Composable
+private fun TarjetaPortada(
+    imagen: String,
+    altoImagen: Dp,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // Sin conexión, o si esa semana no trae ninguna, la tarjeta se queda en su texto.
+    var fallo by remember(imagen) { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        modifier = modifier,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier.weight(1f).padding(start = 22.dp, top = 18.dp, bottom = 18.dp),
-                content = content,
-            )
-            Icon(
-                painterResource(Res.drawable.ic_siguiente),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp).size(20.dp),
-            )
+        Column {
+            if (imagen.isNotEmpty() && !fallo) {
+                AsyncImage(
+                    model = imagen,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onError = { fallo = true },
+                    modifier = Modifier.fillMaxWidth().height(altoImagen).background(color.copy(alpha = 0.10f)),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).padding(start = 22.dp, top = 16.dp, bottom = 18.dp),
+                    content = content,
+                )
+                Icon(
+                    painterResource(Res.drawable.ic_siguiente),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp).size(20.dp),
+                )
+            }
         }
     }
 }
@@ -379,23 +443,18 @@ private fun SeccionPlegable(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     var abierta by remember(titulo) { mutableStateOf(true) }
-    val centrador = LocalCentrador.current
-    val alcance = rememberCoroutineScope()
-    val medidas = remember { MedidasDeSeccion() }
+    val seccion = recordarSeccion()
     // La sección entera va encapsulada en una tarjeta con un velo de su color;
     // dentro, la cabecera como en la Guía de actividades impresa: icono
     // cuadrado, título en mayúsculas a la izquierda y una regla del color.
     Surface(
         color = color.copy(alpha = 0.05f),
         shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 18.dp).onPlaced { medidas.tarjeta = it },
+        modifier = Modifier.fillMaxWidth().padding(top = 18.dp).seccion(seccion),
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Surface(
-                onClick = {
-                    abierta = !abierta
-                    if (abierta) alcance.launch { centrador?.centrar(medidas) }
-                },
+                onClick = { abierta = !abierta },
                 color = Color.Transparent,
                 modifier = Modifier.fillMaxWidth().anunciaPlegado(abierta),
             ) {
@@ -442,46 +501,10 @@ private fun SeccionPlegable(
                     )
                 }
             }
-            Plegable(abierta, Modifier.fillMaxWidth()) {
-                Column(Modifier.onSizeChanged { medidas.contenido = it.height }, content = contenido)
-            }
+            Plegable(abierta, Modifier.fillMaxWidth(), seccion, contenido = contenido)
         }
     }
 }
-
-/** Lo que mide una sección plegable; se lee al tocarla, así que no hace falta que sea estado. */
-private class MedidasDeSeccion {
-    var tarjeta: LayoutCoordinates? = null
-    /** El alto del contenido desplegado del todo, que se sabe desde el primer fotograma. */
-    var contenido = 0
-}
-
-/** Desplaza la página para dejar a la vista la sección que se despliega. */
-private class Centrador(private val scroll: ScrollState) {
-    var ventana: LayoutCoordinates? = null
-
-    /** En el centro si cabe entera; si no, con su título arriba. Va a la vez que se abre. */
-    suspend fun centrar(seccion: MedidasDeSeccion) {
-        val plegada = seccion.tarjeta?.takeIf { it.isAttached }?.size?.height ?: return
-        seccion.contenido = 0
-        // El contenido se compone y se mide en el fotograma siguiente al toque.
-        var espera = 0
-        while (seccion.contenido == 0 && espera++ < 10) withFrameNanos { }
-        val tarjeta = seccion.tarjeta?.takeIf { it.isAttached } ?: return
-        val hueco = ventana?.takeIf { it.isAttached } ?: return
-        val sobra = hueco.size.height - (plegada + seccion.contenido)
-        val margen = MARGEN_ARRIBA_PX.coerceAtMost(hueco.size.height / 10f)
-        val destino = maxOf(sobra / 2f, margen)
-        val ahora = tarjeta.positionInWindow().y - hueco.positionInWindow().y
-        scroll.animateScrollBy(ahora - destino, tween(360, easing = FastOutSlowInEasing))
-    }
-
-    private companion object {
-        const val MARGEN_ARRIBA_PX = 28f
-    }
-}
-
-private val LocalCentrador = staticCompositionLocalOf<Centrador?> { null }
 
 // ───────────────────────── Vida y Ministerio ─────────────────────────
 
@@ -1547,8 +1570,11 @@ private fun Ilustracion(imagen: String, pie: String, modifier: Modifier = Modifi
 // ───────────────────────── El esqueleto ─────────────────────────
 
 @Composable
-private fun SemanaEsqueleto() {
+private fun SemanaEsqueleto(enPortada: Boolean) {
     val pulso = rememberPulso()
-    Esqueleto(Modifier.padding(top = 14.dp).fillMaxWidth().height(150.dp), pulso, radio = 18.dp)
-    Esqueleto(Modifier.padding(top = 14.dp).fillMaxWidth().height(150.dp), pulso, radio = 18.dp)
+    if (enPortada) {
+        TarjetasDePortada { _, altoImagen, modifier -> Esqueleto(modifier.height(altoImagen + 150.dp), pulso, radio = 18.dp) }
+    } else {
+        repeat(2) { Esqueleto(Modifier.padding(top = 14.dp).fillMaxWidth().height(150.dp), pulso, radio = 18.dp) }
+    }
 }

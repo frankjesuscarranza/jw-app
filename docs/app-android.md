@@ -25,7 +25,8 @@ actualiza este documento en el mismo cambio.
   pliega/despliega con `Plegable` las citas (desplegadas por defecto; «EXTRACTO DE» queda
   siempre), y del artículo van el título en grande y su referencia debajo, en
   pequeño (`TituloYReferencia`). El panel se puede recoger y
-  reabrir desde la cabecera («Textos citados y fuentes»).
+  reabrir desde la cabecera («Textos citados y fuentes»). Al desplegar el extracto, el
+  panel sube solo hasta él (`Centrador`, en [Interfaz común](#interfaz-común-ui)).
 - La cita del tema se presenta como «Basado en 1 Cor. 6:18», en una línea.
 - Tocar una cita del texto desliza el panel hasta ella (`asentarEn`), le da un
   pulso y la deja con un resalte suave persistente; entre textos hay separadores
@@ -107,8 +108,13 @@ actualiza este documento en el mismo cambio.
   plegada al principio (se abre a mano o con «Introducción y esquema» de la
   portada) y debajo las anotaciones de todos los versículos de golpe. Bidireccional: tocar un versículo en la lectura desliza
   el panel hasta las suyas (pulso como en Inicio); tocar una cabecera
-  «Versículo N» lleva la lectura allí y la realza ~1,2 s (`destacar`). En
-  pantalla estrecha, hoja inferior con las notas del versículo tocado.
+  «Versículo N» lleva la lectura allí y la realza ~1,2 s (`destacar`).
+- Varios versículos: cada toque marca o desmarca uno, y abajo sale la barra
+  (`BarraSeleccion`) con copiar, compartir y favoritos; si está la píldora «Volver
+  a…», la barra va encima de ella. En pantalla estrecha (y con la tablet en
+  vertical) tocar **solo marca**: las notas salen en una hoja inferior con el botón
+  «Notas» de esa barra, y al cerrarla los versículos siguen marcados. Antes la hoja
+  salía con el primer toque, tapaba la lectura y no había manera de marcar otro.
 - El título flotante del panel de información espera a que el velo borre el
   título de la lista (umbral `fundido * 0.1`): nunca se ven los dos a la vez.
 
@@ -129,10 +135,10 @@ rótulos entre grupos y, arriba, las otras vistas del índice si las hay
 Cada estantería lleva su icono (`icono(entrada)`, vectores `ic_pub_*`), que
 también hace de portada cuando una publicación no la tiene.
 
-**Filtro y orden** (`FiltroDeIndice.kt`, `data/FiltroDeBiblioteca.kt`,
+**Buscar y ordenar** (`FiltroDeIndice.kt`, `data/FiltroDeBiblioteca.kt`,
 `data/FechaDeEntrada.kt`). Salen en la cabecera de los índices con 8 entradas o
-más (en pantalla estrecha, debajo). El filtro busca al escribir por principio de
-palabra, sin tildes, en el título, el símbolo y el año («jehova», «rs», «1989»);
+más (en pantalla estrecha, debajo). «Buscar» filtra la lista al escribir, por principio
+de palabra, sin tildes, en el título, el símbolo y el año («jehova», «rs», «1989»);
 no mira dentro de los textos ni en otras estanterías. El orden y los grupos que
 se ofrecen dependen de la lista, y solo salen los que sirven de algo:
 
@@ -145,13 +151,20 @@ se ofrecen dependen de la lista, y solo salen los que sirven de algo:
   década; las de artículos, una por tipo, salvo que casi todos sean del mismo.
 
 Cada pantalla recuerda lo elegido mientras está abierta, y atrás borra primero
-el filtro. Anterior y siguiente siguen siempre el orden de la publicación. La
+lo buscado. Anterior y siguiente siguen siempre el orden de la publicación. La
 lista se prepara una vez, fuera del hilo de la pantalla.
+
+**Índice de letras** (`IndiceDeLetras.kt`, `FiltroDeBiblioteca.letras`). Cuando la
+lista se ve por orden alfabético y es larga (16 entradas y 5 letras), a la derecha
+sale una columna con las letras que hay: tocar una, o deslizar por ellas, salta a sus
+entradas y las realza un momento. La letra que se está viendo va marcada. Las páginas
+de delante de un libro (portada, introducción) no cuentan: manda el tramo más largo de
+cada letra.
 
 **Seguir leyendo.** Al volver al índice de una publicación, arriba sale el último
 capítulo abierto. Se guarda en las preferencias, uno por publicación.
 
-En el PC, además, con el teclado: Ctrl+F lleva al filtro (`AtajoDeBuscar`),
+En el PC, además, con el teclado: Ctrl+F lleva a «Buscar» (`AtajoDeBuscar`),
 Escape lo borra, Intro abre la primera entrada y las flechas recorren la lista,
 con un borde en la que está marcada.
 
@@ -211,9 +224,15 @@ título oficial y tamaño.
 ## Burbuja de las citas (`citas/`)
 
 En toda la app, **mantener pulsada una cita** —un texto bíblico, una publicación
-o una canción— enseña una burbuja con lo que dice, y al soltar se recoge. El
-toque normal sigue haciendo lo de siempre. En el PC basta con dejar el puntero
-un momento encima (o mantener pulsado el botón); al apartarlo, se va.
+o una canción— enseña una burbuja con lo que dice, y **se queda fija** al soltar y
+al desplazar la lectura. Se cierra con su X, con atrás o tocando fuera. El toque
+normal sigue haciendo lo de siempre. En el PC basta con dejar el puntero un momento
+encima, y entonces se va al apartarlo (se puede entrar en ella para usar sus botones);
+manteniendo pulsado el botón se queda fija, como con el dedo.
+
+Los textos bíblicos llevan debajo **Copiar** y **Compartir** (`ui/SalidaDeTexto.kt`; en
+el PC, solo copiar): sale el texto sin los números de versículo y su cita al final. Si
+el pasaje no cabe, se desliza, y el borde de abajo se funde para que se note.
 
 - `Burbuja.kt`: `ConBurbuja` está en la raíz, y otra vez dentro de los diálogos,
   que son otra ventana. Los textos con citas usan `TextoConBurbuja` y las fichas
@@ -266,9 +285,12 @@ antepasados») y lo deja por donde se iba leyendo.
 
 Arriba, la semana de lunes a domingo («21-27 de diciembre», con flechas para
 cambiar de semana y «Esta semana» para volver). Debajo, la portada: dos
-tarjetas, una encima de otra, **Vida y Ministerio** (lectura bíblica y
-canción) y **Estudio de La Atalaya** (título del artículo y su texto base),
-y cada una abre su propia pantalla:
+tarjetas con imagen, **Vida y Ministerio** (lectura bíblica y canción) y **Estudio de
+La Atalaya** (título del artículo y su texto base). En horizontal van lado a lado y
+en vertical una sobre otra, y la imagen crece con la pantalla para no dejar hueco
+(`TarjetasDePortada`). Las imágenes son de esa semana: la primera del programa y la
+primera del artículo; si alguna falta, la tarjeta se queda en el texto. Cada una abre
+su propia pantalla:
 
 - **Vida y Ministerio**: el programa con la maqueta de la Guía de
   actividades impresa: cada bloque es una **sección plegable** cuya cabecera
@@ -501,7 +523,11 @@ versión nueva en el navegador.
   que crecería dos veces. Los diálogos y ventanas emergentes son otra ventana y hay
   que envolverlos por dentro.
 - `Plegado.kt`: `Plegable`, la flecha que gira y `anunciaPlegado`, para que el lector
-  de pantalla diga si una sección está desplegada.
+  de pantalla diga si una sección está desplegada. **Lo que se despliega se trae
+  siempre a la vista**: con un `Centrador` por lista y una `Seccion` por pieza, lo que
+  cabe queda centrado y lo que no, con su título arriba (`sitioAlDesplegar`). Quien
+  añada algo desplegable tiene que darle los dos. Si el contenido aún está por
+  llegar (un extracto que se pide al abrirlo), se vuelve a colocar cuando llega.
 
 ## Tests
 
@@ -516,7 +542,8 @@ plataforma): lo que se cambie en `android/` se copia a los otros dos. Ninguno sa
 internet, y GitHub los pasa en cada subida a `main` y en cada *pull request*.
 
 - **Unitarios**, de lógica pura: formatos, parsers de jw.org y wol, filtro de la
-  Biblioteca, citas, textos de las reuniones, historial. Sin instancia de `Api` la app
+  Biblioteca y su índice de letras, citas, textos de las reuniones, historial, lo que
+  copia la burbuja y dónde queda lo que se despliega. Sin instancia de `Api` la app
   está en español.
 - **De integración** (`integracion/`): la app de verdad, de la petición a lo que se
   enseña, con una red simulada (`RedDeMentira`) y una instalación recién hecha

@@ -1,5 +1,15 @@
 package es.frank.jwtablet.bible
 
+import es.frank.jwtablet.navegacion.Historial
+import es.frank.jwtablet.citas.ConBurbuja
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.painter.Painter
+import es.frank.jwtablet.ui.ventanaDe
+import es.frank.jwtablet.ui.seccion
+import es.frank.jwtablet.ui.recordarSeccion
+import es.frank.jwtablet.ui.recordarCentrador
+import es.frank.jwtablet.ui.LocalCentrador
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.requiredWidth
@@ -24,12 +34,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.animation.Crossfade
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.material3.ColorScheme
 import androidx.compose.foundation.lazy.LazyListScope
 import es.frank.jwtablet.ui.T
 import es.frank.jwtablet.ui.Apariencia
@@ -71,7 +79,6 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -277,6 +284,9 @@ fun BibleScreen(vm: BibleViewModel) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
+        // En pantalla estrecha las notas tapan la lectura: tocar versículos solo los marca, y
+        // se abren desde la barra de la selección. Cerrarlas no toca lo marcado.
+        var notasAbiertas by remember(chapter) { mutableStateOf(false) }
         // Cuántas veces se ha pedido la introducción desde la portada (despliega el panel).
         var introPedida by remember { mutableIntStateOf(0) }
         // El panel de anotaciones entra plegado al abrir un libro desde el selector; se abre
@@ -309,19 +319,20 @@ fun BibleScreen(vm: BibleViewModel) {
                 onIrLibro = { b -> vm.open(b, 1) },
                 onIrCapitulo = { n -> vm.open(ui.book, n) },
                 onPanel = if (wide) ({ panelAbierto = !panelAbierto }) else null,
-                // En pantalla estrecha, al llegar desde una cita el versículo queda marcado pero
-                // sin abrir las notas, que lo taparían: se abren al tocarlo. En pantalla ancha,
-                // el enlace «Introducción y esquema» despliega la introducción del panel.
+                // El enlace «Introducción y esquema» abre la introducción: en pantalla ancha, en
+                // el panel; en estrecha, en la hoja de notas.
                 onVerse = { vs ->
-                    if (wide && vs != null && vs.endsWith("000")) {
+                    if (vs == null || !vs.endsWith("000")) {
+                        vm.select(vs)
+                    } else if (wide) {
                         panelAbierto = true
                         introPedida++
-                    } else if (!wide && ui.arrived && vs == ui.selected) {
-                        vm.showNotes()
                     } else {
-                        vm.select(vs)
+                        if (ui.selected != vs) vm.select(vs)
+                        notasAbiertas = true
                     }
                 },
+                onNotas = if (wide) null else ({ notasAbiertas = true }),
                 onPrevious = vm::previous,
                 onNext = vm::next,
                 onRetry = vm::retry,
@@ -415,19 +426,28 @@ fun BibleScreen(vm: BibleViewModel) {
         } else {
             reader(Modifier.fillMaxSize())
             val desplegados = remember(chapter) { mutableStateListOf<String>() }
-            if (chapter != null && selected != null && !ui.arrived) {
-                ModalBottomSheet(onDismissRequest = { vm.select(null) }) {
-                    ConLetraElegida {
+            if (chapter != null && selected != null && notasAbiertas) {
+                val cerrar = {
+                    notasAbiertas = false
+                    // La introducción no se marca: al cerrarla no queda nada elegido por ella.
+                    if (selected.endsWith("000")) vm.select(selected)
+                }
+                ModalBottomSheet(onDismissRequest = cerrar) {
+                    // La hoja es otra ventana: con la burbuja de la raíz, saldría por detrás.
+                    ConBurbuja { ConLetraElegida {
                         NotesPanel(
                             chapter = chapter,
                             vs = selected,
                             marcados = ui.marcados,
                             desplegados = desplegados,
-                            onClose = { vm.select(null) },
-                            onOpenVerse = vm::openVerse,
+                            onClose = cerrar,
+                            onOpenVerse = {
+                                notasAbiertas = false
+                                vm.openVerse(it)
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                    }
+                    } }
                 }
             }
         }
@@ -454,6 +474,8 @@ private fun Reader(
     onScrollAtendido: (Int) -> Unit,
     onPosicion: (Int, Int) -> Unit,
     onLimpiar: () -> Unit,
+    /** Abre las notas de lo marcado; null si ya están en el panel de al lado. */
+    onNotas: (() -> Unit)?,
     onFavoritos: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -570,6 +592,7 @@ private fun Reader(
             if (cap == null) null
             else textoDeSeleccion(cap, ui.currentBook?.book?.standardName ?: T.libroN(ui.book), ui.chapter, ui.marcados)
         }
+        val hayVuelta = Historial.pila.collectAsStateWithLifecycle().value.isNotEmpty()
         BarraSeleccion(
             cuantos = ui.marcados.size,
             favorito = ui.marcados.isNotEmpty() && ui.favoritos.containsAll(ui.marcados),
@@ -585,9 +608,11 @@ private fun Reader(
                     entorno.sistema.compartirTexto(it)
                 }
             },
+            onNotas = onNotas,
             onFavorito = onFavoritos,
             onCerrar = onLimpiar,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+            // Por encima de la pastilla de «Volver a…», que va en el mismo sitio.
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (hayVuelta) 72.dp else 18.dp),
         )
     }
 }
@@ -599,10 +624,13 @@ private fun BarraSeleccion(
     favorito: Boolean,
     onCopiar: () -> Unit,
     onCompartir: () -> Unit,
+    onNotas: (() -> Unit)?,
     onFavorito: () -> Unit,
     onCerrar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // En un móvil no caben los nombres de los botones: solo el icono.
+    val conNombres = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
     // Recordado para que el texto no cambie durante la animación de salida.
     var ultimos by remember { mutableIntStateOf(1) }
     if (cuantos > 0) ultimos = cuantos
@@ -630,20 +658,13 @@ private fun BarraSeleccion(
                     color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.width(10.dp))
-                TextButton(onClick = onCopiar) {
-                    Icon(painterResource(Res.drawable.ic_copiar), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(T.copiar)
-                }
-                TextButton(onClick = onCompartir) {
-                    Icon(painterResource(Res.drawable.ic_compartir), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(T.compartir)
-                }
+                if (onNotas != null) AccionDeSeleccion(T.notas, painterResource(Res.drawable.ic_lista), conNombres, onNotas)
+                AccionDeSeleccion(T.copiar, painterResource(Res.drawable.ic_copiar), conNombres, onCopiar)
+                AccionDeSeleccion(T.compartir, painterResource(Res.drawable.ic_compartir), conNombres, onCompartir)
                 IconButton(onClick = onFavorito) {
                     Icon(
                         painterResource(if (favorito) Res.drawable.ic_estrella_llena else Res.drawable.ic_estrella),
-                        contentDescription = if (favorito) "Quitar de favoritos" else T.guardarFavoritos,
+                        contentDescription = if (favorito) T.quitarFavoritos else T.guardarFavoritos,
                         tint = if (favorito) scheme.primary else scheme.onSurfaceVariant,
                     )
                 }
@@ -655,6 +676,21 @@ private fun BarraSeleccion(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AccionDeSeleccion(nombre: String, icono: Painter, conNombre: Boolean, onClick: () -> Unit) {
+    if (conNombre) {
+        TextButton(onClick = onClick) {
+            Icon(icono, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(nombre)
+        }
+    } else {
+        IconButton(onClick = onClick) {
+            Icon(icono, contentDescription = nombre, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -2668,9 +2704,13 @@ private fun NotesPanel(
             }
         }
 
-        LazyColumn(
+        val estado = rememberLazyListState()
+        val centrador = recordarCentrador(estado)
+        CompositionLocalProvider(LocalCentrador provides centrador) { LazyColumn(
+            state = estado,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.ventanaDe(centrador),
         ) {
             if (lista.size == 1) {
                 item { SeccionesDeNotas(chapter, lista.first(), body, onOpenVerse) }
@@ -2679,7 +2719,8 @@ private fun NotesPanel(
                     val abiertoEste = v in desplegados
                     item(key = "cab$v") {
                         val numero = chapter.verses.firstOrNull { it.vsID == v }?.verseNumber ?: 0
-                        Column {
+                        val seccion = recordarSeccion()
+                        Column(Modifier.seccion(seccion)) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
@@ -2703,7 +2744,7 @@ private fun NotesPanel(
                                     modifier = Modifier.giroAlPlegar(abiertoEste),
                                 )
                             }
-                            Plegable(abiertoEste) {
+                            Plegable(abiertoEste, seccion = seccion) {
                                 Spacer(Modifier.height(12.dp))
                                 SeccionesDeNotas(chapter, v, body, onOpenVerse)
                             }
@@ -2714,7 +2755,7 @@ private fun NotesPanel(
                     }
                 }
             }
-        }
+        } }
     }
 }
 
@@ -2771,14 +2812,16 @@ private fun PanelAnotaciones(
         color = scheme.onSurface,
     )
     val titulo = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
-    LazyColumn(
+    val centrador = recordarCentrador(estado)
+    CompositionLocalProvider(LocalCentrador provides centrador) { LazyColumn(
         state = estado,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 32.dp),
-        modifier = modifier.background(scheme.surfaceContainerLow),
+        modifier = modifier.background(scheme.surfaceContainerLow).ventanaDe(centrador),
     ) {
         if (introVs != null) {
             item(key = "intro") {
-                Column {
+                val seccion = recordarSeccion()
+                Column(Modifier.seccion(seccion)) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -2802,7 +2845,7 @@ private fun PanelAnotaciones(
                             modifier = Modifier.giroAlPlegar(introAbierta),
                         )
                     }
-                    Plegable(introAbierta) {
+                    Plegable(introAbierta, seccion = seccion) {
                         Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                             SeccionesDeNotas(chapter, introVs, body, onOpenVerse)
                         }
@@ -2843,7 +2886,7 @@ private fun PanelAnotaciones(
                 onIrVersiculo = onIrVersiculo,
             )
         }
-    }
+    } }
 }
 
 /** Las anotaciones de un versículo en el panel fijo: cabecera y secciones, con realce al llegar. */

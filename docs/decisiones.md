@@ -56,6 +56,17 @@ Antes solo cambiaba la letra de la Biblia. Ahora un único valor vale para todo 
 se lee, en vez de uno por pantalla: quien necesita la letra grande la necesita en todas
 partes. Los menús y botones no crecen con él; para eso está el ajuste del sistema.
 
+## La burbuja de una cita se queda hasta que se cierra (dic 2026)
+
+Al principio se iba al levantar el dedo. Con un texto de varias líneas eso obligaba a
+leer con la mano puesta en la pantalla, y no dejaba copiarlo. Con ratón sí se va sola,
+porque ahí apartar el puntero no cuesta nada.
+
+## En pantalla estrecha, tocar un versículo solo lo marca (dic 2026)
+
+Las notas se abren con su botón. Que salieran solas al primer toque tapaba el
+capítulo y hacía imposible marcar un segundo versículo.
+
 ## El estudio personal vive solo en el dispositivo (dic 2026)
 
 Las notas de estudio son privadas. No hay cuentas ni servidor: un perfil por

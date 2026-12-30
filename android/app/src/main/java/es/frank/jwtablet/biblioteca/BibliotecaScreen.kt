@@ -1,5 +1,12 @@
 package es.frank.jwtablet.biblioteca
 
+import es.frank.jwtablet.data.FiltroDeBiblioteca
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExitTransition
@@ -147,13 +154,20 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
                 !deNumeros && filtro?.ordenPropio != Orden.ALFABETICO &&
                     pagina.filtro.isBlank() && pagina.orden == null && pagina.grupo == null
             }
+            // El índice de letras, a la derecha: solo si la lista se está viendo por orden alfabético.
+            val porLetras = !esRaiz && (pagina.orden ?: filtro?.ordenPropio) == Orden.ALFABETICO
+            val letras = remember(entradas, porLetras) {
+                if (porLetras) FiltroDeBiblioteca.letras(entradas) else emptyList()
+            }
+            var destacada by remember(entradas) { mutableStateOf<String?>(null) }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
             LazyVerticalGrid(
                 state = pagina.rejilla,
                 columns = GridCells.Adaptive(if (deNumeros) 68.dp else 330.dp),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = if (esRaiz) 24.dp else 10.dp, bottom = 80.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = if (letras.isEmpty()) 24.dp else 6.dp, top = if (esRaiz) 24.dp else 10.dp, bottom = 80.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             ) {
                 when {
                     pagina.fallo && indice == null -> item(key = "fallo", span = { GridItemSpan(maxLineSpan) }) {
@@ -188,7 +202,11 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
                             when (entrada.kind) {
                                 "grupo" -> RotuloDeGrupo(entrada.title)
                                 "numero" -> Casilla(entrada) { vm.abrirEntrada(entrada) }
-                                else -> FilaDeEntrada(entrada, esRaiz) { vm.abrirEntrada(entrada) }
+                                else -> FilaDeEntrada(
+                                    entrada,
+                                    esRaiz,
+                                    destacada = destacada != null && FiltroDeBiblioteca.letraDe(entrada) == destacada,
+                                ) { vm.abrirEntrada(entrada) }
                             }
                     }
                     }
@@ -201,6 +219,10 @@ private fun PantallaDeIndice(vm: BibliotecaViewModel, pagina: Pagina) {
                         }
                     }
                 }
+            }
+            if (letras.isNotEmpty()) {
+                IndiceDeLetras(letras, pagina.rejilla, delante = if (seguir != null) 1 else 0) { destacada = it }
+            }
             }
         }
     }
@@ -358,13 +380,15 @@ private fun Casilla(entrada: WolEntry, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Recuadro(onClick: () -> Unit, contenido: @Composable RowScope.() -> Unit) {
+private fun Recuadro(onClick: () -> Unit, destacado: Boolean = false, contenido: @Composable RowScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val realce = animateFloatAsState(if (destacado) 1f else 0f, tween(if (destacado) 120 else 600), label = "realce")
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 76.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .drawBehind { drawRect(lerp(scheme.surfaceContainerLow, scheme.primaryContainer, realce.value)) }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -373,8 +397,14 @@ private fun Recuadro(onClick: () -> Unit, contenido: @Composable RowScope.() -> 
 }
 
 @Composable
-private fun FilaDeEntrada(entrada: WolEntry, conIcono: Boolean, onClick: () -> Unit) {
-    Recuadro(onClick) {
+private fun FilaDeEntrada(
+    entrada: WolEntry,
+    conIcono: Boolean,
+    /** Es de la letra a la que se acaba de saltar. */
+    destacada: Boolean,
+    onClick: () -> Unit,
+) {
+    Recuadro(onClick, destacada) {
         if (entrada.image.isNotEmpty()) {
             AsyncImage(
                 model = entrada.image,

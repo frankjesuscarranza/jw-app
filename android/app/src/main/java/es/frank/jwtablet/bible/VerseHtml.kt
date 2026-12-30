@@ -1,5 +1,6 @@
 package es.frank.jwtablet.bible
 
+import es.frank.jwtablet.data.Api
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -37,7 +38,10 @@ data class Block(
     val gapBefore: Boolean,
 ) {
     /** Medidas antiguas del bloque, halladas una vez por capítulo (fuera del equals). */
-    val medidas: List<Medidas.Medida> by lazy { Medidas.en(text.text) }
+    val medidas: List<Medidas.Medida> by lazy {
+        // Las palabras que se buscan son las de la Biblia en español.
+        if (Api.BIBLIA_SIMBOLO == "es") Medidas.en(text.text) else emptyList()
+    }
 }
 
 data class ReaderColors(

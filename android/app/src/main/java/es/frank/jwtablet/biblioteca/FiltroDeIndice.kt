@@ -87,12 +87,12 @@ internal fun RowScope.FiltroDeIndice(
             // La lista ya está filtrada al escribir: «Buscar» solo recoge el teclado.
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
             onKeyboardAction = { foco.clearFocus() },
-            modifier = Modifier.weight(1f).semantics { contentDescription = T.filtrar },
+            modifier = Modifier.weight(1f).semantics { contentDescription = T.buscar },
             decorator = { campo ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (pagina.filtro.isEmpty()) {
                         Text(
-                            T.filtrar,
+                            T.buscar,
                             style = MaterialTheme.typography.bodyLarge,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
@@ -114,7 +114,7 @@ internal fun RowScope.FiltroDeIndice(
             ) {
                 Icon(
                     painterResource(R.drawable.ic_cerrar),
-                    contentDescription = T.borrarFiltro,
+                    contentDescription = T.borrarBusqueda,
                     tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )

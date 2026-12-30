@@ -175,6 +175,37 @@ class FiltroDeBiblioteca(private val entradas: List<WolEntry>) {
     }
 
     companion object {
+        /**
+         * Las letras por las que empieza una lista en orden alfabético y dónde empieza cada una,
+         * para saltar a ella; vacío si la lista es corta o no hay letras bastantes.
+         */
+        fun letras(entradas: List<WolEntry>): List<Pair<String, Int>> {
+            if (entradas.size < MINIMO_PARA_LETRAS || entradas.all { it.kind == "numero" }) return emptyList()
+            // De cada letra, su tramo más largo: la introducción, delante de todo, no es la «I».
+            val tramos = LinkedHashMap<String, IntRange>()
+            var desde = 0
+            while (desde < entradas.size) {
+                val letra = letraDe(entradas[desde])
+                var hasta = desde
+                while (hasta + 1 < entradas.size && letraDe(entradas[hasta + 1]) == letra) hasta++
+                val previo = tramos[letra]
+                if (letra != null && (previo == null || hasta - desde > previo.last - previo.first)) tramos[letra] = desde..hasta
+                desde = hasta + 1
+            }
+            if (tramos.size < MINIMO_DE_LETRAS) return emptyList()
+            return tramos.map { it.key to it.value.first }.sortedBy { it.second }
+        }
+
+        /** «“Amor de Dios”» va en la A y «Ñandú» en la Ñ; null si no empieza por una letra. */
+        fun letraDe(e: WolEntry): String? {
+            if (e.kind == GRUPO) return null
+            val primera = SIGNOS.replace(e.subtitle.ifEmpty { e.title }, " ").trim().firstOrNull()?.uppercaseChar() ?: return null
+            if (!primera.isLetter()) return null
+            return if (primera == 'Ñ') "Ñ" else TILDES.replace(Normalizer.normalize("$primera", Normalizer.Form.NFD), "")
+        }
+
+        private const val MINIMO_PARA_LETRAS = 16
+        private const val MINIMO_DE_LETRAS = 5
         private const val GRUPO = "grupo"
         private const val MINIMO_PARA_DECADAS = 20
         private const val MAXIMO_DE_TEMAS = 6

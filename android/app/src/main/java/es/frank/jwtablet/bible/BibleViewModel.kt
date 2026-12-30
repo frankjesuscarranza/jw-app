@@ -259,7 +259,7 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
                 // Cerrar: fuera selección y notas.
                 vs == null -> s.copy(selected = null, marcados = emptyList(), arrived = false)
                 // La introducción solo abre sus notas: no entra en la multiselección.
-                vs.endsWith("000") -> s.copy(selected = if (s.selected == vs) null else vs, arrived = false)
+                vs.endsWith("000") -> s.copy(selected = if (s.selected == vs) s.marcados.lastOrNull() else vs, arrived = false)
                 // Tocar uno marcado lo desmarca; las notas pasan al último que quede.
                 vs in s.marcados -> {
                     val resto = s.marcados - vs
@@ -320,10 +320,6 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
 
     fun booksShown() {
         _askBooks.value = false
-    }
-
-    fun showNotes() {
-        _ui.update { it.copy(arrived = false) }
     }
 
     /** Marca o desmarca como favoritos los versículos seleccionados (si todos lo son, los quita). */

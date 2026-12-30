@@ -75,11 +75,14 @@ recomposiciones puntuales de transición sí. Las que existen:
 - Plegar y desplegar (textos citados, extractos, secciones de Reuniones,
   introducción y notas de la Biblia): siempre `Plegable` (`ui/Plegado.kt`),
   crecer/encoger desde arriba con un fundido ligero (260/220 ms), y la flecha
-  gira a la vez con `giroAlPlegar`, en fase de dibujo.
+  gira a la vez con `giroAlPlegar`, en fase de dibujo. Lo desplegado se
+  coloca a la vista con el mismo gesto (`Centrador`).
 - Ampliar una ilustración: crece desde su miniatura (340 ms, sale con decisión
   y se posa despacio) y vuelve a ella al cerrar (260 ms); el fondo solo se
   oscurece, y el pie y la cruz entran en la segunda mitad.
 - Burbuja de una cita: aparece y se recoge con un fundido corto, solo al dibujar.
+- Salto por letra en la Biblioteca: sus entradas se realzan en `primaryContainer` y el
+  realce se apaga en 600 ms, solo al dibujar.
 - Pulso de cita: resalte que decae 2,4 s; la seleccionada conserva alfa 0,06.
 - Velos de fundido (FICHA, panel de info): gradiente `DstIn` dibujado, activo
   solo al scrollear.

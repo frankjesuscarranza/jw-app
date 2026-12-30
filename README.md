@@ -35,14 +35,14 @@ Lo que ya hace la app de tablet (las casillas se van marcando):
 - [x] Texto diario con sus citas, descargable por año
 - [x] Biblia (TNM) con notas de estudio, referencias cruzadas y favoritos
 - [x] Descarga de la Biblia entera por idioma, para leer sin conexión
-- [x] Biblioteca: todo el catálogo de la Biblioteca en línea (libros, revistas, folletos, *Perspicacia*…), para leer dentro de la app, y PDF para descargar
+- [x] Biblioteca: todo el catálogo de la Biblioteca en línea (libros, revistas, folletos, *Perspicacia*…), para leer dentro de la app, con búsqueda y salto por letra, y PDF para descargar
 - [x] Ajustes: idiomas, servidor opcional, almacenamiento
 - [x] Tamaño de letra para toda la lectura y tema claro u oscuro
 - [x] En tres idiomas: español, inglés y catalán (interfaz y contenido)
 - [ ] Estudio — sección libre: «Desarrolla tu propia versión»
 - [x] Reuniones: la semana con su programa de Vida y Ministerio y el estudio de La Atalaya, con sus ilustraciones y tus comentarios de preparación en cada pregunta
 - [x] Vídeos de las reuniones, con vista previa y reproductor propio
-- [x] Burbuja de las citas: al mantener pulsado un texto o una publicación (en el PC, con el puntero encima) se ve lo que dice
+- [x] Burbuja de las citas: al mantener pulsado un texto o una publicación (en el PC, con el puntero encima) se ve lo que dice, y se puede copiar o compartir
 - [x] Actualizaciones: la app avisa si hay versión nueva y la instala desde las releases
 
 ## Qué hay en el repositorio

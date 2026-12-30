@@ -1,5 +1,11 @@
 package es.frank.jwtablet.inicio
 
+import es.frank.jwtablet.ui.ventanaDe
+import es.frank.jwtablet.ui.seccion
+import es.frank.jwtablet.ui.recordarSeccion
+import es.frank.jwtablet.ui.recordarCentrador
+import es.frank.jwtablet.ui.LocalCentrador
+import androidx.compose.runtime.CompositionLocalProvider
 import es.frank.jwtablet.citas.LoCitado
 import es.frank.jwtablet.citas.Portada
 import es.frank.jwtablet.citas.TituloYReferencia
@@ -48,7 +54,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.LaunchedEffect
@@ -88,7 +93,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import org.jetbrains.compose.resources.painterResource
@@ -98,16 +102,12 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import es.frank.jwtablet.ui.htmlAAnnotatedString
-import androidx.compose.ui.text.style.BaselineShift
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import es.frank.jwtablet.ui.LocalEntorno
 import jw_app_linux.desktop.generated.resources.Res
 import jw_app_linux.desktop.generated.resources.ic_anterior
 import jw_app_linux.desktop.generated.resources.ic_cerrar
@@ -266,7 +266,11 @@ fun InicioScreen(
                     // 28 = los 18 del panel más los 10 internos de las tarjetas: así el rótulo
                     // queda en la misma vertical que las citas y que EXTRACTO DE.
                     modifier = Modifier
-                        .clickable { citasDesplegadas = !citasDesplegadas }
+                        .clickable {
+                            citasDesplegadas = !citasDesplegadas
+                            // Se abren por encima de lo que se esté viendo: la lista vuelve al principio.
+                            if (citasDesplegadas) scope.launch { estadoCitas.animateScrollToItem(0) }
+                        }
                         .anunciaPlegado(citasDesplegadas)
                         .padding(start = 28.dp, end = 12.dp, top = 4.dp),
                 ) {
@@ -289,11 +293,13 @@ fun InicioScreen(
                         )
                     }
                 }
-                ConLetraElegida { LazyColumn(
+                val centrador = recordarCentrador(estadoCitas)
+                CompositionLocalProvider(LocalCentrador provides centrador) { ConLetraElegida { LazyColumn(
                     state = estadoCitas,
                     contentPadding = PaddingValues(start = 18.dp, end = 20.dp, top = 0.dp, bottom = 20.dp),
                     modifier = Modifier
                         .fillMaxSize()
+                        .ventanaDe(centrador)
                         .graphicsLayer {
                             alpha = aparicion.value
                             translationX = empuje * (1f - aparicion.value) * 24.dp.toPx()
@@ -335,7 +341,7 @@ fun InicioScreen(
                         Spacer(Modifier.height(30.dp))
                         LibroDelAnio(ui, onDescargar = vm::descargar, onBorrar = vm::borrar)
                     }
-                } }
+                } } }
             }
         }
 
@@ -546,9 +552,11 @@ private fun ExtractoCompleto(
     modifier: Modifier = Modifier,
 ) {
     var abierto by rememberSaveable(fuente.reference) { mutableStateOf(false) }
+    val seccion = recordarSeccion()
     Column(
         modifier
             .fillMaxWidth()
+            .seccion(seccion)
             .clip(RoundedCornerShape(12.dp))
             .clickable { abierto = !abierto }
             .anunciaPlegado(abierto)
@@ -570,7 +578,7 @@ private fun ExtractoCompleto(
                 modifier = Modifier.padding(start = 8.dp).giroAlPlegar(abierto),
             )
         }
-        Plegable(abierto) {
+        Plegable(abierto, seccion = seccion) {
             TextoHtml(
                 html = fuente.text,
                 style = TextStyle(

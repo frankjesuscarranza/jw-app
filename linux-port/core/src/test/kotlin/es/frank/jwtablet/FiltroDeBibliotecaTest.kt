@@ -130,4 +130,32 @@ class FiltroDeBibliotecaTest {
         val f = FiltroDeBiblioteca(listOf("Aarón", "Ab", "Abadón", "Abel", "Ácaba").map { articulo(it, icono = "it") })
         assertTrue(f.ordenes.isEmpty())
     }
+
+    // ── El índice de letras ──
+
+    @Test
+    fun `cada letra lleva a su primera entrada, sin contar comillas ni tildes`() {
+        val nombres = listOf(
+            "Aborto", "“Amor”", "Ángeles", "Babilonia", "Cielo", "¿Cómo…?", "Diablo", "Espíritu", "Evolución",
+            "Fe", "Gobierno", "Iglesia", "Nube", "Ñandú", "Ñu", "Oración",
+        )
+        assertEquals(
+            listOf("A" to 0, "B" to 3, "C" to 4, "D" to 6, "E" to 7, "F" to 9, "G" to 10, "I" to 11, "N" to 12, "Ñ" to 13, "O" to 15),
+            FiltroDeBiblioteca.letras(nombres.map { articulo(it) }),
+        )
+    }
+
+    @Test
+    fun `la introduccion de delante no se toma por la letra i`() {
+        val nombres = listOf("Introducción") + ("ABCDEFGH".map { "$it" } + listOf("Iglesia", "Infierno", "Jehová", "Lenguas", "María", "Noé", "Oración"))
+        val letras = FiltroDeBiblioteca.letras(nombres.map { articulo(it) }).toMap()
+        assertEquals(9, letras["I"])
+        assertEquals(1, letras["A"])
+    }
+
+    @Test
+    fun `en una lista corta o de pocas letras no hay indice`() {
+        assertTrue(FiltroDeBiblioteca.letras(libros).isEmpty())
+        assertTrue(FiltroDeBiblioteca.letras(List(30) { articulo("Capítulo $it") }).isEmpty())
+    }
 }

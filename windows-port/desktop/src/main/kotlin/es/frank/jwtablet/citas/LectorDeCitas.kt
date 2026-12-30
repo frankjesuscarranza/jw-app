@@ -33,7 +33,7 @@ sealed interface LoCitado {
     /** Un capítulo o artículo de la Biblioteca, desde el párrafo [parrafo]. */
     data class Documento(val ruta: String, val etiqueta: String, val parrafo: Int) : LoCitado
 
-    /** Lo que ya se tiene escrito, sin nada que pedir. */
+    /** Un texto bíblico que ya se tiene escrito, sin nada que pedir. */
     data class Escrito(val titulo: String, val html: String) : LoCitado
 }
 
@@ -45,6 +45,8 @@ data class EnLaBurbuja(
     val html: String = "",
     /** Cómo se cita, para buscarle la portada; vacío si no es una publicación. */
     val publicacion: String = "",
+    /** Un texto bíblico, que se puede copiar y compartir. */
+    val esDeLaBiblia: Boolean = pasaje != null,
 )
 
 /**
@@ -104,7 +106,7 @@ class LectorDeCitas private constructor(private val api: Api) {
     suspend fun traer(cita: LoCitado): EnLaBurbuja? = yaListo(cita) ?: preparar(cita)?.await() ?: yaListo(cita)
 
     private suspend fun buscar(cita: LoCitado): EnLaBurbuja? = when (cita) {
-        is LoCitado.Escrito -> EnLaBurbuja(cita.titulo, html = cita.html)
+        is LoCitado.Escrito -> EnLaBurbuja(cita.titulo, html = cita.html, esDeLaBiblia = true)
         is LoCitado.Pasaje -> pasaje(cita.texto)
         is LoCitado.Enlace -> pedir<WolCite>("wol-cite", cita.ruta, 365 * Api.DIA)?.let {
             pasaje(TextosDeReunion.citadoEn(cita.etiqueta, it.book, it.chapter, it.verse))

@@ -35,23 +35,24 @@ object T {
     val semanaNoDisponible get() = t(
         "El programa de esa semana todavía no está disponible.",
         "That week's program isn't available yet.",
-        "El programa d'aquesta setmana encara no està disponible.",
+        "El programa d'aquella setmana encara no està disponible.",
     )
     val biblioteca get() = t("Biblioteca", "Library", "Biblioteca")
     val catLibros get() = t("Libros", "Books", "Llibres")
     val catRevistas get() = t("Revistas", "Magazines", "Revistes")
     val catFolletos get() = t("Folletos", "Brochures", "Fullets")
     val catCancionero get() = t("Cancionero", "Songbook", "Cançoner")
-    val descargado get() = t("Descargado", "Downloaded", "Descarregat")
-    val pdfParaDescargar get() = t("PDF para descargar", "PDFs to download", "PDF per descarregar")
+    val descargado get() = t("Descargado", "Downloaded", "Baixat")
+    val pdfParaDescargar get() = t("PDF para descargar", "PDFs to download", "PDF per baixar")
     val pdfParaDescargarDetalle get() = t(
         "Se guardan en el dispositivo",
         "Saved on this device",
         "Es desen al dispositiu",
     )
-    val filtrar get() = t("Filtrar", "Filter", "Filtrar")
-    val filtrarConTecla get() = t("Filtrar (Ctrl+F)", "Filter (Ctrl+F)", "Filtrar (Ctrl+F)")
-    val borrarFiltro get() = t("Borrar el filtro", "Clear the filter", "Esborrar el filtre")
+    val buscar get() = t("Buscar", "Search", "Cerca")
+    val buscarConTecla get() = t("Buscar (Ctrl+F)", "Search (Ctrl+F)", "Cerca (Ctrl+F)")
+    val borrarBusqueda get() = t("Borrar la búsqueda", "Clear the search", "Esborra la cerca")
+    fun irALaLetra(letra: String) = t("Ir a la letra $letra", "Go to letter $letra", "Ves a la lletra $letra")
     val ordenar get() = t("Ordenar", "Sort", "Ordena")
     fun orden(o: Orden) = when (o) {
         Orden.PROPIO -> t("Orden original", "Original order", "Ordre original")
@@ -75,12 +76,12 @@ object T {
     val noSeDescargo get() = t(
         "No se pudo descargar. Prueba otra vez.",
         "Couldn't download. Try again.",
-        "No s'ha pogut descarregar. Torna-ho a provar.",
+        "No s'ha pogut baixar. Torna-ho a provar.",
     )
     val sinVisorPdf get() = t(
-        "No hay visor de PDF en la tablet.",
-        "No PDF viewer on this device.",
-        "No hi ha cap visor de PDF a la tauleta.",
+        "No hay ningún visor de PDF en este dispositivo.",
+        "There's no PDF viewer on this device.",
+        "No hi ha cap visor de PDF en aquest dispositiu.",
     )
     val eliminarDescarga get() = t("¿Eliminar esta descarga?", "Delete this download?", "Vols eliminar aquesta baixada?")
     val bibliotecaSinRed get() = t(
@@ -111,9 +112,9 @@ object T {
     val textosCitados get() = t("TEXTOS CITADOS", "SCRIPTURES CITED", "TEXTOS CITATS")
     /** Prefijo de la cita del tema: «Basado en 1 Cor. 6:18». */
     val basadoEn get() = t("Basado en ", "Based on ", "Basat en ")
-    val textosYFuentes get() = t("Textos citados y fuentes", "Cited texts and sources", "Textos citats i fonts")
+    val textosYFuentes get() = t("Textos citados y fuentes", "Cited scriptures and sources", "Textos citats i fonts")
     val extractoDe get() = t("EXTRACTO DE", "EXCERPT FROM", "EXTRACTE DE")
-    val verArticulo get() = t("Ver el artículo", "See the article", "Mostra l'article")
+    val verArticulo get() = t("Ver el artículo", "View the article", "Mostra l'article")
     val abriendo get() = t("Abriendo…", "Opening…", "S'està obrint…")
     val noCargaDia get() = t(
         "No se pudo cargar el texto de este día",
@@ -121,8 +122,8 @@ object T {
         "No s'ha pogut carregar el text d'aquest dia",
     )
     fun descargando(anio: Int) = t(
-        "Descargando «Examinemos las Escrituras $anio»…",
-        "Downloading “Examining the Scriptures Daily $anio”…",
+        "Descargando «Examinemos las Escrituras todos los días $anio»…",
+        "Downloading “Examining the Scriptures Daily—$anio”…",
         "S'està baixant «Examina les Escriptures cada dia $anio»…",
     )
     fun guardarLibro(anio: Int) = t("Guardar el libro de $anio", "Save the $anio book", "Desa el llibre de $anio")
@@ -196,6 +197,8 @@ object T {
     val copiar get() = t("Copiar", "Copy", "Copia")
     val compartir get() = t("Compartir", "Share", "Comparteix")
     val guardarFavoritos get() = t("Guardar en favoritos", "Save to favorites", "Desa als preferits")
+    val quitarFavoritos get() = t("Quitar de favoritos", "Remove from favorites", "Treu dels preferits")
+    val notas get() = t("Notas", "Notes", "Notes")
     val cerrarSeleccion get() = t("Cerrar la selección", "Clear the selection", "Tanca la selecció")
     fun nVersiculos(n: Int) =
         if (n == 1) t("1 versículo", "1 verse", "1 versicle")
@@ -236,8 +239,8 @@ object T {
     val grupoEvangelios get() = t("Evangelios", "Gospels", "Evangelis")
     val grupoHechos get() = t("Hechos", "Acts", "Fets")
     val grupoCartas get() = t("Cartas", "Letters", "Cartes")
-    val grupoRevelacion get() = t("Revelación", "Revelation", "Revelació")
-    val hebreas get() = t("Escrituras Hebreoarameas", "Hebrew-Aramaic Scriptures", "Escriptures Hebrees i Aramees")
+    val grupoRevelacion get() = t("Apocalipsis", "Revelation", "Apocalipsi")
+    val hebreas get() = t("Escrituras Hebreoarameas", "Hebrew-Aramaic Scriptures", "Escriptures Hebreoaramees")
     val griegas get() = t("Escrituras Griegas Cristianas", "Christian Greek Scriptures", "Escriptures Gregues Cristianes")
     fun escritoPor(quien: String) = t("Escrito por $quien", "Written by $quien", "Escrit per $quien")
     val ficha get() = t("Ficha", "Overview", "Fitxa")
@@ -273,7 +276,7 @@ object T {
         return texto.replaceFirstChar { it.uppercaseChar() }
     }
     val ajustesLectura get() = t("Ajustes de lectura", "Reading settings", "Ajustos de lectura")
-    val tamanoLetra get() = t("Tamaño de la letra", "Font size", "Mida de la lletra")
+    val tamanoLetra get() = t("Tamaño de la letra", "Text size", "Mida de la lletra")
     val letraMasPequena get() = t("Letra más pequeña", "Smaller text", "Lletra més petita")
     val letraMasGrande get() = t("Letra más grande", "Larger text", "Lletra més gran")
     val letraExplica get() = t(
@@ -370,7 +373,7 @@ object T {
     val servidorExplica get() = t(
         "El modo integrado saca el contenido directamente de jw.org. Si tienes un servidor jw-api propio, elígelo aquí.",
         "Built-in mode reads the content straight from jw.org. If you run your own jw-api server, choose it here.",
-        "El mode integrat treu el contingut directament de jw.org. Si tens un servidor jw-api propi, tria'l aquí.",
+        "El mode integrat obté el contingut directament de jw.org. Si tens un servidor jw-api propi, tria'l aquí.",
     )
     val guardar get() = t("Guardar", "Save", "Desa")
     val eliminarComentario get() = t("Eliminar comentario", "Delete comment", "Elimina el comentari")
@@ -444,7 +447,7 @@ object T {
         "L'aplicació comprova a GitHub si hi ha una versió nova en obrir Ajustos.",
     )
     val buscarActualizacion get() = t("Buscar actualización", "Check for updates", "Cerca actualització")
-    val comprobando get() = t("Comprobando…", "Checking…", "Comprovant…")
+    val comprobando get() = t("Comprobando…", "Checking…", "S'està comprovant…")
     val estasAlDia get() = t("Estás en la última versión.", "You are on the latest version.", "Ja tens l'última versió.")
     fun hayVersionNueva(version: String) = t(
         "Hay una versión nueva: v$version",
@@ -452,7 +455,7 @@ object T {
         "Hi ha una versió nova: v$version",
     )
     val descargarEInstalar get() = t("Descargar e instalar", "Download and install", "Baixa i instal·la")
-    val descargandoApk get() = t("Descargando…", "Downloading…", "Baixant…")
+    val descargandoApk get() = t("Descargando…", "Downloading…", "S'està baixant…")
     fun actualizacionDisponible(version: String) = t(
         "Actualización disponible · $version",
         "Update available · $version",
