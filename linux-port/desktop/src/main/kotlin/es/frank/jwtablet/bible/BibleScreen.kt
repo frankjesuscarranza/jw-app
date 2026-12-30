@@ -32,6 +32,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.ColorScheme
 import androidx.compose.foundation.lazy.LazyListScope
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.Apariencia
+import es.frank.jwtablet.ui.ConLetraElegida
+import es.frank.jwtablet.ui.SelectorDeLetra
+import es.frank.jwtablet.ui.Tema
 import kotlin.math.abs
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.CornerRadius
@@ -320,7 +324,6 @@ fun BibleScreen(vm: BibleViewModel) {
                 },
                 onPrevious = vm::previous,
                 onNext = vm::next,
-                onFont = vm::changeFont,
                 onRetry = vm::retry,
                 posicionInicial = vm.posicionActual,
                 scrollAtendido = { vm.scrollAtendido },
@@ -395,14 +398,16 @@ fun BibleScreen(vm: BibleViewModel) {
                             ) {
                                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
-                            PanelAnotaciones(
-                                chapter = mostrado,
-                                seleccionado = selected,
-                                introTick = introPedida,
-                                onOpenVerse = vm::openVerse,
-                                onIrVersiculo = vm::destacar,
-                                modifier = Modifier.width(anchoPanel.dp).fillMaxHeight(),
-                            )
+                            ConLetraElegida {
+                                PanelAnotaciones(
+                                    chapter = mostrado,
+                                    seleccionado = selected,
+                                    introTick = introPedida,
+                                    onOpenVerse = vm::openVerse,
+                                    onIrVersiculo = vm::destacar,
+                                    modifier = Modifier.width(anchoPanel.dp).fillMaxHeight(),
+                                )
+                            }
                         }
                     }
                 }
@@ -412,15 +417,17 @@ fun BibleScreen(vm: BibleViewModel) {
             val desplegados = remember(chapter) { mutableStateListOf<String>() }
             if (chapter != null && selected != null && !ui.arrived) {
                 ModalBottomSheet(onDismissRequest = { vm.select(null) }) {
-                    NotesPanel(
-                        chapter = chapter,
-                        vs = selected,
-                        marcados = ui.marcados,
-                        desplegados = desplegados,
-                        onClose = { vm.select(null) },
-                        onOpenVerse = vm::openVerse,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    ConLetraElegida {
+                        NotesPanel(
+                            chapter = chapter,
+                            vs = selected,
+                            marcados = ui.marcados,
+                            desplegados = desplegados,
+                            onClose = { vm.select(null) },
+                            onOpenVerse = vm::openVerse,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -441,7 +448,6 @@ private fun Reader(
     onVerse: (String?) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onFont: (Float) -> Unit,
     onRetry: () -> Unit,
     posicionInicial: Pair<Int, Int>,
     scrollAtendido: () -> Int,
@@ -549,7 +555,7 @@ private fun Reader(
                     BotonRedondo(Res.drawable.ic_lista, T.anotaciones, onPanel)
                     Spacer(Modifier.width(6.dp))
                 }
-                AjustesDeLectura(ui.fontSize, onFont)
+                AjustesDeLectura()
             }
             HorizontalDivider(
                 Modifier.graphicsLayer { alpha = opacidad() },
@@ -743,7 +749,7 @@ private fun ChapterText(
     val fundirCabecera = remember { mutableStateOf(false) }
     val capMostrado = vista?.capitulo
     val withNotes = vista?.notas ?: emptySet()
-    val blocks = remember(capMostrado, colors) { capMostrado?.let { bloquesCacheados(it, withNotes, colors) }.orEmpty() }
+    val blocks = remember(capMostrado, colors, Apariencia.letra) { capMostrado?.let { bloquesCacheados(it, withNotes, colors, Apariencia.letra) }.orEmpty() }
     val introId = capMostrado?.indice?.intro
 
     // Cada salto (otro capítulo, una cita, volver a un sitio) se atiende una sola vez: al volver
@@ -777,7 +783,7 @@ private fun ChapterText(
                 val vs = chapter.indice.conNotaDeEstudio
                 // Tocar `medidas` fuerza su lazy aquí: su regex es grande y, si no,
                 // se evaluaba bloque a bloque en el hilo de UI al entrar en pantalla.
-                bloquesCacheados(chapter, vs, colors).forEach { it.medidas }
+                bloquesCacheados(chapter, vs, colors, Apariencia.letra).forEach { it.medidas }
                 vs
             }
             if (anterior != null) {
@@ -794,7 +800,7 @@ private fun ChapterText(
         val target = ui.scrollTo.takeIf { atender }
         val index =
             if (target != null) {
-                bloquesCacheados(chapter, chapter.indice.conNotaDeEstudio, colors)
+                bloquesCacheados(chapter, chapter.indice.conNotaDeEstudio, colors, Apariencia.letra)
                     .indexOfFirst { b -> b.ranges.any { it.vs == target } }
             } else {
                 -1
@@ -895,7 +901,7 @@ private fun ChapterText(
             if (chapter == null) item(key = "esqueleto") {
                 var visible by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { delay(220); visible = true }
-                AnimatedVisibility(visible, enter = fadeIn(tween(200))) { TextoEsqueleto(ui.fontSize) }
+                AnimatedVisibility(visible, enter = fadeIn(tween(200))) { TextoEsqueleto(Apariencia.letra) }
             }
             return@LazyColumn
         }
@@ -906,7 +912,7 @@ private fun ChapterText(
                     translationX = empuje.floatValue * (1f - aparicion.value) * 22.dp.toPx()
                 },
             ) {
-                BlockText(blocks[i], anchoTexto, ui.selected, ui.marcados, ui.favoritos, ui.fontSize, onVerseFijo)
+                BlockText(blocks[i], anchoTexto, ui.selected, ui.marcados, ui.favoritos, Apariencia.letra, onVerseFijo)
             }
         }
         item(key = "pie") {
@@ -2130,56 +2136,38 @@ private fun BotonRedondo(icono: DrawableResource, descripcion: String, onClick: 
     }
 }
 
-/** Engranaje con los ajustes de lectura; de momento, el tamaño de la letra. */
+/** Engranaje con los ajustes de lectura: el tamaño de la letra y el tema. */
 @Composable
-private fun AjustesDeLectura(tamano: Float, onFont: (Float) -> Unit) {
+private fun AjustesDeLectura() {
     var abierto by remember { mutableStateOf(false) }
     Box {
         BotonRedondo(Res.drawable.ic_ajustes, T.ajustesLectura) { abierto = true }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-            Text(
-                text = T.tamanoLetra,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 1.2.sp,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
-            )
-            Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Surface(
-                    onClick = { onFont(-2f) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Text(
-                        "A−",
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                }
-                Text(
-                    text = "${tamano.toInt()}",
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(34.dp),
+            RotuloDeAjuste(T.tamanoLetra)
+            SelectorDeLetra(Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            RotuloDeAjuste(T.tema)
+            Tema.entries.forEach { tema ->
+                DropdownMenuItem(
+                    text = { Text(T.tema(tema)) },
+                    trailingIcon = if (tema == Apariencia.tema) {
+                        { Icon(painterResource(Res.drawable.ic_hecho), contentDescription = null, modifier = Modifier.size(18.dp)) }
+                    } else null,
+                    onClick = { Apariencia.elegirTema(tema) },
                 )
-                Surface(
-                    onClick = { onFont(2f) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Text(
-                        "A+",
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                }
             }
         }
     }
+}
+
+@Composable
+private fun RotuloDeAjuste(texto: String) {
+    Text(
+        text = texto.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp),
+    )
 }
 
 /** Números de capítulo en rejilla, tantas columnas como quepan. Sin resaltar ninguno:

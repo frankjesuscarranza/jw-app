@@ -9,7 +9,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
 private val ETIQUETA = Regex("<(/?)([a-zA-Z0-9]+)([^>]*)>")
 private val BLANCOS = Regex("[ \t\n\r]+")
@@ -87,7 +87,8 @@ fun htmlAAnnotatedString(
                                 "b", "strong" -> SpanStyle(fontWeight = FontWeight.Bold)
                                 "i", "em" -> SpanStyle(fontStyle = FontStyle.Italic)
                                 "u" -> SpanStyle(textDecoration = TextDecoration.Underline)
-                                "sup" -> SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.72.em)
+                                // En sp y no en em: a mitad de párrafo, el escritorio aplica dos veces los tamaños relativos.
+                                "sup" -> SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 12.sp)
                                 else -> null
                             }
                             if (estilo != null) builder.addStyle(estilo, inicio, fin)

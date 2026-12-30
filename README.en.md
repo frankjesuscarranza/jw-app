@@ -38,9 +38,10 @@ What the tablet app already does (boxes get ticked as things land):
 - [x] Full Bible download per language, for offline reading
 - [x] Library: the whole Watchtower Online Library catalog (books, magazines, brochures, *Insight*…), read inside the app, plus PDFs to download
 - [x] Settings: languages, optional server, storage
+- [x] Text size for everything you read, and light or dark theme
 - [x] In three languages: Spanish, English and Catalan (interface and content)
 - [ ] Study — open section: “Build your own version”
-- [x] Meetings: the week with its Life and Ministry program and the Watchtower Study, with their illustrations
+- [x] Meetings: the week with its Life and Ministry program and the Watchtower Study, with their illustrations and your own preparation comments on each question
 - [x] Meeting videos, with a preview and a built-in player
 - [x] Citation bubble: press and hold a scripture or publication (on desktop, hover over it) to see what it says
 - [x] Updates: the app notices new versions and installs them from the releases

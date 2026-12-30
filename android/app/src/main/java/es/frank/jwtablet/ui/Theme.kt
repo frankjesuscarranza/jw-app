@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 // «Alba»: lino, tinta y lapislázuli con dorado. Editorial, luminoso, de día.
@@ -34,43 +36,48 @@ private val Alba = lightColorScheme(
     error = Color(0xFFB3261E),
 )
 
-private val Oscuro = darkColorScheme(
-    primary = Color(0xFFE5A586),
-    onPrimary = Color(0xFF4A2110),
-    primaryContainer = Color(0xFF6B341E),
-    onPrimaryContainer = Color(0xFFFFDBCB),
-    secondary = Color(0xFFD3C4B2),
-    onSecondary = Color(0xFF382E22),
-    secondaryContainer = Color(0xFF4A4034),
-    onSecondaryContainer = Color(0xFFF0E0CD),
+// «Alba de noche»: la misma identidad con la luz apagada. Tinta cálida de fondo, papel en
+// las letras y el lapislázuli aclarado para que los enlaces se lean.
+private val AlbaDeNoche = darkColorScheme(
+    primary = Color(0xFFA9C2EC),
+    onPrimary = Color(0xFF14284A),
+    primaryContainer = Color(0xFF30466B),
+    onPrimaryContainer = Color(0xFFDCE6F7),
+    secondary = Color(0xFFD9B27A),
+    onSecondary = Color(0xFF3C2B12),
+    secondaryContainer = Color(0xFF55421F),
+    onSecondaryContainer = Color(0xFFF2E3CB),
     tertiary = Color(0xFFA5D0BF),
     onTertiary = Color(0xFF0C372B),
-    background = Color(0xFF15130F),
-    onBackground = Color(0xFFE9E2D6),
-    surface = Color(0xFF15130F),
-    onSurface = Color(0xFFE9E2D6),
-    surfaceVariant = Color(0xFF2C2822),
-    onSurfaceVariant = Color(0xFFBFB6A8),
-    surfaceContainerLowest = Color(0xFF100E0B),
-    surfaceContainerLow = Color(0xFF1C1915),
-    surfaceContainer = Color(0xFF211E19),
-    surfaceContainerHigh = Color(0xFF2B2822),
-    surfaceContainerHighest = Color(0xFF36322C),
+    background = Color(0xFF171410),
+    onBackground = Color(0xFFE7E0D4),
+    surface = Color(0xFF171410),
+    onSurface = Color(0xFFE7E0D4),
+    surfaceVariant = Color(0xFF2E2A24),
+    onSurfaceVariant = Color(0xFFB9B0A2),
+    surfaceContainerLowest = Color(0xFF25211B),
+    surfaceContainerLow = Color(0xFF201C17),
+    surfaceContainer = Color(0xFF1E1B16),
+    surfaceContainerHigh = Color(0xFF2E2A23),
+    surfaceContainerHighest = Color(0xFF38332B),
     outline = Color(0xFF8F8679),
-    outlineVariant = Color(0xFF453F37),
+    outlineVariant = Color(0xFF453F36),
     error = Color(0xFFF2B8B5),
 )
 
-@Composable
-fun JwTheme(content: @Composable () -> Unit) {
-    // De momento toda la app va con Alba; el tema oscuro queda definido para
-    // cuando se ofrezca alternar.
-    MaterialTheme(
-        colorScheme = Alba,
-        typography = TipografiaJw,
-        content = content,
-    )
-}
+/** El papel de cada tema, para la ventana de detrás. */
+internal fun fondoDe(oscuro: Boolean): Color = (if (oscuro) AlbaDeNoche else Alba).background
 
-@Suppress("unused")
-private val temaOscuroGuardado get() = Oscuro
+/** Para los pocos colores que no salen de la paleta, como los de las secciones de Reuniones. */
+internal val LocalOscuro = staticCompositionLocalOf { false }
+
+@Composable
+fun JwTheme(oscuro: Boolean = enOscuro(), content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalOscuro provides oscuro) {
+        MaterialTheme(
+            colorScheme = if (oscuro) AlbaDeNoche else Alba,
+            typography = TipografiaJw,
+            content = content,
+        )
+    }
+}

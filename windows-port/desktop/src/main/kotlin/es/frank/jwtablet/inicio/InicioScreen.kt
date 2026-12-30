@@ -14,6 +14,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.ConLetraElegida
+import es.frank.jwtablet.ui.anunciaPlegado
+import es.frank.jwtablet.citas.conNumerosDiscretos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.lazy.LazyColumn
@@ -223,6 +226,8 @@ fun InicioScreen(
 
         // El texto del día y el panel de textos citados: lado a lado en horizontal,
         // texto arriba y panel abajo en vertical, que queda más a mano.
+        // En un móvil, un alto fijo dejaría a la vista un solo renglón del texto.
+        val altoPanel = minOf(400.dp, maxHeight * 0.42f)
         val columnaTexto: @Composable () -> Unit = {
             Column(
                 Modifier
@@ -243,7 +248,7 @@ fun InicioScreen(
                         translationX = empuje * (1f - aparicion.value) * 24.dp.toPx()
                     }
                 ) {
-                    ContenidoDelDia(texto, ui.error, vm::reintentar, alTocarCita, onFuente = null)
+                    ConLetraElegida { ContenidoDelDia(texto, ui.error, vm::reintentar, alTocarCita, onFuente = null) }
                 }
                 Spacer(Modifier.height(24.dp))
                 if (!panelAbierto) {
@@ -262,6 +267,7 @@ fun InicioScreen(
                     // queda en la misma vertical que las citas y que EXTRACTO DE.
                     modifier = Modifier
                         .clickable { citasDesplegadas = !citasDesplegadas }
+                        .anunciaPlegado(citasDesplegadas)
                         .padding(start = 28.dp, end = 12.dp, top = 4.dp),
                 ) {
                     RotuloDePanel(T.textosCitados, painterResource(Res.drawable.ic_libro))
@@ -283,7 +289,7 @@ fun InicioScreen(
                         )
                     }
                 }
-                LazyColumn(
+                ConLetraElegida { LazyColumn(
                     state = estadoCitas,
                     contentPadding = PaddingValues(start = 18.dp, end = 20.dp, top = 0.dp, bottom = 20.dp),
                     modifier = Modifier
@@ -329,7 +335,7 @@ fun InicioScreen(
                         Spacer(Modifier.height(30.dp))
                         LibroDelAnio(ui, onDescargar = vm::descargar, onBorrar = vm::borrar)
                     }
-                }
+                } }
             }
         }
 
@@ -361,7 +367,7 @@ fun InicioScreen(
                 ) {
                     Column {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        panelCitas(Modifier.fillMaxWidth().height(400.dp))
+                        panelCitas(Modifier.fillMaxWidth().height(altoPanel))
                     }
                 }
             }
@@ -545,6 +551,7 @@ private fun ExtractoCompleto(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable { abierto = !abierto }
+            .anunciaPlegado(abierto)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -753,7 +760,8 @@ private fun TextoHtml(
             }
         }
     }
-    val texto = remember(html, colorEnlace) {
+    val tenue = MaterialTheme.colorScheme.onSurfaceVariant
+    val texto = remember(html, colorEnlace, tenue) {
         // El parseo (lo caro) se guarda y comparte; cada pantalla solo engancha su oyente.
         val clave = "${colorEnlace.value}|$html"
         val crudo = synchronized(HTML_GUARDADO) { HTML_GUARDADO[clave] } ?: run {
@@ -761,7 +769,7 @@ private fun TextoHtml(
                 html = html,
                 linkStyles = TextLinkStyles(style = SpanStyle(color = colorEnlace)),
             )
-            val recortado = parsed.subSequence(0, parsed.text.trimEnd().length)
+            val recortado = conNumerosDiscretos(parsed.subSequence(0, parsed.text.trimEnd().length), tenue)
             synchronized(HTML_GUARDADO) { HTML_GUARDADO[clave] = recortado }
             recortado
         }

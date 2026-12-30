@@ -43,11 +43,18 @@ fallida). El servidor por
 defecto es el de casa; la URL es configurable y a medio plazo las apps harán
 ese trabajo solas.
 
-## Tema: Alba, claro, único (dic 2026)
+## Tema: Alba, claro de serie y oscuro a elección (dic 2026)
 
-Se eligió la paleta «Alba» (lino/tinta/lapislázuli/dorado) para toda la app.
-El tema oscuro anterior queda en el código, sin usar, como base de un futuro
-conmutador claro/oscuro.
+Se eligió la paleta «Alba» (lino/tinta/lapislázuli/dorado) para toda la app. Al
+principio era el único tema; ahora hay también «Alba de noche», para leer con poca
+luz, que se elige en Ajustes. De serie sigue el claro, y no «como el dispositivo»:
+quien ya usa la app no tiene por qué encontrársela cambiada al actualizar.
+
+## Un solo tamaño de letra para toda la app (dic 2026)
+
+Antes solo cambiaba la letra de la Biblia. Ahora un único valor vale para todo lo que
+se lee, en vez de uno por pantalla: quien necesita la letra grande la necesita en todas
+partes. Los menús y botones no crecen con él; para eso está el ajuste del sistema.
 
 ## El estudio personal vive solo en el dispositivo (dic 2026)
 

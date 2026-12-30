@@ -39,7 +39,6 @@ data class BibleUi(
     val arrived: Boolean = false,
     val marcados: List<String> = emptyList(),
     val favoritos: Set<String> = emptySet(),
-    val fontSize: Float = 20f,
 ) {
     val currentBook: NumberedBook? get() = books.firstOrNull { it.number == book }
 }
@@ -53,7 +52,6 @@ class BibleViewModel(entorno: EntornoPlataforma) : ViewModel() {
         BibleUi(
             book = 1,
             chapter = 1,
-            fontSize = prefs.leerFlotante("letra", 20f),
             favoritos = prefs.leerConjunto("favoritos"),
         )
     )
@@ -305,12 +303,6 @@ class BibleViewModel(entorno: EntornoPlataforma) : ViewModel() {
             s.copy(favoritos = favoritos)
         }
         nuevos?.let { prefs.guardarConjunto("favoritos", it) }
-    }
-
-    fun changeFont(delta: Float) {
-        val size = (_ui.value.fontSize + delta).coerceIn(14f, 34f)
-        _ui.update { it.copy(fontSize = size) }
-        prefs.guardarFlotante("letra", size)
     }
 
     private fun load() {

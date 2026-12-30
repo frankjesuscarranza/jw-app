@@ -273,7 +273,25 @@ object T {
         return texto.replaceFirstChar { it.uppercaseChar() }
     }
     val ajustesLectura get() = t("Ajustes de lectura", "Reading settings", "Ajustos de lectura")
-    val tamanoLetra get() = t("TAMAÑO DE LA LETRA", "FONT SIZE", "MIDA DE LA LLETRA")
+    val tamanoLetra get() = t("Tamaño de la letra", "Font size", "Mida de la lletra")
+    val letraMasPequena get() = t("Letra más pequeña", "Smaller text", "Lletra més petita")
+    val letraMasGrande get() = t("Letra más grande", "Larger text", "Lletra més gran")
+    val letraExplica get() = t(
+        "Vale para todo lo que se lee: el texto diario, la Biblia, la Biblioteca y las reuniones.",
+        "Applies to everything you read: the daily text, the Bible, the Library and the meetings.",
+        "Val per a tot el que es llegeix: el text diari, la Bíblia, la Biblioteca i les reunions.",
+    )
+    val letraMuestra get() = t("Así se verá el texto al leer.", "This is how the text will look.", "Així es veurà el text en llegir.")
+    val lectura get() = t("Lectura", "Reading", "Lectura")
+    val tema get() = t("Tema", "Theme", "Tema")
+    fun tema(t: Tema) = when (t) {
+        Tema.CLARO -> t("Claro", "Light", "Clar")
+        Tema.OSCURO -> t("Oscuro", "Dark", "Fosc")
+        Tema.SISTEMA -> t("Como el dispositivo", "Same as the device", "Com el dispositiu")
+    }
+    // Lo que dice el lector de pantalla de una sección que se pliega.
+    val desplegado get() = t("Desplegado", "Expanded", "Desplegat")
+    val plegado get() = t("Plegado", "Collapsed", "Plegat")
     val escritor get() = t("Escritor", "Writer", "Escriptor")
     val dondeEscribio get() = t("Dónde se escribió", "Where written", "On es va escriure")
     val seCompleto get() = t("Se completó", "Completed", "Es va completar")
@@ -387,10 +405,10 @@ object T {
         "Write your preparation note",
         "Escriu el teu comentari de preparació",
     )
-    fun libroNoGuardado(anio: Int) = t(
-        "El libro de $anio no está guardado en la tablet. Se descarga desde Inicio.",
-        "The $anio book isn't saved on the tablet. It can be downloaded from Home.",
-        "El llibre de $anio no està desat a la tauleta. Es baixa des d'Inici.",
+    val libroNoGuardado get() = t(
+        "Guárdalo para leer el texto diario sin conexión.",
+        "Save it to read the daily text offline.",
+        "Desa'l per llegir el text diari sense connexió.",
     )
 
     // Estudio
@@ -401,6 +419,13 @@ object T {
         if (n == 1) "1 entrada" else "$n entradas",
         if (n == 1) "1 entry" else "$n entries",
         if (n == 1) "1 entrada" else "$n entrades",
+    )
+
+    /** El de un apartado del artículo de La Atalaya: «6 preguntas». */
+    fun preguntasN(n: Int) = t(
+        if (n == 1) "1 pregunta" else "$n preguntas",
+        if (n == 1) "1 question" else "$n questions",
+        if (n == 1) "1 pregunta" else "$n preguntes",
     )
 
     // Actualizaciones

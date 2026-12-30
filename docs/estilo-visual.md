@@ -3,7 +3,7 @@
 La identidad de la app: «sagrado pero moderno». Si cambias colores, tipografía
 o componentes, actualiza este documento en el mismo cambio.
 
-## Paleta: Alba (tema claro, el único activo)
+## Paleta: Alba (tema claro, el de serie)
 
 Lino, tinta y lapislázuli con dorado. Definida en `ui/Theme.kt`:
 
@@ -18,10 +18,27 @@ Lino, tinta y lapislázuli con dorado. Definida en `ui/Theme.kt`:
 | `onSurfaceVariant` | `#6B6258` | texto secundario y rótulos |
 | `outlineVariant` | `#D8D2C6` | bordes finos y separadores |
 
-- Las barras del sistema llevan iconos oscuros siempre (`SystemBarStyle.light`
-  en `MainActivity`), aunque el sistema esté en modo oscuro.
-- El tema oscuro anterior («Piedra y vela») sigue definido en `Theme.kt` sin
-  usarse, por si se ofrece alternar en el futuro.
+## Paleta: Alba de noche (tema oscuro, opcional)
+
+La misma identidad con la luz apagada: tinta cálida de fondo, nunca negro puro.
+
+| Papel | Color | Uso |
+|---|---|---|
+| `background` / `surface` | `#171410` | tinta, fondo de todo |
+| `onBackground` / `onSurface` | `#E7E0D4` | papel, el texto |
+| `primary` | `#A9C2EC` | lapislázuli aclarado: enlaces, citas, resaltes |
+| `primaryContainer` | `#30466B` | píldora activa de la barra inferior |
+| `secondary` | `#D9B27A` | dorado |
+| `surfaceContainerLow…Highest` | `#201C17…#38332B` | tarjetas y celdas |
+| `onSurfaceVariant` | `#B9B0A2` | texto secundario y rótulos |
+| `outlineVariant` | `#453F36` | bordes finos y separadores |
+
+- Los colores fijos de las secciones de Reuniones tienen su versión clara para el
+  tema oscuro (`segunElTema` en `ReunionesScreen.kt`). Un color nuevo que no salga de
+  la paleta necesita también sus dos versiones.
+- Los iconos de las barras del sistema y el fondo de la ventana siguen al tema de la
+  app, no al del sistema (`vestirVentana` en `MainActivity`).
+- El visor de ilustraciones y el cine son negros en los dos temas.
 
 ## Tipografía
 

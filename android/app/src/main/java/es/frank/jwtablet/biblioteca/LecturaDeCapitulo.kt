@@ -58,6 +58,7 @@ import es.frank.jwtablet.R
 import es.frank.jwtablet.data.WolBlock
 import es.frank.jwtablet.ui.Ampliable
 import es.frank.jwtablet.ui.Literata
+import es.frank.jwtablet.ui.ConLetraElegida
 import es.frank.jwtablet.ui.LocalVisor
 import es.frank.jwtablet.ui.ParrafoEsqueleto
 import es.frank.jwtablet.ui.T
@@ -111,7 +112,7 @@ internal fun LecturaDeCapitulo(
                         if (i >= 0) pagina.lista.scrollToItem(i + 1)
                         pagina.parrafoPendiente = 0
                     }
-                    SelectionContainer {
+                    ConLetraElegida { SelectionContainer {
                         LazyColumn(
                             state = pagina.lista,
                             modifier = Modifier.fillMaxSize(),
@@ -152,7 +153,7 @@ internal fun LecturaDeCapitulo(
                                 }
                             }
                         }
-                    }
+                    } }
                 }
             }
         }
@@ -330,8 +331,8 @@ private fun textoDe(
 ): AnnotatedString {
     val color = MaterialTheme.colorScheme.primary
     val tocar by rememberUpdatedState(onEnlace)
-    return remember(pagina, clave) {
-        val guardado = pagina.textos.getOrPut(clave) {
+    return remember(pagina, clave, color) {
+        val guardado = pagina.textos.getOrPut("${color.value}|$clave") {
             AnnotatedString.fromHtml(html, TextLinkStyles(SpanStyle(color = color)))
                 .let { it.subSequence(0, it.text.trimEnd().length) }
         }

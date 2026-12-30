@@ -72,6 +72,8 @@ import es.frank.jwtablet.ui.Literata
 import es.frank.jwtablet.ui.ParrafoEsqueleto
 import es.frank.jwtablet.ui.Plegable
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.ConLetraElegida
+import es.frank.jwtablet.ui.anunciaPlegado
 import kotlinx.coroutines.launch
 import es.frank.jwtablet.ui.asentarEn
 import es.frank.jwtablet.ui.giroAlPlegar
@@ -241,7 +243,7 @@ private fun BarraDeTextos(
             }
         }
         val alcance = rememberCoroutineScope()
-        LazyColumn(
+        ConLetraElegida { LazyColumn(
             state = vm.listaDelPanel,
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
             modifier = Modifier.fillMaxSize(),
@@ -271,7 +273,7 @@ private fun BarraDeTextos(
                     }
                 }
             }
-        }
+        } }
     }
 }
 
@@ -328,6 +330,7 @@ private fun CabeceraDeSeccion(
             .clip(RoundedCornerShape(12.dp))
             .background(color.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
+            .anunciaPlegado(abierta)
             .heightIn(min = ALTO_DE_CABECERA - 10.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
@@ -338,7 +341,7 @@ private fun CabeceraDeSeccion(
             Icon(
                 painterResource(iconoDeBloque(seccion.bloque) ?: Res.drawable.ic_libro),
                 contentDescription = null,
-                tint = Color.White,
+                tint = sobreElBloque(),
                 modifier = Modifier.size(19.dp),
             )
         }
@@ -471,6 +474,7 @@ private fun ReferenciaDesplegable(
             .clip(RoundedCornerShape(8.dp))
             .burbujaDe(remember(ref) { LoCitado.Publicacion(ref) })
             .clickable(onClick = onAlternar)
+            .anunciaPlegado(abierta)
             .heightIn(min = 44.dp)
             .padding(vertical = 4.dp),
     ) {

@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 
 private const val ABRIR = 260
 private const val CERRAR = 220
@@ -47,3 +49,7 @@ internal fun Modifier.giroAlPlegar(abierto: Boolean, grados: Float = 180f): Modi
     )
     return graphicsLayer { rotationZ = giro.value }
 }
+
+/** Para el lector de pantalla: si lo que pliega este control está abierto o cerrado. */
+internal fun Modifier.anunciaPlegado(abierto: Boolean): Modifier =
+    semantics { stateDescription = if (abierto) T.desplegado else T.plegado }

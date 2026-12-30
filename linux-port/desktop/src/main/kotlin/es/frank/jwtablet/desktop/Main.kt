@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -93,6 +94,14 @@ import es.frank.jwtablet.ui.AtajoDeBuscar
 import es.frank.jwtablet.ui.NavegacionAtras
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.Apariencia
+import es.frank.jwtablet.ui.enOscuro
+import es.frank.jwtablet.ui.fondoDe
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import es.frank.jwtablet.video.ConCine
 import jw_app_linux.desktop.generated.resources.Res
 import jw_app_linux.desktop.generated.resources.ic_ajustes
@@ -108,7 +117,7 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.painterResource
 
 fun main() = application {
-    val entorno = remember { crearEntornoLinux() }
+    val entorno = remember { crearEntornoLinux().also { Apariencia.preparar(it.preferencias) } }
     remember(entorno) {
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
@@ -137,6 +146,7 @@ fun main() = application {
                 evento.type != KeyEventType.KeyDown -> false
                 evento.key == Key.Escape -> NavegacionAtras.manejarEscape()
                 evento.key == Key.F && evento.isCtrlPressed -> AtajoDeBuscar.manejar()
+                evento.isCtrlPressed && !evento.isAltPressed -> Apariencia.conTecla(evento.key)
                 else -> false
             }
         },
@@ -148,7 +158,10 @@ fun main() = application {
         var reinicioTick by remember { mutableIntStateOf(0) }
 
         CompositionLocalProvider(LocalEntorno provides entorno) {
-            JwTheme {
+            val oscuro = enOscuro()
+            // Lo que asoma al agrandar la ventana, antes de que se pinte.
+            LaunchedEffect(oscuro) { window.background = java.awt.Color(fondoDe(oscuro).toArgb()) }
+            JwTheme(oscuro) {
                 key(idiomaActivo, reinicioTick) {
                     ConCine(ventana) {
                         ConVisor {
@@ -429,7 +442,10 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                         shape = RoundedCornerShape(if (estrecha) 14.dp else 50.dp),
                         color = if (actual) scheme.primaryContainer else Color.Transparent,
                         contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                        modifier = if (estrecha) Modifier.weight(1f) else Modifier,
+                        modifier = (if (estrecha) Modifier.weight(1f) else Modifier).semantics {
+                            role = Role.Tab
+                            selected = actual
+                        },
                     ) {
                         if (estrecha) {
                             Column(

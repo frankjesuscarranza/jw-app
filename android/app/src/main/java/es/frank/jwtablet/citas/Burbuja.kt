@@ -72,6 +72,7 @@ import es.frank.jwtablet.data.TextoDeCita
 import es.frank.jwtablet.ui.Literata
 import es.frank.jwtablet.ui.ParrafoEsqueleto
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.ConLetraElegida
 import es.frank.jwtablet.ui.rememberPulso
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -374,7 +375,7 @@ private fun BurbujaAbierta(burbuja: Burbuja) {
                 .padding(8.dp)
                 .widthIn(min = 260.dp, max = 460.dp)
                 .heightIn(max = altoMaximo),
-        ) { ContenidoDeBurbuja(burbuja, abierta.cita) }
+        ) { ConLetraElegida { ContenidoDeBurbuja(burbuja, abierta.cita) } }
     }
 }
 
@@ -441,7 +442,9 @@ private fun ContenidoDeBurbuja(burbuja: Burbuja, cita: LoCitado) {
                 }
                 val texto = remember(listo, esquema) {
                     listo.pasaje?.let { escribirPasaje(it, esquema.onSurfaceVariant) }
-                        ?: AnnotatedString.fromHtml(listo.html).let { it.subSequence(0, it.text.trimEnd().length) }
+                        ?: AnnotatedString.fromHtml(listo.html).let {
+                            conNumerosDiscretos(it.subSequence(0, it.text.trimEnd().length), esquema.onSurfaceVariant)
+                        }
                 }
                 // Lo que no cabe se corta con puntos suspensivos: para leerlo entero está el toque.
                 Text(texto, style = ESTILO, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -458,19 +461,29 @@ private fun ContenidoDeBurbuja(burbuja: Burbuja, cita: LoCitado) {
     }
 }
 
+/** El número de un versículo dentro del texto: pequeño y tenue, para que no corte la lectura. */
+private fun numeroDeVersiculo(tenue: Color) = SpanStyle(
+    color = tenue,
+    fontSize = 11.sp,
+    fontWeight = FontWeight.SemiBold,
+    baselineShift = BaselineShift(0.3f),
+)
+
+/** En los textos que llegan en HTML los números vienen como superíndices a todo tamaño: se dejan igual. */
+internal fun conNumerosDiscretos(texto: AnnotatedString, tenue: Color): AnnotatedString =
+    texto.mapAnnotations { tramo ->
+        val estilo = tramo.item as? SpanStyle
+        // Se cambia el estilo en vez de añadir otro: dos elevaciones se sumarían.
+        if (estilo?.baselineShift != BaselineShift.Superscript) tramo
+        else AnnotatedString.Range(numeroDeVersiculo(tenue), tramo.start, tramo.end, tramo.tag)
+    }
+
 /** Los versículos seguidos; el número solo hace falta cuando hay más de uno. */
 internal fun escribirPasaje(pasaje: TextoDeCita, tenue: Color) = buildAnnotatedString {
     pasaje.versos.forEachIndexed { i, verso ->
         if (i > 0) append(' ')
         if (pasaje.versos.size > 1) {
-            withStyle(
-                SpanStyle(
-                    color = tenue,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    baselineShift = BaselineShift(0.3f),
-                ),
-            ) { append("${verso.numero} ") }
+            withStyle(numeroDeVersiculo(tenue)) { append("${verso.numero}\u00A0") }
         }
         append(verso.texto)
     }

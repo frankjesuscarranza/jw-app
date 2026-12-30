@@ -45,7 +45,6 @@ data class BibleUi(
     val marcados: List<String> = emptyList(),
     /** Versículos favoritos (vsID), persistentes. */
     val favoritos: Set<String> = emptySet(),
-    val fontSize: Float = 20f,
 ) {
     val currentBook: NumberedBook? get() = books.firstOrNull { it.number == book }
 }
@@ -59,7 +58,6 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
         BibleUi(
             book = 1,
             chapter = 1,
-            fontSize = prefs.getFloat("letra", 20f),
             favoritos = prefs.getStringSet("favoritos", emptySet()).orEmpty().toSet(),
         )
     )
@@ -343,12 +341,6 @@ class BibleViewModel(app: Application) : AndroidViewModel(app) {
             s.copy(favoritos = favoritos)
         }
         nuevos?.let { prefs.edit().putStringSet("favoritos", it).apply() }
-    }
-
-    fun changeFont(delta: Float) {
-        val size = (_ui.value.fontSize + delta).coerceIn(14f, 34f)
-        _ui.update { it.copy(fontSize = size) }
-        prefs.edit().putFloat("letra", size).apply()
     }
 
     private fun load() {

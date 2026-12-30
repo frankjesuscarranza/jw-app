@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.Apariencia
+import es.frank.jwtablet.ui.SelectorDeLetra
+import es.frank.jwtablet.ui.Tema
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.semantics.Role
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -68,6 +75,17 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
     val api = remember(contexto) { Api.get(contexto) }
     val ui by inicio.ui.collectAsStateWithLifecycle()
     val tenue = MaterialTheme.colorScheme.onSurfaceVariant
+    // Lo que se ha pedido eliminar, mientras se pregunta: volver a bajar una Biblia cuesta un rato.
+    var porEliminar by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    porEliminar?.let { (nombre, eliminar) ->
+        AlertDialog(
+            onDismissRequest = { porEliminar = null },
+            title = { Text(T.eliminarDescarga, style = MaterialTheme.typography.titleLarge) },
+            text = { Text(nombre, style = MaterialTheme.typography.bodyLarge) },
+            confirmButton = { TextButton(onClick = { porEliminar = null; eliminar() }) { Text(T.eliminar) } },
+            dismissButton = { TextButton(onClick = { porEliminar = null }) { Text(T.cancelar) } },
+        )
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -99,6 +117,33 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                         style = MaterialTheme.typography.labelMedium,
                         color = tenue,
                     )
+                }
+            }
+
+            Etiqueta(T.lectura, Modifier.padding(top = 28.dp))
+            Tarjeta {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(T.tamanoLetra, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    SelectorDeLetra()
+                }
+                Text(
+                    text = T.letraExplica,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tenue,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    text = T.letraMuestra,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = Apariencia.letra.sp,
+                        lineHeight = (Apariencia.letra * 1.5f).sp,
+                    ),
+                    modifier = Modifier.padding(top = 12.dp, bottom = 10.dp),
+                )
+                Separador()
+                Text(T.tema, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+                Tema.entries.forEach { tema ->
+                    FilaElegible(nombre = T.tema(tema), elegido = Apariencia.tema == tema) { Apariencia.elegirTema(tema) }
                 }
             }
 
@@ -194,10 +239,14 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     if (!descargando) {
                         if (completa) {
                             TextButton(onClick = {
-                                DescargadorBiblia.despedir()
-                                alcance.launch {
-                                    Almacen.borrarBiblia(contexto, api.bibliaSimbolo)
-                                    refresco++
+                                val simbolo = api.bibliaSimbolo
+                                val nombre = Api.IDIOMAS_BIBLIA.firstOrNull { it.first == simbolo }?.second ?: simbolo
+                                porEliminar = T.bibliaEn(nombre) to {
+                                    DescargadorBiblia.despedir()
+                                    alcance.launch {
+                                        Almacen.borrarBiblia(contexto, simbolo)
+                                        refresco++
+                                    }
                                 }
                             }) { Text(T.eliminar) }
                         } else {
@@ -273,15 +322,22 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     FilaDescarga(
                         nombre = T.textoDiarioNombre(ui.fecha.year),
                         peso = pesos?.first ?: "…",
-                        onEliminar = inicio::borrar,
+                        onEliminar = { porEliminar = T.textoDiarioNombre(ui.fecha.year) to inicio::borrar },
                     )
                 } else {
-                    Text(
-                        text = T.libroNoGuardado(ui.fecha.year),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tenue,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            Text(T.textoDiarioNombre(ui.fecha.year), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = ui.errorDescarga ?: T.libroNoGuardado,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (ui.errorDescarga != null) MaterialTheme.colorScheme.error else tenue,
+                            )
+                        }
+                        TextButton(onClick = inicio::descargar, enabled = !ui.descargando) {
+                            Text(if (ui.descargando) T.descargandoApk else T.descargar)
+                        }
+                    }
                 }
                 pesos?.second.orEmpty().forEach { biblia ->
                     Separador()
@@ -289,7 +345,11 @@ fun PerfilScreen(inicio: InicioViewModel, onPruebas: () -> Unit = {}) {
                     FilaDescarga(
                         nombre = T.bibliaEn(nombre),
                         peso = Almacen.humano(biblia.peso),
-                        onEliminar = { alcance.launch { Almacen.borrarBiblia(contexto, biblia.simbolo); refresco++ } },
+                        onEliminar = {
+                            porEliminar = T.bibliaEn(nombre) to {
+                                alcance.launch { Almacen.borrarBiblia(contexto, biblia.simbolo); refresco++ }
+                            }
+                        },
                     )
                 }
                 pesos?.third?.let {
@@ -490,14 +550,16 @@ private fun FilaElegible(nombre: String, elegido: Boolean, activa: Boolean = tru
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = !elegido && activa, onClick = onElegir)
+            .selectable(selected = elegido, enabled = activa, role = Role.RadioButton) { if (!elegido) onElegir() }
+            // Alto de sobra para el dedo.
+            .heightIn(min = 48.dp)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         RadioButton(selected = elegido, onClick = null)
         Text(
             text = nombre,
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 6.dp),
+            modifier = Modifier.padding(start = 10.dp),
         )
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import es.frank.jwtablet.data.Chapter
 
 /*
@@ -55,15 +56,15 @@ private val BLOQUES_GUARDADOS = object : LinkedHashMap<String, List<Block>>(8, 0
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Block>>) = size > 4
 }
 
-fun bloquesCacheados(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderColors): List<Block> {
-    val clave = "${System.identityHashCode(chapter)}|${versesWithNotes.hashCode()}|${colors.hashCode()}"
+fun bloquesCacheados(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderColors, letra: Float): List<Block> {
+    val clave = "${System.identityHashCode(chapter)}|${versesWithNotes.hashCode()}|${colors.hashCode()}|$letra"
     synchronized(BLOQUES_GUARDADOS) { BLOQUES_GUARDADOS[clave] }?.let { return it }
-    val bloques = buildBlocks(chapter, versesWithNotes, colors)
+    val bloques = buildBlocks(chapter, versesWithNotes, colors, letra)
     synchronized(BLOQUES_GUARDADOS) { BLOQUES_GUARDADOS[clave] = bloques }
     return bloques
 }
 
-fun buildBlocks(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderColors): List<Block> {
+fun buildBlocks(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderColors, letra: Float): List<Block> {
     val builder = BlockBuilder()
     val chapterStyle = SpanStyle(
         fontSize = 2.1.em,
@@ -73,14 +74,16 @@ fun buildBlocks(chapter: Chapter, versesWithNotes: Set<String>, colors: ReaderCo
     val footnoteStyle = SpanStyle(
         color = colors.accent,
         fontWeight = FontWeight.Bold,
-        baselineShift = BaselineShift.Superscript,
-        fontSize = 0.7.em,
+        baselineShift = BaselineShift(0.35f),
+        fontSize = (letra * 0.7f).sp,
     )
+    // En sp y no en em: en el escritorio, un tamaño relativo a mitad de párrafo se aplica dos veces.
+    // Y algo menos alto que un superíndice normal, que allí estira el renglón.
     fun numberStyle(color: Color) = SpanStyle(
-        fontSize = 0.68.em,
+        fontSize = (letra * 0.68f).sp,
         fontWeight = FontWeight.Bold,
         fontFamily = FontFamily.SansSerif,
-        baselineShift = BaselineShift.Superscript,
+        baselineShift = BaselineShift(0.35f),
         color = color,
     )
     val plain = numberStyle(colors.number)

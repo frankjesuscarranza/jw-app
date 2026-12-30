@@ -7,6 +7,15 @@ import es.frank.jwtablet.biblioteca.BibliotecaViewModel
 import es.frank.jwtablet.reuniones.ReunionesScreen
 import es.frank.jwtablet.ui.PorDesarrollar
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.Apariencia
+import es.frank.jwtablet.ui.enOscuro
+import es.frank.jwtablet.ui.fondoDe
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import es.frank.jwtablet.data.Api
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -109,19 +118,23 @@ class MainActivity : ComponentActivity() {
                 }
                 .build()
         )
-        // Barras del sistema con iconos oscuros: la app va en tema claro (Alba)
-        // aunque el sistema esté en oscuro.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-        )
-        // Sin esto algunos sistemas (HyperOS) pintan una franja clara bajo la barra de la app.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
+        Apariencia.preparar(Api.get(this).prefs)
         setContent {
-            JwTheme { ConCine { ConVisor { ConBurbuja { App() } } } }
+            val oscuro = enOscuro()
+            // Antes del primer fotograma y en cada cambio de tema.
+            remember(oscuro) { vestirVentana(oscuro) }
+            JwTheme(oscuro) { ConCine { ConVisor { ConBurbuja { App() } } } }
         }
+    }
+
+    /** Los iconos de las barras del sistema y el fondo de la ventana siguen al tema de la app, no al del sistema. */
+    private fun vestirVentana(oscuro: Boolean) {
+        val transparente = android.graphics.Color.TRANSPARENT
+        val barras = if (oscuro) SystemBarStyle.dark(transparente) else SystemBarStyle.light(transparente, transparente)
+        enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
+        // Sin esto algunos sistemas (HyperOS) pintan una franja clara bajo la barra de la app.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+        window.setBackgroundDrawable(ColorDrawable(fondoDe(oscuro).toArgb()))
     }
 }
 
@@ -405,11 +418,12 @@ private fun BarraInferior(seccion: Int, onSeccion: (Int) -> Unit) {
                 SECCIONES.forEach { (id, nombre, icono) ->
                     val actual = id == seccion
                     Surface(
+                        selected = actual,
                         onClick = { onSeccion(id) },
                         shape = RoundedCornerShape(if (estrecha) 14.dp else 50.dp),
                         color = if (actual) scheme.primaryContainer else Color.Transparent,
                         contentColor = if (actual) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                        modifier = if (estrecha) Modifier.weight(1f) else Modifier,
+                        modifier = (if (estrecha) Modifier.weight(1f) else Modifier).semantics { role = Role.Tab },
                     ) {
                         if (estrecha) {
                             Column(

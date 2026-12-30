@@ -58,6 +58,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -114,13 +116,24 @@ import es.frank.jwtablet.data.WatchtowerStudy
 import es.frank.jwtablet.ui.Esqueleto
 import es.frank.jwtablet.ui.Literata
 import es.frank.jwtablet.ui.T
+import es.frank.jwtablet.ui.ConLetraElegida
+import es.frank.jwtablet.ui.LocalOscuro
+import es.frank.jwtablet.ui.anunciaPlegado
+import androidx.compose.ui.unit.Dp
 import es.frank.jwtablet.ui.rememberPulso
 
 /** Los tonos de los tres bloques de Vida y Ministerio, como en jw.org pero apagados. */
-private val TESOROS = Color(0xFF2F7378)
-private val MAESTROS = Color(0xFF9A7B23)
-private val VIDA_CRISTIANA = Color(0xFFA14B3C)
-private val GRANATE = Color(0xFF7D5A28)
+private val TESOROS @Composable get() = segunElTema(Color(0xFF2F7378), Color(0xFF7CC0C4))
+private val MAESTROS @Composable get() = segunElTema(Color(0xFF9A7B23), Color(0xFFD9BC68))
+private val VIDA_CRISTIANA @Composable get() = segunElTema(Color(0xFFA14B3C), Color(0xFFE29B8C))
+private val GRANATE @Composable get() = segunElTema(Color(0xFF7D5A28), Color(0xFFD9B27A))
+
+@Composable
+private fun segunElTema(claro: Color, oscuro: Color) = if (LocalOscuro.current) oscuro else claro
+
+/** El icono sobre el cuadrado del color del bloque, que en el tema oscuro es claro. */
+@Composable
+internal fun sobreElBloque(): Color = if (LocalOscuro.current) MaterialTheme.colorScheme.background else Color.White
 
 /**
  * La pestaña Reuniones. La portada enseña la semana (de lunes a domingo, con
@@ -202,11 +215,13 @@ fun ReunionesScreen(
 
                 semana == null -> SemanaEsqueleto()
 
-                ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO ->
-                    PantallaVidaYMinisterio(semana, vm, onAbrirLibro = { libros, i -> abrirLibro(libros, i) })
+                ui.pantalla == ReunionesViewModel.VIDA_Y_MINISTERIO -> ConLetraElegida {
+                    Column { PantallaVidaYMinisterio(semana, vm, onAbrirLibro = { libros, i -> abrirLibro(libros, i) }) }
+                }
 
-                ui.pantalla == ReunionesViewModel.ATALAYA ->
-                    PantallaAtalaya(semana, onVolver = vm::volver, onCita = vm::abrirCita)
+                ui.pantalla == ReunionesViewModel.ATALAYA -> ConLetraElegida {
+                    Column { PantallaAtalaya(semana, onVolver = vm::volver, onCita = vm::abrirCita) }
+                }
 
                 else -> Portada(
                     semana = semana,
@@ -365,7 +380,7 @@ private fun SeccionPlegable(
                     if (abierta) alcance.launch { centrador?.centrar(medidas) }
                 },
                 color = Color.Transparent,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().anunciaPlegado(abierta),
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -377,7 +392,7 @@ private fun SeccionPlegable(
                                 Icon(
                                     painterResource(icono),
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = sobreElBloque(),
                                     modifier = Modifier.size(24.dp),
                                 )
                             }
@@ -796,10 +811,11 @@ private fun hablaDePerlas(texto: String): Boolean {
  * guardado queda en su tarjeta, que se edita tocándola y se elimina con la papelera.
  */
 @Composable
-private fun NotaDePreparacion(pregunta: String) {
+private fun NotaDePreparacion(pregunta: String, sangria: Dp = 14.dp) {
     val notas = LocalNotas.current
     var texto by remember(pregunta, notas) { mutableStateOf(notas.leer(pregunta)) }
     var editando by rememberSaveable(pregunta) { mutableStateOf(false) }
+    val borrador = rememberSaveable(pregunta) { mutableStateOf("") }
     var eliminado by remember(pregunta, notas) { mutableStateOf<String?>(null) }
     val guardar: (String) -> Unit = {
         notas.guardar(pregunta, it)
@@ -807,13 +823,18 @@ private fun NotaDePreparacion(pregunta: String) {
         editando = false
         eliminado = null
     }
-    Column(Modifier.padding(start = 14.dp)) {
+    val editar = {
+        borrador.value = texto
+        editando = true
+    }
+    AlSalir { if (editando) guardar(borrador.value.ifBlank { texto }) }
+    Column(Modifier.padding(start = sangria)) {
         val quitado = eliminado
         when {
-            editando -> CampoDeNota(texto, guardar)
+            editando -> CampoDeNota(borrador, texto, guardar)
             texto.isNotBlank() -> TarjetaDeNota(
                 texto,
-                onEditar = { editando = true },
+                onEditar = editar,
                 onEliminar = {
                     val antes = texto
                     guardar("")
@@ -821,7 +842,7 @@ private fun NotaDePreparacion(pregunta: String) {
                 },
             )
             quitado != null -> AvisoDeEliminado(onDeshacer = { guardar(quitado) }, onOlvidar = { eliminado = null })
-            else -> BotonDeNota(painterResource(R.drawable.ic_estudio)) { editando = true }
+            else -> BotonDeNota(painterResource(R.drawable.ic_estudio), editar)
         }
     }
 }
@@ -836,6 +857,7 @@ private fun NotasDePerlas(pregunta: String) {
     var lista by remember(pregunta, notas) { mutableStateOf(notas.leerVarias(pregunta)) }
     // La posición que se está editando; la siguiente a la última es un comentario nuevo.
     var editando by rememberSaveable(pregunta) { mutableStateOf<Int?>(null) }
+    val borrador = rememberSaveable(pregunta) { mutableStateOf("") }
     // El último eliminado y el sitio que ocupaba, por si se deshace.
     var eliminado by remember(pregunta, notas) { mutableStateOf<Pair<Int, String>?>(null) }
     val poner: (List<String>) -> Unit = { nueva ->
@@ -847,15 +869,20 @@ private fun NotasDePerlas(pregunta: String) {
         poner(lista.toMutableList().apply { if (i < size) set(i, texto) else add(texto) })
         editando = null
     }
+    val editar: (Int) -> Unit = { i ->
+        borrador.value = lista.getOrElse(i) { "" }
+        editando = i
+    }
+    AlSalir { editando?.let { i -> guardar(i, borrador.value.ifBlank { lista.getOrElse(i) { "" } }) } }
     Column(Modifier.padding(start = 14.dp)) {
         lista.forEachIndexed { i, texto ->
             if (editando == i) {
-                CampoDeNota(texto) { guardar(i, it) }
+                CampoDeNota(borrador, texto) { guardar(i, it) }
             } else {
                 TarjetaDeNota(
                     texto,
                     // Con otro campo abierto no se salta, para no perder lo que se está escribiendo.
-                    onEditar = { if (editando == null) editando = i },
+                    onEditar = { if (editando == null) editar(i) },
                     onEliminar = {
                         poner(lista.filterIndexed { otro, _ -> otro != i })
                         eliminado = i to texto
@@ -876,10 +903,17 @@ private fun NotasDePerlas(pregunta: String) {
             )
         }
         when (editando) {
-            null -> BotonDeNota(painterResource(R.drawable.ic_anadir)) { editando = lista.size }
-            lista.size -> CampoDeNota("") { guardar(lista.size, it) }
+            null -> BotonDeNota(painterResource(R.drawable.ic_anadir)) { editar(lista.size) }
+            lista.size -> CampoDeNota(borrador, "") { guardar(lista.size, it) }
         }
     }
+}
+
+/** Al cambiar de pestaña, de semana o plegar la sección con un comentario a medias, se guarda. */
+@Composable
+private fun AlSalir(accion: () -> Unit) {
+    val actual by rememberUpdatedState(accion)
+    DisposableEffect(Unit) { onDispose { actual() } }
 }
 
 private val FORMA_DE_NOTA = RoundedCornerShape(12.dp)
@@ -889,8 +923,8 @@ private val FORMA_DE_NOTA = RoundedCornerShape(12.dp)
  * para escribir; con atrás se cierra guardando lo escrito, para no perder nada.
  */
 @Composable
-private fun CampoDeNota(inicial: String, onGuardar: (String) -> Unit) {
-    var texto by rememberSaveable { mutableStateOf(inicial) }
+private fun CampoDeNota(borrador: MutableState<String>, inicial: String, onGuardar: (String) -> Unit) {
+    var texto by borrador
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { foco.requestFocus() }
     BackHandler { onGuardar(texto.ifBlank { inicial }) }
@@ -1272,7 +1306,7 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
         },
         text = {
             // Un diálogo es otra ventana: sus citas necesitan su propia burbuja.
-            ConBurbuja { Column(
+            ConBurbuja { ConLetraElegida { Column(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 540.dp)
@@ -1319,7 +1353,7 @@ internal fun DialogoCita(cita: CitaAbierta, onCerrar: () -> Unit, onReintentar: 
                         )
                     }
                 }
-            } }
+            } } }
         },
         modifier = Modifier.widthIn(max = 680.dp),
     )
@@ -1367,7 +1401,8 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: 
             FilaDeCancion(texto = estudio.song, ref = estudio.songRef, onCita = onCita)
         }
     }
-    val grupos = remember(estudio) { TextosDeReunion.agrupar(estudio.body) }
+    val (alPie, articulo) = remember(estudio) { estudio.body.partition { it.type == "nota" } }
+    val grupos = remember(articulo) { TextosDeReunion.agrupar(articulo) }
     grupos.forEach { (seccion, partes) ->
         if (seccion == null) {
             partes.forEach { parte -> ParteDeArticulo(parte) }
@@ -1376,9 +1411,21 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: 
         SeccionPlegable(
             titulo = seccion.text,
             color = GRANATE,
-            contador = T.entradasN(partes.count { it.type != "pregunta" }),
+            contador = partes.count { it.type == "pregunta" }
+                .let { if (it > 0) T.preguntasN(it) else T.entradasN(partes.size) },
         ) {
             partes.forEach { parte -> ParteDeArticulo(parte) }
+        }
+    }
+    if (alPie.isNotEmpty()) {
+        HorizontalDivider(Modifier.padding(top = 28.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        alPie.forEach { nota ->
+            TextoConCitas(
+                nota.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
     }
 }
@@ -1386,13 +1433,18 @@ private fun PantallaAtalaya(semana: MeetingsWeek, onVolver: () -> Unit, onCita: 
 @Composable
 private fun ParteDeArticulo(parte: MeetingPart) {
     when (parte.type) {
-        "pregunta" -> TextoConCitas(
-            parte.text,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = GRANATE,
-            modifier = Modifier.padding(top = 16.dp),
-        )
+        "pregunta" -> {
+            TextoConCitas(
+                parte.text,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = GRANATE,
+                modifier = Modifier.padding(top = 20.dp),
+            )
+            NotaDePreparacion(parte.text, sangria = 0.dp)
+        }
+
+        "recuadro" -> Recuadro(parte)
 
         "imagen" -> Ilustracion(parte.image, parte.imageCaption)
 
@@ -1401,6 +1453,34 @@ private fun ParteDeArticulo(parte: MeetingPart) {
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 8.dp),
         )
+    }
+}
+
+/** Un recuadro del artículo: aparte del texto corrido, con su título y sus párrafos. */
+@Composable
+private fun Recuadro(parte: MeetingPart) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 20.dp, bottom = 4.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp),
+    ) {
+        if (parte.text.isNotEmpty()) {
+            TextoConCitas(
+                parte.text,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = GRANATE,
+            )
+        }
+        parte.body.forEach { parrafo ->
+            TextoConCitas(
+                parrafo,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
     }
 }
 

@@ -17,7 +17,8 @@ actualiza este documento en el mismo cambio.
 ## Inicio (`inicio/`)
 
 - `InicioScreen`: el texto diario del día con el panel «TEXTOS CITADOS» al lado
-  (horizontal, 420 dp) o debajo (vertical, 400 dp). Los rótulos «TEXTOS
+  (horizontal, 420 dp) o debajo (vertical, 400 dp, y nunca más del 42 % del alto:
+  en un móvil taparía el texto). Los rótulos «TEXTOS
   CITADOS» y «EXTRACTO DE» comparten estilo (`RotuloDePanel`: azul primario,
   negrita, 13,5 sp espaciado, como el FICHA de la Biblia) y llevan delante un
   iconito: la Biblia de la pestaña y una revista; el primero
@@ -31,7 +32,9 @@ actualiza este documento en el mismo cambio.
   finos (`SeparadorDeTextos`).
 - `TextoHtml` parsea el HTML una sola vez por cadena y lo guarda en
   `HTML_GUARDADO` (LRU global); cada pantalla solo engancha su oyente de enlaces
-  con `mapAnnotations` (barato). Los enlaces de cita usan `bible://libro/cap/vers#índice`.
+  con `mapAnnotations` (barato). Los números de versículo de los textos citados se
+  dejan pequeños y tenues con `conNumerosDiscretos` (`citas/Burbuja.kt`), que también
+  usa la burbuja. Los enlaces de cita usan `bible://libro/cap/vers#índice`.
 - El texto diario descargado por año vive en `Almacen.carpetaTextoDiario`
   (interno o almacenamiento adicional).
 
@@ -52,7 +55,10 @@ actualiza este documento en el mismo cambio.
   se hace en un hilo aparte **antes** del relevo, así el fotograma del cambio no
   carga con él. El ViewModel precarga además los capítulos vecinos (anterior y
   siguiente, cruzando de libro) en cuanto se asienta uno. Números de versículo
-  a 0,68 em, todos del mismo color (`onSurfaceVariant`).
+  a 0,68 em, todos del mismo color (`onSurfaceVariant`). En los ports van en `sp`
+  y no en `em`: allí, a mitad de párrafo, un tamaño relativo se aplica dos veces.
+- El engranaje del lector cambia el tamaño de la letra y el tema: los mismos
+  valores que Ajustes → Lectura, para toda la app (ver [Interfaz común](#interfaz-común-ui)).
 - En la cabecera de «Libros de la Biblia», a la derecha, el botón de la
   Biblia en uso (`SelectorBiblia`, contorno con el iconito del libro):
   despliega las disponibles (es/en/cat) con el mismo ancho que el botón,
@@ -295,8 +301,9 @@ y cada una abre su propia pantalla:
   «Añadir comentario» discreto abre el campo de texto (con el «Guardar»
   dentro, para que no lo tape el teclado) y lo guardado queda
   como un apunte en su tarjeta con contorno: al tocarlo se edita y la papelera
-  lo elimina, con unos segundos para «Deshacer». Se guarda en preferencias por
-  semana y pregunta. En el PC, Ctrl+Intro guarda y Escape guarda y cierra. La
+  lo elimina, con unos segundos para «Deshacer». Lo que se esté escribiendo se
+  guarda solo al cambiar de pestaña, de semana o plegar la sección (`AlSalir`). Se
+  guarda en preferencias por semana y pregunta. En el PC, Ctrl+Intro guarda y Escape guarda y cierra. La
   última pregunta, «¿Qué perlas espirituales has encontrado…?», admite
   **varios comentarios independientes** con un «+» (`NotasDePerlas`), que se
   guardan como lista JSON (`data/ListaDeNotas.kt`, que también recoge el
@@ -349,9 +356,12 @@ y cada una abre su propia pantalla:
   en el propio título, y en la Atalaya en la cabecera (campo `songRef`).
 - **Estudio de La Atalaya**: título, tema y canción centrados; los
   subtítulos son secciones plegables (granate, con contador) y dentro van
-  cada pregunta sobre su párrafo y las ilustraciones con su pie en el punto
-  del texto que las cita. Las llamadas de nota («a», «b») se quitan del
-  texto corrido.
+  cada pregunta sobre su párrafo, con su **comentario de preparación** debajo
+  (también las del repaso final), y las ilustraciones con su pie en el punto
+  del texto que las cita. El contador dice cuántas preguntas tiene la sección.
+  Los recuadros del artículo van en su propia tarjeta, dentro de su sección, y las
+  notas al pie al final, en pequeño, tras una raya. Las llamadas de nota («a»,
+  «b») se quitan del texto corrido.
 
 El botón atrás (y «‹ Reuniones») vuelve a la portada.
 
@@ -379,7 +389,7 @@ los forks (ver `docs/decisiones.md`).
 ## Ajustes (`perfil/PerfilScreen.kt`)
 
 Arriba a la derecha, junto al título, la versión instalada («v0.5.1», leída del
-PackageManager). Tarjetas: Idioma de la aplicación · Idioma de la Biblia ·
+PackageManager). Tarjetas: Lectura · Idioma de la aplicación · Idioma de la Biblia ·
 Descargas · Servidor · Actualizaciones.
 
 La tarjeta **Actualizaciones** (`data/Actualizador.kt`) compara la versión
@@ -400,6 +410,9 @@ la tregua de seis horas entre comprobaciones. Los ports de escritorio llevan
 el mismo aviso en su `Main.kt`, que al pulsarlo abre la descarga de la
 versión nueva en el navegador.
 
+- **Lectura**: el tamaño de la letra (de 14 a 34, con una muestra) y el tema
+  (Claro, de serie · Oscuro · Como el dispositivo). Cambian al momento. En el PC,
+  además, Ctrl y `+`, `−` o `0` cambian la letra desde cualquier pantalla.
 - **Idioma de la aplicación** (es/en/cat): cambia textos y contenido; aplica con
   `viewModelStore.clear()` + `recreate()`. Los textos viven en `ui/Idioma.kt`
   (`T`), cada uno declarado con `t(español, inglés, catalán)`; las referencias
@@ -424,10 +437,12 @@ versión nueva en el navegador.
   libro sigue siendo una página por libro). Cada pieza se siembra en la
   caché como si se hubiera pedido suelta y al acabar queda la marca
   `.completa`. Durante la descarga: barra de progreso por libros y Cancelar.
-- **Descargas**: fila del Texto Diario del año y una fila por cada Biblia
+- **Descargas**: fila del Texto Diario del año (si no está guardado, se descarga
+  desde ahí mismo) y una fila por cada Biblia
   descargada ENTERA («Biblia (Español) — 62 MB») con Eliminar; los capítulos
   sueltos que se leen online son caché interna y no se listan. Espacio libre
-  y, si hay tarjeta SD/USB, dónde guardar (`Almacen.mover`).
+  y, si hay tarjeta SD/USB, dónde guardar (`Almacen.mover`). Eliminar una Biblia o
+  el Texto Diario pide confirmación.
 - **Servidor**: radios Integrado (sin servidor, el de serie) / personalizado;
   el personalizado muestra URL, Guardar y el enlace a las pruebas de la API.
 
@@ -474,10 +489,19 @@ versión nueva en el navegador.
 
 ## Interfaz común (`ui/`)
 
-- `Idioma.kt` (`T`): **todos** los textos de la interfaz, en español e inglés.
+- `Idioma.kt` (`T`): **todos** los textos de la interfaz, en español, inglés y catalán.
   Nada de cadenas sueltas en las pantallas.
-- `Theme.kt`: paleta **Alba** (ver [estilo-visual.md](estilo-visual.md)); el
-  tema oscuro anterior queda definido sin usar.
+- `Theme.kt`: las paletas **Alba** y **Alba de noche** (ver
+  [estilo-visual.md](estilo-visual.md)).
+- `Apariencia.kt`: el tamaño de la letra y el tema, guardados en preferencias
+  (`letra`, `tema`). La letra se aplica con `ConLetraElegida`, que sube la escala de
+  fuente solo de lo que envuelve: va alrededor del texto que se lee (texto diario y
+  citas, notas de la Biblia, capítulos de la Biblioteca, Reuniones, burbuja) y no de
+  los menús. El texto de la Biblia ya usa el tamaño directamente: no se envuelve,
+  que crecería dos veces. Los diálogos y ventanas emergentes son otra ventana y hay
+  que envolverlos por dentro.
+- `Plegado.kt`: `Plegable`, la flecha que gira y `anunciaPlegado`, para que el lector
+  de pantalla diga si una sección está desplegada.
 
 ## Tests
 
