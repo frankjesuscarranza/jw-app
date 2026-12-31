@@ -27,7 +27,7 @@ dependencies {
     testImplementation(compose.desktop.uiTestJUnit4)
 }
 
-val versionApp = "0.6.34"
+val versionApp = "0.6.35"
 
 // Del módulo de idiomas, solo los de la app y no los cientos que trae.
 tasks.withType<AbstractJLinkTask>().configureEach {
